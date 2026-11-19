@@ -1,0 +1,40 @@
+remake/runtime/web/controllers/map.mjs
+  s_e66fee77a1ddba::t_6a895700933d71 194,197,199-200,260,488
+  s_e66fee77a1ddba::t_767570b3f28aa4 195-196,198
+  s_e66fee77a1ddba::t_c5b1e782e3693e 7,46,396-403
+remake/runtime/web/core/exploration/map_locomotion.mjs
+  s_e66fee77a1ddba::t_767570b3f28aa4 11
+  s_e66fee77a1ddba::t_6a895700933d71 12-19
+remake/runtime/web/phaser/scenes/exploration_scene.mjs
+  s_e66fee77a1ddba::t_6a895700933d71 1,116-119
+remake/runtime/web/data/config/movement.json
+  s_e66fee77a1ddba::t_2d9646253e8a24 9-172
+remake/runtime/web/controllers/boot.mjs
+  s_e66fee77a1ddba::t_6a895700933d71 176
+remake/runtime/web/map_sprite.mjs
+  s_e66fee77a1ddba::t_c5b1e782e3693e 2-10
+remake/runtime/web/core/exploration/map_interaction.mjs
+  s_e66fee77a1ddba::t_c5b1e782e3693e 172-176
+remake/runtime/web/opening_view.mjs
+  s_e66fee77a1ddba::t_6a895700933d71 11,329,332-333
+remake/runtime/web/map_scene_view.mjs
+  s_e66fee77a1ddba::t_6a895700933d71 7,31
+remake/runtime/web/core/ui/map_presentation.mjs
+  s_e66fee77a1ddba::t_6a895700933d71 55-68,96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "0f4236dd3d348787d79987e8381dac74e4d7abbd",
+  "prompts": {},
+  "sessions": {
+    "s_e66fee77a1ddba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f122-cbce-7ec3-9a34-2ec0dc3413e1",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
