@@ -32,7 +32,9 @@ test('actual source ID5 nonwait ascent and wait landing share one gameplay Z clo
   const z=[];for(clock=0;clock<=2000&&view.run;clock+=20){view._advance(clock);if(!z.length||z.at(-1).z!==actor.native_z_raw)z.push({at:clock,z:actor.native_z_raw});}
   await pending;assert.deepEqual(z.slice(0,4),[0,...(id==='006'?[-50,-93,-100]:[-40,-75,-80])].map((height,index)=>({at:index?20+(index-1)*frameGap:0,z:height})),id);
   const sourceBytes=Buffer.from(sourceSprite.raw_hex,'hex'),spriteCount=sourceBytes.readUInt32LE(0x2a)-sourceBytes.readUInt32LE(0x26);
-  assert.equal(primaryEnd,20+spriteCount*frameGap,id);assert.ok(actor.native_z_raw<0,id);assert.equal(core.nativeVerticalFor(id).waiting,true);
+  // After the final ascent sprite, visit the terminal vertical command on the next loop.
+  assert.equal(primaryEnd,20+(spriteCount-1)*frameGap+20,id);
+  assert.ok(actor.native_z_raw<0,id);assert.equal(core.nativeVerticalFor(id).waiting,true);
   assert.equal(actor.current_skill.original_id_raw,8);assert.equal(actor.native_active,true);
   const life=new BattleLifecyclePlayback(sources,{nativeBridge:actorId=>view._nativeBridge(actorId)}),seen=[8];view.lifecycle=life;let landedAt=null,chargeDraws=0;
   for(let n=0;n<2000&&(core.state.lifecycle_events.length||core.pendingSourceEnds.size);n++,clock+=20){

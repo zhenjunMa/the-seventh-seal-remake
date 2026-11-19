@@ -84,7 +84,9 @@ def enrich(meta):
                     meta['effects'].append(dict(id=ident,source=src.relative_to(ROOT).as_posix(),source_sha256=sha(src),
                         frame_width=effect.width,frame_height=effect.height,frame_count=effect.frame_count,
                         anchor=dict(x=effect.anchor_raw[0],y=effect.anchor_raw[1]),sheet='/'+out.relative_to(WEB).as_posix(),sha256=sha(out),
-                        frames=native_frame_sequence(effect.raw_actions[0],0,effect.frame_count,0),blend='lighter',evidence=[NATIVE_IDS['indexed_draw'],NATIVE_IDS['effect_action']]))
+                        frames=native_frame_sequence(effect.raw_actions[0],0,effect.frame_count,0),
+                        interval_ms=effect.actions[0]['interval_raw'],native_raw_hex=effect.raw_actions[0].hex(),
+                        blend='lighter',evidence=[NATIVE_IDS['indexed_draw'],NATIVE_IDS['effect_action']]))
                     effect_ids.add(ident)
     meta['source_hashes'].update(sources)
     meta['policy']['contact_gap_raw']=128

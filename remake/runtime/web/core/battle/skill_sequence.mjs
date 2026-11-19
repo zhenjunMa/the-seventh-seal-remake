@@ -40,7 +40,6 @@ export function directSequence(skill){return {kind:'single',handler:skill.battle
 export function compileNativeSequence(meta,roleId,plan,layers=[]){
  const role=meta.roles.find(r=>r.id===roleId);fail(role&&Array.isArray(plan.records),'原组合表现资源缺失');
  const independent=plan.records.some(record=>{const b=recordBytes(record.raw_hex),v=view(b);return b[0]===1&&v.getUint32(1,true)===4&&!b[0x1d];});
- const verticalClock=plan.records.some(record=>{const b=recordBytes(record.raw_hex);return b[0]===1&&[3,10].includes(view(b).getUint32(1,true));});
  const pairs=new Map(layers.filter(l=>l?.role_id===roleId).flatMap(l=>l.frames).map(p=>[p.source_frame,p])),steps=[],segments=[];
  for(let ri=0;ri<plan.records.length;ri++){
   const record=plan.records[ri],b=recordBytes(record.raw_hex),v=view(b),group=v.getUint32(1,true);
@@ -83,12 +82,13 @@ export function compileNativeSequence(meta,roleId,plan,layers=[]){
    fail(asset&&asset.native_raw_hex,'原类型4效果动作缺失');
    base.full_screen_effect=nativeEffectIsFullScreen(asset);
    const d=Uint8Array.from(asset.native_raw_hex.match(/../g),h=>parseInt(h,16)),dv=view(d);
+   const interval=dv.getUint32(1,true);
+   fail(interval>0,'原特效时钟缺失');
    const start=v.getUint32(0x26,true),end=v.getUint32(0x2a,true)||asset.frames.length,contact=v.getUint32(0x49,true),wait=b[0x1d]!==0;
    fail(start>=0&&end>start&&end-start<=300&&((d[0xd]&15)||end<=0x5c),'原特效接触范围未支持');
    const frames=Array.from({length:end-start},(_,i)=>{const frame=(d[0xd]&15)?start+i:d[0x16+start+i];return frame<asset.frame_count?frame:null;});
    const slot=b[0x22]?'target':'actor',targetEffect=new TextDecoder().decode(b.slice(0x4e,0x62)).split('\0')[0].replace(/\.dgp$/i,'');
    if(!wait){
-    const interval=dv.getUint32(1,true);fail(interval>0,'原独立特效时钟缺失');
     // 505990 copies the source index/target and leaves +3FE0 zero. 507930
     // visits live carriers in allocation order; 5074C0 increments the logical
     // cursor before contact and end checks. No F5F6 wait is set for +1D=0.
@@ -100,8 +100,7 @@ export function compileNativeSequence(meta,roleId,plan,layers=[]){
     steps.push({...base,index:steps.length,logical_frame:start,event:null,effects:[],duration_ms:0,
      carrier_spawn:{asset_id:token,slot,start,end_exclusive:end,frames,interval_ms:interval,steps:carrierSteps}});continue;
    }
-   const visit=wait?frames:[frames[0]];
-   visit.forEach((frame,i)=>{const logical=start+i,effects=[];
+   frames.forEach((frame,i)=>{const logical=start+i,effects=[];
     if(i===0)effects.push({asset_id:token,frame:logical,slot,unconditional:true,frame_count:end-start,source_frames:clone(frames),full_screen_effect:base.full_screen_effect});
     //505990 draws start immediately;5074C0 increments its logical cursor
     // before testing contact and checks end before dispatch. A retained
@@ -110,7 +109,7 @@ export function compileNativeSequence(meta,roleId,plan,layers=[]){
     if(hit&&targetEffect)effects.push({asset_id:targetEffect,frame:logical,slot:'target'});
     steps.push({...base,index:steps.length,logical_frame:logical,carrier_asset_id:token,carrier_source_frame:frame,
      effect_contact:hit,effect_token:hit?1:0,
-     event:hit?{frame:logical,field:'0x49'}:null,effects,duration_ms:wait?(['native-revival','native-support'].includes(plan.handler)?dv.getUint32(1,true):undefined):0});
+     event:hit?{frame:logical,field:'0x49'}:null,effects,duration_ms:interval});
    });continue;
   }
   const action=role.actions.find(a=>a.index===group);
@@ -123,7 +122,8 @@ export function compileNativeSequence(meta,roleId,plan,layers=[]){
     logical_frame:0,event:null,effects:[],duration_ms:0});continue;
   }
   fail(action&&action.native_raw_hex,'原组合DGP动作缺失');
-  const d=Uint8Array.from(action.native_raw_hex.match(/../g),h=>parseInt(h,16)),dv=view(d),combo=plan.kind==='combination';
+  const d=Uint8Array.from(action.native_raw_hex.match(/../g),h=>parseInt(h,16)),interval=view(d).getUint32(1,true),combo=plan.kind==='combination';
+  fail(interval>0,'原角色动作时钟缺失');
   const useCombo=combo&&(!(d[0x0d]&15)||v.getUint32(0x33,true)!==0);
   const start=v.getUint32(useCombo?0x2f:0x26,true),end=v.getUint32(useCombo?0x33:0x2a,true);
   fail(end>=start&&end-start<=300,'原组合帧边界无效');
@@ -139,7 +139,7 @@ export function compileNativeSequence(meta,roleId,plan,layers=[]){
    const logical=b[0x1d]?end-1-i:start+i,contact=v.getUint32(0x49,true),source_frame=action.first_frame+frame;
    steps.push({index:steps.length,segment_index:si,plan_record_index:ri,chr_record_index:record.source_action_index,action_index:group,action_frame:frame,logical_frame:logical,source_frame,
     source_skill_index:combo?b[0x92]:plan.skill_indices[0],class_raw:b[0x24],action_mask_raw:b[0x78],source:clone(record),event:contact!==0&&contact===logical?{frame:logical,field:'0x49'}:null,
-    effects:effectList.filter(e=>e.frame===logical&&!meta.missing_effects?.some(row=>row.id===e.asset_id&&row.source_exists===false)),pair:clone(pairs.get(source_frame)??null),...(independent||verticalClock||plan.kind==='single'&&['native-revival','native-support','native-response'].includes(plan.handler)?{duration_ms:dv.getUint32(1,true)}:{})});
+    effects:effectList.filter(e=>e.frame===logical&&!meta.missing_effects?.some(row=>row.id===e.asset_id&&row.source_exists===false)),pair:clone(pairs.get(source_frame)??null),duration_ms:interval});
   });
  }
  fail(steps.length>0&&(plan.allow_no_contacts||steps.some(s=>s.event||s.carrier_spawn?.steps.some(c=>c.event))),'原完整技能缺少接触事件');

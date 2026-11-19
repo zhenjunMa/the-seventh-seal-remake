@@ -578,6 +578,12 @@ export class BattleController {
       clock.at = at;
     }
   }
+  advanceNativeCombatPosition(actorId, {x, y}) {
+    const actor = this.actor(actorId);
+    actor.native_x_raw = x;
+    actor.native_y_raw = y;
+    Object.assign(actor.native_after_raw ??= {}, {'0x0521a77d': x, '0x0521a781': y});
+  }
   nativeSourceRecord(actorId, raw) {
     const b = Uint8Array.from(raw.match(/../g), (x) => parseInt(x, 16)),
       actor = this.actor(actorId);
@@ -1227,6 +1233,19 @@ export class BattleController {
               actor_id: actor.id,
               slots: update.expired,
             });
+        }
+      // 51A4F0 calls 519FA0 on the next normal idle visit. An active combo
+      // can finish before returning when its last member has no retreat.
+      if (this.lifecycleEnabled && this.reactionData)
+        for (const actor of this.state.actors) {
+          if (
+            !actor.native_active && actor.state_raw < 4 && actor.native_z_raw === 0 &&
+            !actor.immune_raw && !actor.reaction_busy_raw && !actor.reaction_special_gate_raw &&
+            !(actor.status_flags_raw & 0x1e0) && !actor.charge?.recovery &&
+            actor.hp.current > ((actor.raw_by_address?.['0x0524a705'] ?? actor.hp.maximum) >> 2) &&
+            (actor.native_x_raw !== actor.native_home_x_raw || actor.native_y_raw !== actor.native_home_y_raw) &&
+            this.reactionData.roles[actor.resource_id ?? actor.id]?.skills.some(skill => skill.original_id_raw === 10)
+          ) this.completeNativeSource(actor, now);
         }
       this.refreshCommandState();
       this.publish();

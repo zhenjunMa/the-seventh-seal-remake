@@ -195,9 +195,14 @@ test('a hit during the ground hold replaces its timer without prematurely ending
  assert.equal(victim.reaction_special_gate_raw,5000);assert.ok(battle.pendingSourceEnds.has(victim.id));
  for(;!firstDone&&frame<900;frame++)await f.draw(frame*1000/60);
  await first;assert.ok(victim.reaction_special_gate_raw>0,'the next attack is queued while the victim still holds the ground pose');
+ // Keep the fixture knocked down through the next attack's source approach.
+ victim.reaction_special_gate_raw=10000;
+ victim.native_after_raw['0x0521f692']=10000;
  const next=f.sample.skills.yantu,task=battle.performSequence(attacker,victim,next,directSequence(next));let contact=null;
  for(;frame<1200;frame++){
-  await f.draw(frame*1000/60);contact=logs.find(e=>e.type==='battle-impact'&&e.skill_id==='yantu');if(contact){frame++;break;}
+  const held=victim.current_skill.original_id_raw===4&&victim.reaction_special_gate_raw>99;
+  await f.draw(frame*1000/60);contact=logs.find(e=>e.type==='battle-impact'&&e.skill_id==='yantu');
+  if(contact){assert.equal(held,true,'the second hit lands before the ground hold expires');frame++;break;}
  }
  assert.ok(contact);assert.equal(victim.current_skill.original_id_raw,3);assert.equal(victim.reaction_special_gate_raw,0);
  assert.equal(battle.pendingSourceEnds.has(victim.id),false,'the old source wait is retired by the new hit');
@@ -222,26 +227,38 @@ test('enemy and party hit recovery uses source durations and never inserts idle 
    else{
      const contact=logs.find(e=>e.type==='battle-impact'),end=logs.find(e=>e.type==='battle-source-completed'&&e.actor_id===victim.id);
      const source=life.roles.find(r=>r.id===resource).skills.find(s=>s.chr_skill_index===contact.reaction.source_skill_index);
-     const duration=source.timeline.reduce((n,s)=>n+(s.interval_raw??0),0);
      const frameMs=1000/fps,sourceFrames=source.timeline.filter(s=>s.kind==='sprite');
-     const expected=sourceFrames.reduce((n,s)=>n+Math.ceil((s.interval_raw-1e-7)/frameMs)*frameMs,0);
-     assert.ok(Math.abs(end.at-contact.at-expected)<=frameMs+0.001,'each response interval resets at the actual native loop visit');
+     const expected=sourceFrames.reduce((n,s,index)=>{
+       const sameRecord=sourceFrames[index+1]?.chr_record_index===s.chr_record_index;
+       return n+(sameRecord?Math.ceil((s.interval_raw-1e-7)/frameMs)*frameMs:frameMs);
+     },0);
+     assert.ok(Math.abs(end.at-contact.at-expected)<=frameMs+0.001,'response uses source frame intervals within each record and advances immediately at the boundary');
    }
    assert.equal(view.run,null);
  }
 });
 
 test('party and enemy attackers return to idle when their final source frame ends without a preview tail',async()=>{
- // Source records:燕突32 frames / 烈爪突击34 frames, at the attack adapter's65ms.
- for(const [side,duration] of [['player',2080],['enemy',2210]]){
+ for(const side of ['player','enemy']){
    const f=await liveFixture(),{battle,view,drawn,logs}=f;
    const attacker=battle.actor(side==='player'?'001':'enemy-0'),victim=battle.actor(side==='player'?'enemy-0':'001');
    const skill=structuredClone(side==='player'?f.sample.skills.yantu:f.ai.roles['013'].skills[15]);skill.actor_id=attacker.id;
-   const task=battle.performSequence(attacker,victim,skill,directSequence(skill));
-   for(let at=0;at<duration;at+=65)await f.draw(at);assert.equal(attacker.native_active,true);
-   for(let at=duration;attacker.native_active&&at<duration+1000;at+=65)await f.draw(at);
+   const plan=directSequence(skill),playSequence=view.playSequence.bind(view),tickMs=20;
+   let at=0,lastSpriteAt=null,cleanupAt=null;
+   view.playSequence=(event,hooks)=>playSequence(event,{...hooks,onFrame(step){
+     hooks.onFrame?.(step);
+     if(step.channel_id!=='main')return;
+     assert.equal(attacker.native_active,true);
+     if(step.command_raw===undefined)lastSpriteAt=at;
+     if(step.plan_record_index===plan.records.length-1&&step.command_raw===11)cleanupAt=at;
+   }});
+   const task=battle.performSequence(attacker,victim,skill,plan);
+   for(;attacker.native_active&&at<10000;at+=tickMs)await f.draw(at);
    const end=logs.find(e=>e.type==='battle-source-completed'&&e.actor_id===attacker.id);
-   assert.ok(end&&end.at>=duration);assert.equal(attacker.native_active,false);await f.draw(end.at+1);
+   assert.ok(lastSpriteAt!==null&&cleanupAt!==null);
+   assert.equal(cleanupAt,lastSpriteAt+tickMs,'the terminal source command follows the final pose on the next visit');
+   assert.equal(end?.at,cleanupAt,'the terminal command completes the action without a preview tail');
+   assert.equal(attacker.native_active,false);await f.draw(end.at+1);
    assert.equal(drawn.get(attacker.resource_id??attacker.id).action,0);assert.equal(view.run,null);await task;
  }
 });
@@ -323,10 +340,12 @@ test('a new hit interrupts the current return and releases its queued teammate w
 
 test('warm healing animates the caster idle during both source effect waits',async()=>{
  const f=await liveFixture('013',await read('/data/forest_status.json')),{battle,view,drawn,logs}=f,attacker=battle.actor('001'),target=attacker;
- const skill=f.commands.skills.yannuan,task=battle.performSequence(attacker,target,skill,directSequence(skill));
+ const skill=f.commands.skills.yannuan,plan=directSequence(skill);
+ const task=battle.performSequence(attacker,target,skill,plan),tickMs=10;
+ const source=compileNativeSequence(meta,attacker.id,plan);
  const idleFrames=new Map();
  let castDrawn=false,now=0;
- for(;now<6000;now+=10){
+ for(;now<6000;now+=tickMs){
    await f.draw(now);
    const pose=drawn.get('001'),step=view.run?.steps[view.run.cursor];
    castDrawn||=pose.action===24;
@@ -340,14 +359,19 @@ test('warm healing animates the caster idle during both source effect waits',asy
  }
  assert.equal(castDrawn,true);
  assert.deepEqual([...idleFrames.keys()],['m01Rwz01','_iReSTfr']);
- for(const frames of idleFrames.values()){
+ for(const [effectId,frames] of idleFrames){
    assert.equal(frames[0],0);
    assert.ok(new Set(frames).size>1,'the caster keeps animating while the effect plays');
+   const effect=meta.effects.find(row=>row.id===effectId);
+   const visibleFrames=source.steps.filter(step=>step.carrier_asset_id===effectId);
+   const expected=1+(visibleFrames.length-1)*Math.ceil(effect.interval_ms/tickMs);
+   assert.equal(frames.length,expected,'the effect advances on the next visit, then holds each remaining frame for its source interval');
  }
  assert.equal(battle.state.history.at(-1).contacts.length,1);
  assert.equal(attacker.native_active,false);
- assert.ok(logs.some(e=>e.type==='battle-source-completed'&&e.actor_id==='001'&&e.at>=5050));
- await f.draw(now+10);assert.equal(drawn.get('001').action,0);assert.equal(view.run,null);await task;
+ const end=logs.find(e=>e.type==='battle-source-completed'&&e.actor_id==='001');
+ assert.equal(end?.at,now);
+ await f.draw(now+tickMs);assert.equal(drawn.get('001').action,0);assert.equal(view.run,null);await task;
 });
 
 test('successful escape remains visible while its source action moves out, then acknowledges before battle exit',async()=>{

@@ -71,7 +71,9 @@ def main():
                         image,stat=indexed_contribution(d,f);rgba,check=audit.sparse(f,True);assert image.tobytes()==rgba;sheet.paste(image,(f*d.width,0));checks.append(dict(effect=ident,frame=f,**check))
                     out=WEB/f'assets/forest_full_effects/{ident}/action_00.png';out.parent.mkdir(parents=True,exist_ok=True);sheet.save(out)
                     meta['effects'].append(dict(id=ident,source=p.relative_to(ROOT).as_posix(),source_sha256=sha(p),frame_width=d.width,frame_height=d.height,frame_count=d.frame_count,
-                        anchor=dict(x=d.anchor_raw[0],y=d.anchor_raw[1]),sheet='/'+out.relative_to(WEB).as_posix(),sha256=sha(out),frames=native_frame_sequence(d.raw_actions[0],0,d.frame_count,0),blend='lighter',evidence=[NATIVE_IDS['indexed_draw'],NATIVE_IDS['effect_action']]))
+                        anchor=dict(x=d.anchor_raw[0],y=d.anchor_raw[1]),sheet='/'+out.relative_to(WEB).as_posix(),sha256=sha(out),frames=native_frame_sequence(d.raw_actions[0],0,d.frame_count,0),
+                        interval_ms=d.actions[0]['interval_raw'],native_raw_hex=d.raw_actions[0].hex(),
+                        blend='lighter',evidence=[NATIVE_IDS['indexed_draw'],NATIVE_IDS['effect_action']]))
                     known.add(ident)
     meta['source_hashes']=sources;meta['policy']['complete_contacts']=True
     meta['policy']['death']='Native id12/id2 lookup and fade draws are settled by battle_reactions; Canvas fade and death pose timing remain previews.'

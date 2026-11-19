@@ -755,10 +755,7 @@ export class BattleView {
     const actor=this.roster.find(a=>a.id===result.actor_id),role=this.itemMeta?.roles.find(r=>r.id===actor?.resource_id),item=this.itemMeta?.items[String(result.item_id)];
     if(!role||!item||typeof onUse!=='function')return Promise.reject(new Error('道具原动作或提交回调缺失'));
     const promise=this.playSequence({...result,plan:clone(role.source_plan),hit:true,damage:0},{onContact:onUse,onRecord:()=>{},onFrame,onEffectFrame});
-    if(this.run){this.run.item_effect_id=item.effect_id;
-      // Source intervals are retained; the browser RAF remains a preview clock.
-      this.run.frame_ms=new DataView(Uint8Array.from(role.actions[0].native_raw_hex.match(/../g),h=>parseInt(h,16)).buffer).getUint32(1,true);
-    }
+    if(this.run)this.run.item_effect_id=item.effect_id;
     return promise;
   }
 
@@ -983,6 +980,7 @@ export class BattleView {
     const actingRole=this._role(run.result.actor_id),skill=(actingRole.alternate_skills??[]).find(s=>s.runtime_skill_id===run.result.skill_id)??actingRole.skill;
     const step = run.steps[run.cursor], segments = run.segments??skill.segments;
     if(run.entry){slots[run.result.actor_id][0]+=nativeEntryOffset(run.entry,run.elapsed)*(this.stageMeta?1.125:this.meta.policy.sprite_scale);return project();}
+    if(run.motion)return project();
     if(step.command_raw!==undefined)return project();
     let progress = 0;
     if (this.content.roles[actingRole.id]?.presentation?.legacy_motion==='bounce'&&!run.sequence) {
@@ -1094,7 +1092,17 @@ export class BattleView {
 
   _actorPresentation(snapshot,now,{entryPreview=false,run=entryPreview?null:this.playbackRuntime.currentRun}={}){
     const roots=entryPreview?[]:[...this.detachedRuns,...(this.run?[this.run]:[])],slots = this._slots(run),groundSlots=this._slots(run,true);
-    if(run?.sequence)for(const c of roots.flatMap(root=>[...root.children,...(!root.main_done?[root]:[])]).filter(c=>!c.done)){slots[c.result.actor_id]=this._slots(c)[c.result.actor_id];groundSlots[c.result.actor_id]=this._slots(c,true)[c.result.actor_id];}
+    const channels=roots.flatMap(root=>[...root.children,...(!root.main_done?[root]:[])]).filter(c=>!c.done);
+    if(run?.sequence)for(const c of channels){slots[c.result.actor_id]=this._slots(c)[c.result.actor_id];groundSlots[c.result.actor_id]=this._slots(c,true)[c.result.actor_id];}
+    const liveControl=this.nativeControl&&(!this.nativeControlIsCurrent||this.nativeControlIsCurrent())?this.nativeControl:null;
+    const scale=this.stageMeta?1.125:this.meta.policy.sprite_scale;
+    if(!entryPreview&&liveControl)for(const id of Object.keys(slots)){
+      if(channels.some(c=>c.entry&&c.result.actor_id===id)||this.lifecycle?.pose(id)?.offset_x!==undefined)continue;
+      const actor=liveControl.actor(id);
+      if(!actor)continue;
+      const x=actor.native_x_raw-actor.native_home_x_raw,y=actor.native_y_raw-actor.native_home_y_raw;
+      if(Number.isFinite(x)&&Number.isFinite(y))for(const slot of [slots[id],groundSlots[id]]){slot[0]+=x*scale;slot[1]+=y*scale;}
+    }
     // 513FC0 projects horizontal camera motion by ground depth before applying
     // altitude. Shadows, effects and HUD consume these same projected slots.
     if(!entryPreview&&this.stageMeta&&this.cameraPan?.x)for(const [id,slot]of Object.entries(slots)){
@@ -1110,7 +1118,7 @@ export class BattleView {
       if(entryPreview&&snapshot?.lifecycle_events?.some(event=>event.actor_id===id&&event.kind==='entry'))continue;
       const role = this._role(id), actor = actors.get(id), slot = slots[id];
       const geometry=this._spriteGeometry(role,slot[1]);
-      const nativeZ=this.nativeControl&&(!this.nativeControlIsCurrent||this.nativeControlIsCurrent())?this.nativeControl.actor(id)?.native_z_raw:actor?.native_z_raw;
+      const nativeZ=liveControl?liveControl.actor(id)?.native_z_raw:actor?.native_z_raw;
       if(Number.isFinite(nativeZ))slot[1]+=nativeZ*(this.stageMeta?1.125:this.meta.policy.sprite_scale);
       const lifePose=this.lifecycle?.pose(id);
       if((actor?.escaped||actor?.state_raw===11)&&lifePose?.offset_x===undefined)continue;
@@ -1239,7 +1247,7 @@ export class BattleView {
     if (run) {
       for (const [channel,effect] of (run.sequence?roots.flatMap(root=>this._sequenceChannels(root)):[run]).flatMap(c=>c.effects.map(e=>[c,e]))) {
         const asset = this.meta.effects.find(item => item.id === effect.asset_id);
-        const cursor = Math.floor((channel.elapsed - effect.at) / (effect.frame_ms??run.frame_ms??this.meta.policy.frame_ms));
+        const cursor = run.sequence?effect.cursor:Math.floor((channel.elapsed-effect.at)/this.meta.policy.frame_ms);
         if (cursor < 0 || cursor >= (effect.frame_count??asset.frames.length)) continue;
         const slot = slots[effect.slot === 'actor' ? channel.result.actor_id : effect.target_id??channel.result.target_id];if(!slot&&!effect.full_screen_effect)continue;
         const scale = this.meta.policy.sprite_scale;

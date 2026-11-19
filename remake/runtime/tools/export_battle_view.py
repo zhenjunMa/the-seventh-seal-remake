@@ -117,7 +117,8 @@ def export_snow_effect(filename: str) -> dict:
                 anchor=dict(x=dgp.anchor_raw[0], y=dgp.anchor_raw[1]),
                 sheet='/' + output.relative_to(RUNTIME / 'web').as_posix(),
                 sha256=sha(output.read_bytes()), frames=frames,
-                frame_count=action['frames_per_direction'], blend='lighter',
+                frame_count=action['frames_per_direction'], interval_ms=action['interval_raw'],
+                native_raw_hex=dgp.raw_actions[0].hex(), blend='lighter',
                 evidence=[NATIVE_IDS['indexed_draw'], NATIVE_IDS['effect_action']])
 
 
@@ -179,10 +180,14 @@ def main() -> None:
         asset = WEB / action['sheet']
         if sha(asset.read_bytes()) != action['sheet_sha256']:
             raise ValueError('Source effect fingerprint mismatch')
+        dgp = DGP(ROOT / src['source'])
+        if dgp.sha256 != src['source_sha256'] or dgp.actions[0]['interval_raw'] != action['interval_raw']:
+            raise ValueError('Source effect action clock mismatch')
         effects.append(dict(id=src['id'], source=src['source'], source_sha256=src['source_sha256'],
             frame_width=src['frame_width'], frame_height=src['frame_height'], anchor=src['anchor'],
             sheet='/' + action['sheet'], sha256=action['sheet_sha256'], frames=action['frame_sequence'],
-            frame_count=action['frames_per_direction'], blend='lighter', evidence=src['evidence']))
+            frame_count=action['frames_per_direction'], interval_ms=action['interval_raw'],
+            native_raw_hex=dgp.raw_actions[0].hex(), blend='lighter', evidence=src['evidence']))
     effects.append(export_snow_effect('BNo01_Nm.dgp'))
     output = dict(schema='seventh-seal-battle-view', version=1, roles=roles, effects=effects,
         layers=dict(path='/data/yantu_layers.json', sha256=sha(layers_path.read_bytes())),

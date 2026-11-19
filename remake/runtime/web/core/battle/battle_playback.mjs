@@ -1,7 +1,8 @@
 // One owner advances source records, contacts, reactions and lifecycle events.
 // Rendering reads this state; no Canvas, Phaser object or timer is created here.
-import {compileNativeSequence} from './skill_sequence.mjs';
+import {compileNativeSequence,recordBytes} from './skill_sequence.mjs';
 import {nativeEntryPath,advanceNativeEntryPath,nativeEntryOffset} from './battle_entry.mjs';
+import {advanceNativeBattleMotion} from './battle_motion.mjs';
 import {battleActorPositions} from './battle_layout.mjs';
 import {beginNativeCameraShake,advanceNativeCameraShake,beginNativeColorFade,advanceNativeColorFade,beginNativeCameraPan,advanceNativeCameraPan} from './battle_camera.mjs';
 import {BattleLifecyclePlayback} from './battle_lifecycle.mjs';
@@ -62,6 +63,16 @@ export class BattlePlayback {
       appearanceComplete:()=>{check();control.completeNativeAppearance(actorId);},
       entry:(raw,width)=>{check();return control.beginNativeEntry(actorId,raw,width);},
       entryPoint:x=>{check();control.advanceNativeEntry(actorId,x);},
+      motion:(previous,targetId,movementStep,raw)=>{
+        check();
+        const actor=control.actor(actorId);
+        if(![actor?.native_x_raw,actor?.native_y_raw,actor?.native_home_x_raw,actor?.native_home_y_raw].every(Number.isInteger))return null;
+        const bytes=recordBytes(raw);
+        const motion=advanceNativeBattleMotion(previous,{actor,target:control.actor(targetId??actor.current_target_id),
+          movementStep,mode:bytes[0x47],pathRelativeStep:Boolean(bytes[0x23])});
+        control.advanceNativeCombatPosition(actorId,motion.point);
+        return motion;
+      },
       state:()=>{check();return control.nativeVerticalFor(actorId);},
       record:raw=>{check();control.nativeSourceRecord(actorId,raw);},
       spriteEnd:pose=>{check();if(!control.finishNativeSpriteRecord(actorId))return false;
@@ -153,6 +164,57 @@ export class BattlePlayback {
 
   _sequenceRuns(){return [...this.detachedRuns,this.run].filter(run=>run?.sequence);}
 
+  _sequenceDeadline(run,channel){
+    if(!channel.actor_frame_clock)return channel.next_at;
+    const speed=run.native_control?.actor(channel.result.actor_id)?.status_by_address?.['0x0521f56d']??0;
+    const interval=channel.frame_duration_ms;
+    // 508906 and 51BB90 use the sign of the current speed modifier.
+    return channel.next_at+(speed<0?interval*2:speed>0?-(interval>>>1):0);
+  }
+
+  _startEffect(channel,effect,at){
+    const asset=this.meta.effects.find(row=>row.id===effect.asset_id);
+    const raw=asset?.native_raw_hex,interval=asset?.interval_ms??asset?.interval_raw??
+      (raw?new DataView(Uint8Array.from(raw.match(/../g),byte=>parseInt(byte,16)).buffer).getUint32(1,true):0);
+    if(!(interval>0))throw new Error(`原特效时钟缺失：${effect.asset_id}`);
+    channel.effects.push({...effect,frame_ms:interval,cursor:0,visited_frame:-1,started_at:at,
+      last_at:0,frame_count:effect.frame_count??asset.frames.length});
+  }
+
+  _advanceEffects(run,channel,now){
+    for(const [index,effect]of channel.effects.entries()){
+      if(effect.plan_record_index===undefined&&now>effect.started_at&&now-effect.last_at>=effect.frame_ms&&effect.cursor<effect.frame_count){
+        effect.cursor++;
+        effect.last_at=now;
+      }
+      for(let frame=effect.visited_frame+1;frame<=effect.cursor&&frame<effect.frame_count;frame++)
+        run.onEffectFrame?.({asset_id:effect.asset_id,logical_frame:(effect.logical_start??0)+frame,
+          actor_id:channel.result.actor_id,target_id:effect.target_id??channel.result.target_id,channel_id:channel.channel_id??'main',effect_index:index});
+      effect.visited_frame=effect.cursor;
+    }
+  }
+
+  _syncCarrierEffects(channel,record,logicalFrame){
+    for(const effect of channel.effects)if(effect.plan_record_index===record)
+      effect.cursor=logicalFrame-effect.logical_start;
+  }
+
+  _endBlockingEffects(channel){
+    for(const effect of channel.effects)if(effect.plan_record_index!==undefined)
+      effect.cursor=effect.visited_frame=effect.frame_count;
+  }
+
+  _markKillerFrame(channel,step){
+    if(!step.effect_contact){channel.slow_record=step.plan_record_index;return;}
+    if(!channel.carrier)return; // A blocking carrier is still the actor's current record.
+    const actorId=channel.result.actor_id;
+    const caster=this._sequenceRuns().flatMap(run=>[...(!run.main_done?[run]:[]),...run.children])
+      .findLast(row=>!row.done&&row.result.actor_id===actorId);
+    if(!caster)return;
+    const current=caster.steps[caster.visited+(caster.actor_frame_clock?0:1)];
+    if(current&&current.command_raw===undefined)caster.slow_record=current.plan_record_index;
+  }
+
   _markAttackEnd(run,at){
     if(run.attack_ended)return;
     run.attack_ended=true;run.onAttackEnd?.(run.started+at);
@@ -170,10 +232,12 @@ export class BattlePlayback {
   _interruptActor(actorId,now){
     for(const owner of this._sequenceRuns()){
       if(!owner.main_done&&owner.result.actor_id===actorId){
-        owner.main_done=true;owner.interrupted=true;owner.onPrimaryEnd?.(now,false);
+        this._endBlockingEffects(owner);owner.main_done=true;owner.interrupted=true;owner.onPrimaryEnd?.(now,false);
         this._releaseAction(owner,Math.max(0,now-owner.started));
       }
-      for(const child of owner.children)if(!child.done&&child.result.actor_id===actorId){child.done=true;owner.onReactionEnd?.(clone(child.descriptor),false,now);}
+      for(const child of owner.children)if(!child.done&&child.result.actor_id===actorId){
+        this._endBlockingEffects(child);child.done=true;owner.onReactionEnd?.(clone(child.descriptor),false,now);
+      }
     }
   }
 
@@ -191,7 +255,7 @@ export class BattlePlayback {
       let root=null,at=Infinity,carrierFirst=false;
       for(const candidate of roots())for(const channel of this._sequenceChannels(candidate)){
         if(channel.done||channel===candidate&&candidate.main_done||visited.has(channel.carrier?channel:channel.result.actor_id))continue;
-        const due=candidate.started+channel.next_at;
+        const due=candidate.started+this._sequenceDeadline(candidate,channel);
         if(due<at||due===at&&channel.carrier&&!carrierFirst){root=candidate;at=due;carrierFirst=Boolean(channel.carrier);}
       }
       if(!root||at>now)break;
@@ -202,7 +266,6 @@ export class BattlePlayback {
   }
 
   _advanceSequence(now,run=this.run,limit=20000,visited=new Set()){if(run.started===null)run.started=now;run.elapsed=Math.max(run.elapsed,now-run.started);
-    const ms=run.frame_ms??this.meta.policy.frame_ms;
     try{
       if(run.native_control&&(this.nativeControl!==run.native_control||run.native_guard&&!run.native_guard()))throw abortError('原行动控制器已失效');
       // Merge parent/reaction frame visits by preview time; a slow RAF preserves
@@ -213,7 +276,7 @@ export class BattlePlayback {
         const channels=this._sequenceChannels(run);let selected=null,at=Infinity,ending=false;
         // Native 51A240 hands the final source record straight to 51CC00.
         // The old preview tail must not hold a completed actor's last pose.
-        for(const channel of channels){if(channel.done||(channel===run&&run.main_done)||visited.has(channel.carrier?channel:channel.result.actor_id))continue;const end=channel.visited+1>=channel.steps.length,due=channel.next_at;if(due<at){selected=channel;at=due;ending=end;}}
+        for(const channel of channels){if(channel.done||(channel===run&&run.main_done)||visited.has(channel.carrier?channel:channel.result.actor_id))continue;const end=channel.visited+1>=channel.steps.length,due=this._sequenceDeadline(run,channel);if(due<at){selected=channel;at=due;ending=end;}}
         // Use the same absolute deadline as the merged scheduler. Subtracting
         // fractional RAF timestamps can round elapsed just below a due frame.
         if(!selected||run.started+at>now)break;
@@ -224,14 +287,19 @@ export class BattlePlayback {
         if(!carrier&&run.native_control){
           run.native_control.advanceNativeVerticals(now,channel.result.actor_id);
           const bridge=this._nativeBridge(channel.result.actor_id,run.native_control,run.native_guard);
-          if(bridge.state().waiting){channel.next_at=at+20;continue;}channel.vertical_wait=false;
+          if(bridge.state().waiting){channel.actor_frame_clock=false;channel.next_at=at+20;continue;}channel.vertical_wait=false;
         }
-        if(ending){if(carrier)channel.done=true;else if(child){channel.done=true;run.onReactionEnd?.(clone(channel.descriptor),true,run.started+at);}else{run.main_done=true;run.onPrimaryEnd?.(run.started+at);if(Number.isInteger(run.attack_end_step_index))this._releaseAction(run,at);}continue;}
+        if(ending){this._endBlockingEffects(channel);
+          if(carrier)channel.done=true;else if(child){channel.done=true;run.onReactionEnd?.(clone(channel.descriptor),true,run.started+at);}else{run.main_done=true;run.onPrimaryEnd?.(run.started+at);if(Number.isInteger(run.attack_end_step_index))this._releaseAction(run,at);}continue;}
         const i=channel.visited+1,step=channel.steps[i];
+        // 510900 selects the current frame delay before dispatching damage.
+        const interval=step.duration_ms*(channel.slow_record===step.plan_record_index?2:1);
+        channel.actor_frame_clock=!carrier&&step.command_raw===undefined;
         if(channel===run&&Number.isInteger(run.attack_end_step_index)&&i>=run.attack_end_step_index)this._markAttackEnd(run,at);
         if(!carrier)run.onFrame?.({...clone(step),actor_id:channel.result.actor_id,target_id:channel.result.target_id,channel_id:child?channel.channel_id:'main'});
         channel.cursor=i;
         if(!carrier&&(step.plan_record_index!==channel.record_visited||step.visibility_end)){
+          this._endBlockingEffects(channel);
           if(child)run.onReactionRecord?.({...clone(step),presentation_time_ms:run.started+at},clone(channel.descriptor));else run.onRecord({...clone(step),presentation_time_ms:run.started+at});
           channel.carrier_targets=step.command_raw===4?run.onCarrierTargets?.(clone(step),channel.descriptor?clone(channel.descriptor):null):null;
           channel.record_visited=step.plan_record_index;
@@ -247,10 +315,20 @@ export class BattlePlayback {
           channel.entry=nativeEntryPath(bridge.entry(step.entry_raw_hex,step.entry_width),at-(channel.at??0));
         }
         if(channel.entry&&step.command_raw===undefined&&channel.segments[step.segment_index].movement_step_raw>0){
-          const complete=advanceNativeEntryPath(channel.entry,channel.segments[step.segment_index].movement_step_raw,at-(channel.at??0),step.duration_ms??ms);
+          const complete=advanceNativeEntryPath(channel.entry,channel.segments[step.segment_index].movement_step_raw,at-(channel.at??0),interval);
           this._nativeBridge(channel.result.actor_id,run.native_control,run.native_guard).entryPoint(channel.entry.origin+channel.entry.to);
           if(complete)entryVisited=channel.steps.findLastIndex(row=>row.plan_record_index===step.plan_record_index);
           else if(channel.steps[i+1]?.plan_record_index!==step.plan_record_index)entryVisited=channel.steps.findIndex(row=>row.plan_record_index===step.plan_record_index)-1;
+        }else if(channel.actor_frame_clock&&run.native_control&&channel.segments[step.segment_index].movement_step_raw){
+          const movement=channel.segments[step.segment_index].movement_step_raw;
+          const motion=this._nativeBridge(channel.result.actor_id,run.native_control,run.native_guard)
+            .motion(channel.motion,channel.result.target_id,movement,step.source.raw_hex);
+          if(motion){
+            channel.motion=motion;
+            if(motion.complete)entryVisited=channel.steps.findLastIndex(row=>row.plan_record_index===step.plan_record_index);
+            else if(channel.steps[i+1]?.plan_record_index!==step.plan_record_index)
+              entryVisited=recordBytes(step.source.raw_hex)[0x25]?i-1:channel.steps.findIndex(row=>row.plan_record_index===step.plan_record_index)-1;
+          }
         }
         if(step.vertical_raw_hex){
           const bridge=this._nativeBridge(channel.result.actor_id,run.native_control,run.native_guard),state=bridge.begin(step.vertical_raw_hex,run.started+at);
@@ -268,10 +346,15 @@ export class BattlePlayback {
           const source=step.carrier_spawn,id=`carrier-${run.carriers.length}`,firstAt=Math.max(at,source.interval_ms-run.started);
           const carrier={carrier:true,channel_id:id,descriptor:channel.descriptor??null,result:clone(channel.result),steps:clone(source.steps),segments:[],carrier_targets:clone(channel.carrier_targets??null),
             at,next_at:firstAt,elapsed:0,cursor:0,visited:-1,record_visited:-1,effects:[],done:false};
-          for(const target_id of carrier.carrier_targets?.group?carrier.carrier_targets.target_ids:[null])carrier.effects.push({asset_id:source.asset_id,slot:target_id?'target':source.slot,...(target_id?{target_id}:{}),unconditional:true,full_screen_effect:step.full_screen_effect,frame_count:source.frames.length,
-            source_frames:clone(source.frames),logical_start:source.start,frame_ms:source.interval_ms,at:firstAt-at-source.interval_ms,visited_frame:0});
+          for(const target_id of carrier.carrier_targets?.group?carrier.carrier_targets.target_ids:[null])
+            this._startEffect(carrier,{asset_id:source.asset_id,slot:target_id?'target':source.slot,...(target_id?{target_id}:{}),
+              full_screen_effect:step.full_screen_effect,frame_count:source.frames.length,source_frames:clone(source.frames),
+              logical_start:source.start,plan_record_index:step.plan_record_index},now);
+          // 507930 has already visited live effects before the actor allocates this one.
+          visited.add(carrier);
           run.carriers.push(carrier);run.onCarrierStart?.({carrier_id:id,source:clone(step),actor_id:channel.result.actor_id});
         }
+        if(step.carrier_asset_id)this._syncCarrierEffects(channel,step.plan_record_index,step.logical_frame);
         if(step.carrier_end){channel.done=true;run.onCarrierEnd?.({carrier_id:channel.channel_id,source:clone(step),actor_id:channel.result.actor_id},run.started+at);}
         if(step.visibility)channel.visibility={...clone(step.visibility),started:step.visibility_end?channel.visibility?.started??at:at,complete:Boolean(step.visibility_end)};
         if(step.event){
@@ -280,11 +363,11 @@ export class BattlePlayback {
           const response=child?run.onReactionContact?.(detail,clone(channel.descriptor)):run.onContact(detail);if(!response||typeof response.then==='function')throw new Error('完整接触结算必须同步返回原结算结果');
           channel.result={...channel.result,skipped:null,group_results:null,...clone(response)};channel.impact_called=true;channel.impact_done=true;channel.impact_elapsed=at-(channel.at??0);
           for(const hit of response.group_results??[response])this._queueDamageText({...channel,result:{...channel.result,target_id:hit.target_id??channel.result.target_id}},hit,now);
-          if((response.item_effect??response.item_used)&&run.item_effect_id){const asset=this.meta.effects.find(e=>e.id===run.item_effect_id);if(!asset)throw new Error('药品恢复特效缺失');
-            for(const hit of response.group_results??[response])if(hit.item_effect??hit.item_used)channel.effects.push({asset_id:asset.id,slot:'target',...(hit.target_id?{target_id:hit.target_id}:{}),unconditional:true,at:at-(channel.at??0),frame_ms:asset.interval_raw,visited_frame:-1});}
-          // Native killer F5F9 doubles the current record interval; entering
-          // the next source record clears it. Base65ms remains a preview policy.
-          if(response.killer_frame_factor===2&&!step.effect_contact)channel.slow_record=step.plan_record_index;
+          if((response.item_effect??response.item_used)&&run.item_effect_id)
+            for(const hit of response.group_results??[response])if(hit.item_effect??hit.item_used)
+              this._startEffect(channel,{asset_id:run.item_effect_id,slot:'target',...(hit.target_id?{target_id:hit.target_id}:{})},now);
+          // Damage sets F5F9 on the actor, including damage from its detached effect.
+          if((response.group_results??[response]).some(hit=>hit.killer_frame_factor===2))this._markKillerFrame(channel,step);
           if(response.death)run.death_until=Math.max(run.death_until,at+520);
           for(const hit of response.group_results??[response])run.observations.contacts.push({...detail,target_id:hit.target_id??detail.target_id,hit:hit.hit,damage:hit.damage,remainingHp:hit.remainingHp,skipped:hit.skipped??null});
           if(response.interrupt_actor_id)this._interruptActor(response.interrupt_actor_id,run.started+at);
@@ -292,7 +375,9 @@ export class BattlePlayback {
             const descriptor=clone(hit.reaction_descriptor),role=this._role(descriptor.actor_id),plan=clone(descriptor.plan);plan.allow_no_contacts=true;plan.handler='native-response';
             plan.initial_pose=clone(this.lastActorPoses.get(descriptor.actor_id)??null);
             const compiled=compileNativeSequence(this.meta,role.id,plan,[this.layers,...this.alternateLayers.values()]);
-            for(const old of run.children)if(!old.done&&old.result.actor_id===descriptor.actor_id){old.done=true;run.onReactionEnd?.(clone(old.descriptor),false);}
+            for(const old of run.children)if(!old.done&&old.result.actor_id===descriptor.actor_id){
+              this._endBlockingEffects(old);old.done=true;run.onReactionEnd?.(clone(old.descriptor),false);
+            }
             run.children.push({sequence:true,result:{actor_id:descriptor.actor_id,target_id:descriptor.target_id,skill_id:descriptor.skill.id,plan},descriptor,steps:compiled.steps,segments:compiled.segments,
               channel_id:`reaction-${run.children.length}`,at,next_at:at,elapsed:0,cursor:0,visited:-1,record_visited:-1,impact_called:false,impact_done:false,impact_elapsed:null,effects:[],done:false});
           }
@@ -306,11 +391,19 @@ export class BattlePlayback {
             const hasTarget=Boolean(hit.target_id??channel.result.target_id);
             const showContact=hit.play_target_effect===true||this._damaging(hit);
             if(effect.slot==='target'&&!effect.unconditional&&!(hasTarget&&showContact))continue;
-            channel.effects.push({...clone(effect),...(effect.unconditional&&step.command_raw===4?{logical_start:step.logical_frame,visited_frame:0}:{}),...(allocation?{slot:'target'}:{}),...(allocation||effect.slot==='target'?{target_id:hit.target_id??channel.result.target_id}:{}),...(step.duration_ms>0?{frame_ms:step.duration_ms}:{}),at:at-(channel.at??0)});}
+            this._startEffect(channel,{...clone(effect),
+              ...(effect.unconditional&&step.command_raw===4?{logical_start:step.logical_frame,plan_record_index:step.plan_record_index}:{}),
+              ...(allocation?{slot:'target'}:{}),
+              ...(allocation||effect.slot==='target'?{target_id:hit.target_id??channel.result.target_id}:{})},now);}
         }
-        const interval=(step.duration_ms??ms)*(channel.slow_record===step.plan_record_index?2:1);
         channel.frame_started_at=at-(channel.at??0);channel.frame_duration_ms=interval;
         channel.visited=entryVisited;channel.next_at=at+interval;
+        if(step.carrier_asset_id&&!carrier&&step.effects.some(effect=>effect.unconditional))
+          channel.next_at=Math.max(at,interval-run.started);
+        if(channel.actor_frame_clock&&channel.steps[entryVisited+1]?.plan_record_index!==step.plan_record_index){
+          // 51A240 clears the delay when the last frame advances the record.
+          channel.actor_frame_clock=false;channel.next_at=at;
+        }
         // 510900 starts id4's hold on the last sprite. 5130D0 also calls
         // 51A240 immediately for terminal controls, including height waits.
         const heldSprite=!carrier&&step.command_raw===undefined&&entryVisited+1>=channel.steps.length&&run.native_control&&
@@ -321,13 +414,11 @@ export class BattlePlayback {
         }
       }
       for(const c of [...run.children,...run.carriers])c.elapsed=Math.max(0,run.elapsed-c.at);
-      for(const channel of this._sequenceChannels(run))for(const [index,effect]of channel.effects.entries()){const asset=this.meta.effects.find(e=>e.id===effect.asset_id),cursor=Math.min((effect.frame_count??asset.frames.length)-1,Math.floor((channel.elapsed-effect.at)/(effect.frame_ms??ms)));
-        for(let frame=(effect.visited_frame??-1)+1;frame<=cursor;frame++)run.onEffectFrame?.({asset_id:asset.id,logical_frame:(effect.logical_start??0)+frame,
-          actor_id:channel.result.actor_id,target_id:effect.target_id??channel.result.target_id,channel_id:channel.channel_id??'main',effect_index:index});effect.visited_frame=Math.max(effect.visited_frame??-1,cursor);}
-      const visualEnd=Math.max(0,...this._sequenceChannels(run).flatMap(c=>c.effects.filter(e=>e.unconditional).map(e=>(c.at??0)+e.at+(e.frame_count??this.meta.effects.find(a=>a.id===e.asset_id).frames.length)*(e.frame_ms??ms))));
+      for(const channel of this._sequenceChannels(run))this._advanceEffects(run,channel,now);
+      const effectsPending=this._sequenceChannels(run).some(channel=>channel.effects.some(effect=>effect.cursor<effect.frame_count));
       const foregroundDone=run.main_done&&run.children.every(c=>c.done);
       if(foregroundDone&&run.independent_carriers&&!run.primary_resolved)this._releaseAction(run,run.elapsed);
-      if(foregroundDone&&run.carriers.every(c=>c.done)&&run.elapsed>=Math.max(run.death_until,visualEnd)){
+      if(foregroundDone&&run.carriers.every(c=>c.done)&&!effectsPending&&run.elapsed>=run.death_until){
         if(this.run===run)this.run=null;this.detachedRuns=this.detachedRuns.filter(old=>old!==run);this._releaseRun(run);
         if(!run.primary_resolved)run.resolve({completed:true,interrupted:Boolean(run.interrupted),impact_committed:run.observations.contacts.length>0,contact_count:run.observations.contacts.length,observations:clone(run.observations)});return null;
       }

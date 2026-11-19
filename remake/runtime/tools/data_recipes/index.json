@@ -156,14 +156,18 @@
     "fight_bk/stage15.scn": "116b4c0ba0b3f0dc0347285eca3993de7d43701fad7838d9dbd8702b07fe3fc4",
     "fight_bk/teststage.scn": "6d747c5d04899cbf8113b17791747a4b5d206cebeabd390d4a98c53f5edad3e4",
     "fight_role/001.chr": "37ce92ab57622d2cce022b4a9b8add9b29789f89d82bc369ea7352f38ca75c0a",
+    "fight_role/001.dgp": "df86e4089870c720beee6c8fb216ee1f85156b061c69433a6ce767ce9dee6b49",
     "fight_role/002.chr": "854aed104fa990aa3f5fbf9d926724e0d8ae3ca73a5aabbc7a27a10ec91447e3",
     "fight_role/003.chr": "85f462f3598309fc47ceccef998ab07ccd34a5389ef3fee0146f8a0bca984fe0",
     "fight_role/004.chr": "2b964b7c3065d1520f7fe354f9e1fe6e213e9fcb3f586056eafa7f63fb88b50d",
     "fight_role/005.chr": "9e06bcbedaf821a6e4c1d08dc0cff31d916c3ae2d00fdc20c37e758d25e09580",
     "fight_role/006.chr": "27b29fb5cc1073014faea7553d0175559714c18dbbc5132ca1c549e4a9d8e15b",
     "fight_role/011.chr": "01625263cd7226760c8bb11067878285c5835ba4a43efbcab68020201c698ec4",
+    "fight_role/011.dgp": "4293b06efe03a96861031754299210e192a1d63ff0b66ff501a6939fc4c97a82",
     "fight_role/012.chr": "4c9d1ef867222a8ffbdfea2e231f7500f30e0d7fec4fbfa1ab18b2dc874061a0",
+    "fight_role/012.dgp": "7b6f61ef8c5b529e80ed187063d3d4f69e6a8e5aca3817c7a7e63c3391f18bd3",
     "fight_role/013.chr": "5e3a7e65761a52b1653a40bc20ae130072af5c4f704b0cb389bbb239a1cd8ef6",
+    "fight_role/013.dgp": "d7f5bd7511ab82bf950eaa0b5adf0261a3bea85692aa77bd8777aa6a36153633",
     "fight_role/014.chr": "3dda77cf7ff3513c652bdf2224517fc48f5d5a2a948170cad7ac252efac7bf28",
     "fight_role/015.chr": "d4fa2cfc370119a8154d43dc3d508c1bf0e14013512ddf3ef1aa7a645efa296b",
     "fight_role/016.chr": "8bc676f1f94e9406f4ad085077ac260db8242036c437fad71d59462b43b7fb13",
@@ -319,6 +323,7 @@
     "fight_role/effect/_blank28.dgp": "80990864f0aa3aa577fe3fc820febe72a36b4b58ea2bb84d1943f4aae29048b0",
     "fight_role/effect/_blank68.dgp": "59c62c58e436cb4e55808b6668caa14ab42a360fd427d91183a94ded946cc96a",
     "fight_role/effect/_dutye3.dgp": "9ba08da38a43d84eea83f044c0196b3cc0f6539f2db7de7b1d4d340f6fb92ff3",
+    "fight_role/effect/_dutyn.dgp": "74cdeea0ef4a1905a92b8524cf5ca6644994960344a5b6e13d11f6eadb2f47f9",
     "fight_role/effect/_iat018.dgp": "113f4232e854ebd67724aeaac5416b8c779c70d0fca409a346cde696478e6ca9",
     "fight_role/effect/_iat021.dgp": "8d4b1bf1798a500ddd30e6de531a2951086aa931e0beebeea2d3b81b74b5c47c",
     "fight_role/effect/_iat022.dgp": "6dc1c093a40089e35047361f9f333a37963bd5204edab0e7332fada428e5eb14",
@@ -386,6 +391,8 @@
     "fight_role/effect/bdr02_nm.dgp": "ccedcc67070283c4744e746ec61dc8f2945305a615c4dea0ba2af099961528bd",
     "fight_role/effect/bdr02_nu.dgp": "7b1dfd0c069e7944003d3da8af2f50d2b89f6d837d7b99096e879079832d55ba",
     "fight_role/effect/ber02_nm.dgp": "e500f0db4b44a61118b0d932f7b597908a3a9f64e3b7215e1e938c6d628299c3",
+    "fight_role/effect/bfr01_dn.dgp": "42966b552280e54331cd7ca532c2fbbc8ea91016baa28e1d43c362a4235f0844",
+    "fight_role/effect/bfr01_nd.dgp": "81a35280565a74a1e7537d88d3fb66bb3fe8533dd9f5f7fbe1a73ee6242b7d70",
     "fight_role/effect/bfr01_nm.dgp": "d0fb0648dea49d5b25deb91391aaac015da84a81b80d208e21edd778e2977fa1",
     "fight_role/effect/bfr01_nu.dgp": "4f271d6f111b35a91b3954fe444fda17b46a92150051ba652438d13d6766e951",
     "fight_role/effect/bfr01_up.dgp": "05c46877c0b4df36690d3ceaff7fb1e91bba09d1d8e054bd32e574466bc8c839",
@@ -393,6 +400,8 @@
     "fight_role/effect/bmn02_nd.dgp": "03f5f0b6c35b9374d3db6e6483474e01c229abffc68191c71d2953f3f9dce6ca",
     "fight_role/effect/bmn02_nm.dgp": "2d64d9232dbd0aab774fd5072a5251f52eceb5dd426c7cad4d64cfad7d2ccc2c",
     "fight_role/effect/bno01_dn.dgp": "0adea468b0fe028e3e05cc9398466e96bc695953ffaafa151b9a43c0d9f6c317",
+    "fight_role/effect/bno01_nd.dgp": "0bde075896389c4adb5b3b0e7f6779801ff9c9e44b6565d00f6eb0f89ff53459",
+    "fight_role/effect/bno01_nm.dgp": "792aa682d42624795e63a5964173e74e20710c5eb2a500e5b71b34327b09cbba",
     "fight_role/effect/bpo01_nd.dgp": "f882548b617fa42438f170e1e6e94d575627ad4e1a8965d1887f78d55a3fc811",
     "fight_role/effect/bpo01_nm.dgp": "7ce131284a451bc5492239d19b069b38334ecf44fcebd1a53c2cd9b19fdef8d9",
     "fight_role/effect/bsldn_nm.dgp": "f074e3b87ea59ad9f72aec34d1adae0d1473271f4bc9027d731f6bd06b519b03",
@@ -2885,7 +2894,7 @@
     },
     "battle_packs.json": {
       "root": [
-        908862
+        909915
       ],
       "format": {
         "indent": null,
@@ -2893,8 +2902,8 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "0d98b326c4c8a57b875b5de2973ba5eee360ae063da2be3e3407d5aabf86ed1e",
-      "bytes": 44612051
+      "sha256": "1e3478ac44bd2ba7de6d57cb67a969ac9ff8e95bf563d6f652a6591516f6ac0b",
+      "bytes": 44621195
     },
     "battle_scheduler.json": {
       "root": [
@@ -2924,7 +2933,7 @@
     },
     "battle_view.json": {
       "root": [
-        275937
+        908870
       ],
       "format": {
         "indent": 2,
@@ -2932,8 +2941,8 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "b0c8f4c33ef73c4dfe8ca6c905075ebfe1e3fcc701dc2c90ba0c7f7b6c53e2fe",
-      "bytes": 28376
+      "sha256": "11f51e72774254282f19828bcb9a83335b8ba101071430ba6a54ff8432b1577d",
+      "bytes": 29573
     },
     "catalog.json": {
       "root": [
@@ -3041,7 +3050,7 @@
     },
     "enemy_battle_view.json": {
       "root": [
-        275886
+        909307
       ],
       "format": {
         "indent": 2,
@@ -3049,8 +3058,8 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "f493a2011e0da7c32cce2700f576f260f2e8622eeb2f226dee618853dee08978",
-      "bytes": 8043534
+      "sha256": "e8d459d8497e3f57fbf3aefb779799e9bc34e9d8d42d14346285807e438829ce",
+      "bytes": 8046327
     },
     "enemy_reactions.json": {
       "root": [
@@ -4172,7 +4181,7 @@
     },
     "forest_battle_view.json": {
       "root": [
-        423880
+        908876
       ],
       "format": {
         "indent": 2,
@@ -4180,8 +4189,8 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "f5a63084a153bfbb0129006aa39f89bd69502d738b0e1b49a277dac5617972e8",
-      "bytes": 76240
+      "sha256": "c5706924ae1b958fc1f2f06fe8a02300330ff97174ea601fd9e589511d6ff799",
+      "bytes": 78634
     },
     "forest_combat.json": {
       "root": [
@@ -4198,7 +4207,7 @@
     },
     "forest_full_battle_view.json": {
       "root": [
-        275690
+        909002
       ],
       "format": {
         "indent": 2,
@@ -4206,8 +4215,8 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "10d821f8c5f44309db89d557bcfa560d7b52fb48a60e0f98a8f1eaed778129db",
-      "bytes": 214003
+      "sha256": "e38f739d1d850cc6b7526eea608fd512f0f525508e83c172179bab850217e05a",
+      "bytes": 216796
     },
     "forest_reactions.json": {
       "root": [
@@ -11985,7 +11994,7 @@
     },
     "party_battle_view.json": {
       "root": [
-        715430
+        909344
       ],
       "format": {
         "indent": 2,
@@ -11993,8 +12002,8 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "c6a003f03237ab47b68284a94660c0cad7c9d8d5db0c53d04d039e7612698791",
-      "bytes": 11111094
+      "sha256": "eded2360780acb0ebeb0ee43b565df2cf44c0386bdf98cb8c9ec2073849e0018",
+      "bytes": 11113887
     },
     "party_combat.json": {
       "root": [
@@ -20013,6 +20022,7 @@
     "0107": "da5d41c105b95bc972e9d14a801145d8e5b4d07d28b7cee225aab8ce46953787",
     "0108": "19b14cab6ef1be1f31f8d7e31a2bb736b9f4eb09dd27952f3effa0ecf4d0b168",
     "0109": "e9743843e69704602a22f2c609d48e8c0179f8a967b59795fda94a96c63d44e2",
-    "0110": "cd7901f6897229c6e6fc6c70bfe4e11cc3c2808713d8b7872ff6659f0f758165"
+    "0110": "d5f4cea4073d298ace658f863b475bc9b2fe1cd399150fac4f8bb2ff430a3ac7",
+    "0111": "fb9b7f05019d8a037dc69a2549c2695e979675004b6b7ccf8b0ec969304264e4"
   }
 }

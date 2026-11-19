@@ -191,6 +191,7 @@ export class BattleLifecyclePlayback {
             lifecycle_token:channel.event.token,source_skill_index:channel.skill.index,plan_record_index:step.chr_record_index,logical_frame:logical});
         }
         channel.record_frame++;
+        let motionCompleted=false;
         if(channel.entry&&step.movement_step_raw>0){
           const path=channel.entry;
           const complete=advanceNativeEntryPath(path,step.movement_step_raw,channel.deadline,step.interval_raw);
@@ -217,7 +218,22 @@ export class BattleLifecyclePlayback {
             channel.cursor=channel.skill.timeline.findIndex(row=>row.chr_record_index===step.chr_record_index);channel.record_frame=0;
           }
         }
-        channel.pose={action_index:step.action_index,action_frame:step.action_frame,source_frame:step.source_frame};channel.deadline+=step.interval_raw;
+        if(!channel.entry&&!channel.escape&&step.movement_step_raw&&step.raw_hex){
+          const motion=channel.nativeBridge?.motion?.(channel.motion,undefined,step.movement_step_raw,step.raw_hex);
+          if(motion){
+            channel.motion=motion;
+            motionCompleted=motion.complete;
+            const next=timeline[channel.cursor];
+            if(motionCompleted){
+              while(timeline[channel.cursor]?.chr_record_index===step.chr_record_index)channel.cursor++;
+            }else if(next?.chr_record_index!==step.chr_record_index){
+              if(parseInt(step.raw_hex.slice(0x25*2,0x25*2+2),16)){channel.cursor--;channel.record_frame--;}
+              else{channel.cursor=timeline.findIndex(row=>row.chr_record_index===step.chr_record_index);channel.record_frame=0;}
+            }
+          }
+        }
+        channel.pose={action_index:step.action_index,action_frame:step.action_frame,source_frame:step.source_frame};
+        if(!motionCompleted)channel.deadline+=step.interval_raw;
         if(channel.cursor>=channel.skill.timeline.length&&channel.nativeBridge?.spriteEnd?.(channel.pose))this._finish(channel);
       }else if(step.command_raw===9){
         need((step.mode_raw_0x47??step.mode_raw47)===4,'Lifecycle entry-placement mode is not recovered');
