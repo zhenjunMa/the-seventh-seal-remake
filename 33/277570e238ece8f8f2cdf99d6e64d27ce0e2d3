@@ -1,0 +1,33 @@
+remake/runtime/web/core/ui/menu_presentation.mjs
+  s_43ebe3951a222d::t_e829691659ae93 1-2
+  s_43ebe3951a222d::t_9d06b7ded71a57 31
+  s_43ebe3951a222d::t_2af551fe8896ee 29-30,32-40,46-49
+remake/runtime/tools/export_party_skills.py
+  s_43ebe3951a222d::t_e829691659ae93 263-264,266-269,274,282,285
+remake/runtime/tools/data_recipes/index.json
+  s_43ebe3951a222d::t_41ff81b10935e9 491,494,2888,2896-2897,4266,4274-4275,19853,19861-19862
+  s_43ebe3951a222d::t_d12be2db38213b 20016
+remake/runtime/web/core/party/party_skill_corrections.mjs
+  s_43ebe3951a222d::t_2af551fe8896ee 5-16,26-44,47,51,56,62,67-75
+  s_43ebe3951a222d::t_586abe01e6ba37 76
+remake/runtime/web/core/battle/battle_status.mjs
+  s_43ebe3951a222d::t_2af551fe8896ee 7,75,86-88,100
+remake/runtime/tools/export_enemy_content.py
+  s_43ebe3951a222d::t_e829691659ae93 28-30,109,246-247
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "33277570e238ece8f8f2cdf99d6e64d27ce0e2d3",
+  "prompts": {},
+  "sessions": {
+    "s_43ebe3951a222d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1eef3-5920-7e23-8a48-cf428d160468",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
