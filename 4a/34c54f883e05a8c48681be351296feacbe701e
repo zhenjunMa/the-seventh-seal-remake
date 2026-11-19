@@ -1,0 +1,25 @@
+remake/runtime/web/controllers/battle.mjs
+  s_2b7545ef20d233::t_4dbb7de630fde0 118
+remake/runtime/web/battle_view.mjs
+  s_2b7545ef20d233::t_35a4d9349d7188 245,253,741,800
+remake/runtime/web/core/battle/battle_playback.mjs
+  s_2b7545ef20d233::t_5cb96d1a3c16ee 12,190-191,195,198,204,209-210,213,301,310,383,407-408,412-414,428
+  s_2b7545ef20d233::t_a2afc0e2785f9c 11,15,22,44,54-71
+  s_2b7545ef20d233::t_2ddecf7a2aee59 72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "4a34c54f883e05a8c48681be351296feacbe701e",
+  "prompts": {},
+  "sessions": {
+    "s_2b7545ef20d233": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f234-c5bd-7f83-8689-8ba050eae9ba",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
