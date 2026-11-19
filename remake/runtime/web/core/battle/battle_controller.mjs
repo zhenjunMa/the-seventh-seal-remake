@@ -2101,7 +2101,6 @@ export class BattleController {
         ...copy(result),
         remainingHp: victim?.hp.current ?? 0,
         death: lethal,
-        killer_frame_factor: lethal ? 2 : 1,
         status: status ? {applied: status.applied, reason: status.reason, trace: status.trace} : null,
         reaction_descriptor: reaction?.skill ? copy(reaction) : null,
         interrupt_actor_id: lethal || reaction?.skill || reaction?.kind === 'idle' ? victim?.id : null,

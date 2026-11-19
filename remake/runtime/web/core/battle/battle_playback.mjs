@@ -8,15 +8,18 @@ import {beginNativeCameraShake,advanceNativeCameraShake,beginNativeColorFade,adv
 import {BattleLifecyclePlayback} from './battle_lifecycle.mjs';
 const clone = structuredClone;
 const abortError = reason => Object.assign(new Error(reason || '战斗表现已取消'), {name:'AbortError'});
+const MAX_SKILL_CHECK_GAP_MS = 50;
+const KILL_HIT_STOP_MS = 60;
 
 export class BattlePlayback {
-  constructor(ports) {
+  constructor(ports,{skillCheckMs=null}={}) {
     this.ports=ports;
     this.run=null;this.detachedRuns=[];this.lifecycle=null;
     this.nativeControl=null;this.nativeControlIsCurrent=null;
     this.lastActorPoses=new Map();
     this.cameraShake=null;this.cameraPan=null;this.colorFade=null;
     this.sourceVisitTime=null;this.sourceVisits=new Set();
+    this.skillCheckMs=skillCheckMs;this.skillCheckAt=null;
     this.currentRun=null;this.time=null;
   }
   configure(definition) { Object.assign(this,definition); }
@@ -38,7 +41,7 @@ export class BattlePlayback {
         active.external_interrupts.add(event.token);this._interruptActor(event.actor_id,now);
       }
     }
-    this.currentRun=this.ports.isReady()?this._advance(now):null;
+    this.currentRun=this.ports.isReady()?this._advanceSkillClock(now):null;
     if(this.ports.isReady()&&snapshot?.actors){
       const current=this.nativeControl&&(!this.nativeControlIsCurrent||this.nativeControlIsCurrent())?this.nativeControl.state:null;
       this.lifecycle?.advance(current?.lifecycle_events?{...snapshot,actors:current.actors,lifecycle_events:current.lifecycle_events}:snapshot,this.roster,now);
@@ -47,6 +50,25 @@ export class BattlePlayback {
     if(this.cameraPan)this.cameraPan=advanceNativeCameraPan(this.cameraPan,now);
     if(this.colorFade)this.colorFade=advanceNativeColorFade(this.colorFade,now);
     return this.currentRun;
+  }
+  _advanceSkillClock(now){
+    const interval=this.skillCheckMs;
+    if(!interval||(!this.run?.sequence&&!this.detachedRuns.length)){
+      this.skillCheckAt=null;
+      return this._advance(now);
+    }
+    // 在两次绘制之间补上技能检查。使用整数毫秒，避免恰好到期的帧因浮点误差多等一拍。
+    const time=Math.floor(now);
+    let at=this.skillCheckAt;
+    // 画面长时间阻塞后从当前时点恢复，避免集中触发错过的动作和音效。
+    if(at===null||time-at>MAX_SKILL_CHECK_GAP_MS)at=time-interval;
+    let run=this.currentRun;
+    while(at+interval<=time&&(this.run?.sequence||this.detachedRuns.length)){
+      at+=interval;
+      run=this._advance(at);
+    }
+    this.skillCheckAt=this.run?.sequence||this.detachedRuns.length?at:null;
+    return run;
   }
   _releaseRun(run) {
     if(run&&!run.playback_ended){run.playback_ended=true;run.onPlaybackEnd?.();}
@@ -165,27 +187,30 @@ export class BattlePlayback {
   _sequenceRuns(){return [...this.detachedRuns,this.run].filter(run=>run?.sequence);}
 
   _sequenceDeadline(run,channel){
-    if(!channel.actor_frame_clock)return channel.next_at;
+    const due=channel.next_at+(channel.hit_stop_ms??0);
+    if(!channel.actor_frame_clock)return due;
     const speed=run.native_control?.actor(channel.result.actor_id)?.status_by_address?.['0x0521f56d']??0;
     const interval=channel.frame_duration_ms;
     // 508906 and 51BB90 use the sign of the current speed modifier.
-    return channel.next_at+(speed<0?interval*2:speed>0?-(interval>>>1):0);
+    return due+(speed<0?interval*2:speed>0?-(interval>>>1):0);
   }
 
-  _startEffect(channel,effect,at){
+  _startEffect(channel,effect,at,hitStopMs=0){
     const asset=this.meta.effects.find(row=>row.id===effect.asset_id);
     const raw=asset?.native_raw_hex,interval=asset?.interval_ms??asset?.interval_raw??
       (raw?new DataView(Uint8Array.from(raw.match(/../g),byte=>parseInt(byte,16)).buffer).getUint32(1,true):0);
     if(!(interval>0))throw new Error(`原特效时钟缺失：${effect.asset_id}`);
     channel.effects.push({...effect,frame_ms:interval,cursor:0,visited_frame:-1,started_at:at,
-      last_at:0,frame_count:effect.frame_count??asset.frames.length});
+      last_at:0,hit_stop_ms:hitStopMs,frame_count:effect.frame_count??asset.frames.length});
   }
 
   _advanceEffects(run,channel,now){
     for(const [index,effect]of channel.effects.entries()){
-      if(effect.plan_record_index===undefined&&now>effect.started_at&&now-effect.last_at>=effect.frame_ms&&effect.cursor<effect.frame_count){
+      const at=now-effect.hit_stop_ms;
+      if(effect.plan_record_index===undefined&&at>effect.started_at&&at-effect.last_at>=effect.frame_ms&&effect.cursor<effect.frame_count){
         effect.cursor++;
         effect.last_at=now;
+        effect.hit_stop_ms=0;
       }
       for(let frame=effect.visited_frame+1;frame<=effect.cursor&&frame<effect.frame_count;frame++)
         run.onEffectFrame?.({asset_id:effect.asset_id,logical_frame:(effect.logical_start??0)+frame,
@@ -202,17 +227,6 @@ export class BattlePlayback {
   _endBlockingEffects(channel){
     for(const effect of channel.effects)if(effect.plan_record_index!==undefined)
       effect.cursor=effect.visited_frame=effect.frame_count;
-  }
-
-  _markKillerFrame(channel,step){
-    if(!step.effect_contact){channel.slow_record=step.plan_record_index;return;}
-    if(!channel.carrier)return; // A blocking carrier is still the actor's current record.
-    const actorId=channel.result.actor_id;
-    const caster=this._sequenceRuns().flatMap(run=>[...(!run.main_done?[run]:[]),...run.children])
-      .findLast(row=>!row.done&&row.result.actor_id===actorId);
-    if(!caster)return;
-    const current=caster.steps[caster.visited+(caster.actor_frame_clock?0:1)];
-    if(current&&current.command_raw===undefined)caster.slow_record=current.plan_record_index;
   }
 
   _markAttackEnd(run,at){
@@ -284,6 +298,7 @@ export class BattlePlayback {
         // its old deadline would catch up skipped frames and shorten recovery.
         at=now-run.started;const channel=selected,child=Boolean(channel.descriptor),carrier=Boolean(channel.carrier);
         visited.add(carrier?channel:channel.result.actor_id);
+        channel.hit_stop_ms=0;
         if(!carrier&&run.native_control){
           run.native_control.advanceNativeVerticals(now,channel.result.actor_id);
           const bridge=this._nativeBridge(channel.result.actor_id,run.native_control,run.native_guard);
@@ -292,8 +307,7 @@ export class BattlePlayback {
         if(ending){this._endBlockingEffects(channel);
           if(carrier)channel.done=true;else if(child){channel.done=true;run.onReactionEnd?.(clone(channel.descriptor),true,run.started+at);}else{run.main_done=true;run.onPrimaryEnd?.(run.started+at);if(Number.isInteger(run.attack_end_step_index))this._releaseAction(run,at);}continue;}
         const i=channel.visited+1,step=channel.steps[i];
-        // 510900 selects the current frame delay before dispatching damage.
-        const interval=step.duration_ms*(channel.slow_record===step.plan_record_index?2:1);
+        const interval=step.duration_ms;
         channel.actor_frame_clock=!carrier&&step.command_raw===undefined;
         if(channel===run&&Number.isInteger(run.attack_end_step_index)&&i>=run.attack_end_step_index)this._markAttackEnd(run,at);
         if(!carrier)run.onFrame?.({...clone(step),actor_id:channel.result.actor_id,target_id:channel.result.target_id,channel_id:child?channel.channel_id:'main'});
@@ -366,8 +380,7 @@ export class BattlePlayback {
           if((response.item_effect??response.item_used)&&run.item_effect_id)
             for(const hit of response.group_results??[response])if(hit.item_effect??hit.item_used)
               this._startEffect(channel,{asset_id:run.item_effect_id,slot:'target',...(hit.target_id?{target_id:hit.target_id}:{})},now);
-          // Damage sets F5F9 on the actor, including damage from its detached effect.
-          if((response.group_results??[response]).some(hit=>hit.killer_frame_factor===2))this._markKillerFrame(channel,step);
+          if((response.group_results??[response]).some(hit=>hit.death))channel.hit_stop_ms=KILL_HIT_STOP_MS;
           if(response.death)run.death_until=Math.max(run.death_until,at+520);
           for(const hit of response.group_results??[response])run.observations.contacts.push({...detail,target_id:hit.target_id??detail.target_id,hit:hit.hit,damage:hit.damage,remainingHp:hit.remainingHp,skipped:hit.skipped??null});
           if(response.interrupt_actor_id)this._interruptActor(response.interrupt_actor_id,run.started+at);
@@ -391,10 +404,14 @@ export class BattlePlayback {
             const hasTarget=Boolean(hit.target_id??channel.result.target_id);
             const showContact=hit.play_target_effect===true||this._damaging(hit);
             if(effect.slot==='target'&&!effect.unconditional&&!(hasTarget&&showContact))continue;
+            // 延迟伤害优先停在目标身上的命中特效。没有独立命中特效时，延长当前载体帧。
+            const hitStopMs=step.effect_contact&&effect.slot==='target'&&hit.death?KILL_HIT_STOP_MS:0;
             this._startEffect(channel,{...clone(effect),
               ...(effect.unconditional&&step.command_raw===4?{logical_start:step.logical_frame,plan_record_index:step.plan_record_index}:{}),
               ...(allocation?{slot:'target'}:{}),
-              ...(allocation||effect.slot==='target'?{target_id:hit.target_id??channel.result.target_id}:{})},now);}
+              ...(allocation||effect.slot==='target'?{target_id:hit.target_id??channel.result.target_id}:{})},now,hitStopMs);
+            if(hitStopMs)channel.hit_stop_ms=0;
+          }
         }
         channel.frame_started_at=at-(channel.at??0);channel.frame_duration_ms=interval;
         channel.visited=entryVisited;channel.next_at=at+interval;
@@ -408,7 +425,7 @@ export class BattlePlayback {
         // 51A240 immediately for terminal controls, including height waits.
         const heldSprite=!carrier&&step.command_raw===undefined&&entryVisited+1>=channel.steps.length&&run.native_control&&
           this._nativeBridge(channel.result.actor_id,run.native_control,run.native_guard).spriteEnd(step);
-        if(heldSprite||step.command_raw!==undefined&&interval===0&&entryVisited+1>=channel.steps.length){
+        if(!channel.hit_stop_ms&&(heldSprite||step.command_raw!==undefined&&interval===0&&entryVisited+1>=channel.steps.length)){
           if(child){channel.done=true;run.onReactionEnd?.(clone(channel.descriptor),true,now);}
           else if(!carrier){run.main_done=true;run.onPrimaryEnd?.(now);if(Number.isInteger(run.attack_end_step_index))this._releaseAction(run,at);}
         }

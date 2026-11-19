@@ -115,7 +115,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
     }
   }
   function createView({newParty,stagePath=null,lifecycle}){
-    return new BattleView({canvas:host.engine?.battle.surface.canvas??$('battleCanvas'),
+    return new BattleView({canvas:host.engine?.battle.surface.canvas??$('battleCanvas'),skillCheckMs:10,
       metadataPath:newParty?'/'+host.catalog.party_battle_view:stagePath?'/'+host.catalog.forest_battle_view:'/data/battle_view.json',
       itemMetadataPath:newParty?'/data/item_presentation.json':null,stageMetadataPath:stagePath,lifecycleMetadataPath:lifecycle?'/data/battle_lifecycle.json':null,statusMetadataPath:'/data/battle_status_view.json'});
   }

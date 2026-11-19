@@ -242,7 +242,7 @@ async function loadJson(path, expectedHash) {
 
 /** Explicit advance owns playback; draw only paints the prepared state. */
 export class BattleView {
-  constructor({canvas, assetLoader = null, jsonLoader = loadJson,metadataPath='/data/battle_view.json',itemMetadataPath=null,stageMetadataPath=null,lifecycleMetadataPath=null,statusMetadataPath=null,content=runtimeContent,definitionCache=battleDefinitions} = {}) {
+  constructor({canvas, assetLoader = null, jsonLoader = loadJson,metadataPath='/data/battle_view.json',itemMetadataPath=null,stageMetadataPath=null,lifecycleMetadataPath=null,statusMetadataPath=null,content=runtimeContent,definitionCache=battleDefinitions,skillCheckMs=null} = {}) {
     if (!canvas?.getContext) throw new Error('战斗画布缺失');
     this.playbackRuntime=new BattlePlayback({
       isReady:()=>this.ready&&!this.destroyed,
@@ -250,7 +250,7 @@ export class BattleView {
       feedback:(...args)=>this._queueDamageText(...args),
       sourceControl:(...args)=>this._nativeSourceControl(...args),
       lifecycleFrame:step=>this.onLifecycleFrame?.(step),
-    });
+    },{skillCheckMs});
     this.canvas = canvas;
     this.context = canvas.getContext('2d');
     if (!this.context) throw new Error('战斗画布无法初始化');
@@ -738,7 +738,7 @@ export class BattleView {
     this.lastActorPoses.clear();this.cameraShake=null;this.colorFade=null;this.cameraPan=null;
     this.stageStarted=null;this.victoryPlayback=null;
     this.drawnSlots=null;this.presentationFrame=null;
-    this.lifecycle?.reset();this.playbackRuntime.currentRun=null;
+    this.lifecycle?.reset();this.playbackRuntime.currentRun=null;this.playbackRuntime.skillCheckAt=null;
     this.defendClocks=new Map();
     this.damageTexts=[];
     if(!this.ready||this.run)throw new Error('战斗资源尚未就绪或正在行动');
@@ -797,7 +797,7 @@ export class BattleView {
     this.damageTexts=[];
     this.lifecycle?.reset();
     for(const run of [this.run,...this.detachedRuns].filter(Boolean)){if(!run.primary_resolved)run.reject(abortError(reason));this._releaseRun(run);}
-    this.run=null;this.detachedRuns=[];this.playbackRuntime.currentRun=null;
+    this.run=null;this.detachedRuns=[];this.playbackRuntime.currentRun=null;this.playbackRuntime.skillCheckAt=null;
     for(const lease of this.retiredLeases.splice(0))lease.release();
     if(this.resourcePool&&this.resourcePool.scopes.get('battle-actors')===this.resourceLease)this.resourcePool.release('battle-actors');
   }
