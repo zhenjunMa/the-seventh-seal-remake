@@ -1,0 +1,21 @@
+remake/runtime/web/battle_view.mjs
+  s_1ee543712d4cde::t_cf741e17184f86 23,1264,1274-1284,1291
+  s_1ee543712d4cde::t_86e935e1546764 1265-1267,1272-1273,1285,1287,1290
+  s_1ee543712d4cde::t_924b9869cad0f7 1037-1043,1046-1047,1049-1052,1119-1121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "695482f59717285854ce4a2008b97a5eff0d688e",
+  "prompts": {},
+  "sessions": {
+    "s_1ee543712d4cde": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f431-8277-7952-bb9e-0dfa18e871b6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
