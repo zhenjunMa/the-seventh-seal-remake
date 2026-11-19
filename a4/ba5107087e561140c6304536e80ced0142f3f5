@@ -1,0 +1,49 @@
+remake/runtime/web/battle_view.mjs
+  s_2b7545ef20d233::t_ffd71b5a6961d6 758,1250
+  s_2b7545ef20d233::t_95083c5d278572 983,1095-1105,1121
+remake/runtime/web/core/battle/battle_motion.mjs
+  s_2b7545ef20d233::t_18ad25e0161ad8 1-78
+remake/runtime/web/core/battle/skill_sequence.mjs
+  s_2b7545ef20d233::t_c56f4f3b1e0b42 85-86,112,125-126,142
+  s_2b7545ef20d233::t_adcf90e05d92d6 103
+remake/runtime/tools/export_battle_view.py
+  s_2b7545ef20d233::t_ee84704d1b02af 120-121,183-185,189-190
+remake/runtime/web/core/battle/battle_playback.mjs
+  s_2b7545ef20d233::t_8a14410f8ffb62 204,207-217,369,401-402
+  s_2b7545ef20d233::t_4b71f56e247c1f 69
+  s_2b7545ef20d233::t_79697107a21398 202-203,205-206,235,238-240,292,302,378-380,403-406
+  s_2b7545ef20d233::t_e1d93358b54ac7 3,5,66-68,70-75,322-331
+  s_2b7545ef20d233::t_babe0fd2cda35b 167-201,258,279,290,293,295-297,318,349-354,357,366-368,394-397,417-418,421
+  s_2b7545ef20d233::t_d772cc93e410a4 370
+remake/runtime/web/core/battle/battle_lifecycle.mjs
+  s_2b7545ef20d233::t_7812d652a97caa 194,221-236
+remake/runtime/web/core/battle/battle_controller.mjs
+  s_2b7545ef20d233::t_29d61e1aabea7f 581-586
+  s_2b7545ef20d233::t_962f344361b834 1237-1249
+remake/runtime/tools/export_forest_presentation.py
+  s_2b7545ef20d233::t_ee84704d1b02af 87-89
+remake/runtime/tools/export_forest_skills.py
+  s_2b7545ef20d233::t_ee84704d1b02af 74-76
+remake/runtime/tests/test_battle_lifecycle_integration.mjs
+  s_2b7545ef20d233::t_acb28342c1f1b8 198-200,203-205,231-235,242,246-256,258-261,343-345,348,362,365-368,372-374
+remake/runtime/tests/test_vertical_playback.mjs
+  s_2b7545ef20d233::t_4a2022eff72b90 35-37
+remake/runtime/tools/data_recipes/index.json
+  s_2b7545ef20d233::t_7b86eafb292de8 159,166,168,170,326,394-395,403-404,2897,2905-2906,2936,2944-2945,3053,3061-3062,4184,4192-4193,4210,4218-4219,11997,12005-12006,20025-20026
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "a4ba5107087e561140c6304536e80ced0142f3f5",
+  "prompts": {},
+  "sessions": {
+    "s_2b7545ef20d233": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f234-c5bd-7f83-8689-8ba050eae9ba",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
