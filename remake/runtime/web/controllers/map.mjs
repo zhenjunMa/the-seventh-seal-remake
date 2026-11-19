@@ -4,6 +4,7 @@ import {planRouteExit} from "../core/exploration/route.mjs";
 import {initialEncounterState, previewMovement} from "../core/exploration/encounters.mjs";
 import {createPartyActors} from "../core/party/party_attributes.mjs";
 import {drawGameScene,drawOpeningScene} from "../map_scene_view.mjs";
+import {mapSpriteCoversPoint} from "../map_sprite.mjs";
 import {openingCamera} from "../core/ui/opening_presentation.mjs";
 import {SAVE_PREVIEW_WIDTH,SAVE_PREVIEW_HEIGHT} from "../core/world/save_preview.mjs";
 import {MapNpcRuntime} from "../core/exploration/map_npcs.mjs";
@@ -42,6 +43,7 @@ export function createMapController({state, actions, $, canvas, ctx}) {
   const motionState=new MapLocomotion();let gaitScene=null,gaitRole=null;
   let retainedScene=null,retainedParty=null,retainedRevision=-1,previousMap=null;
   let preload=null,preloadSerial=0;
+  let npcPickContext;
   function role() { return state.catalog.roles.find(role=>role.id===state.selectedRole); }
   function sheetAction(index=state.view.action) { return role().actions.find(action=>action.index===index); }
   function buildHud({resourcesOnly=false,actors=null}={}) {
@@ -189,6 +191,13 @@ export function createMapController({state, actions, $, canvas, ctx}) {
     const probes=[...(data.probes??[]),...mapEvents.filter(event=>event.sample?.probe).map(event=>event.sample.probe)];
     const scene={data,definition:source,movement,objects,npcs,probes,npcRoleIds};
     scene.npcRuntime=new MapNpcRuntime({scene,table,roles:state.openingResources.roles});
+    for(const npc of npcs){
+      const resource=npc.resource;
+      const roleId=npc.resource_id??resource?.source?.match(/(?:^|\/)(\d{3})\.dgp$/i)?.[1];
+      const ground=state.npcGroundAnchors?.[roleId];
+      if(ground&&resource&&!npc.passThroughActors&&ground.x<resource.frame_width&&ground.y<=resource.frame_height)
+        npc.groundAnchor=ground;
+    }
 
     const effectMap=state.mapEffects?.maps[id];
     const effects=(effectMap?.objects??[]).map(obj=>{
@@ -248,7 +257,7 @@ export function createMapController({state, actions, $, canvas, ctx}) {
     const visiblePoses=new Set();
     const inView=(npc,resource)=>{
       if(!visible||!mapNpcVisible(npc,data,world))return false;
-      const {x,y}=npcMapDrawAnchor(mapActorPosition(npc));
+      const {x,y}=npcMapDrawAnchor(npc,resource);
       return visible(mapPoseBounds({x:x-resource.anchor_x,y:y-resource.anchor_y,
         width:resource.frame_width,height:resource.frame_height,shadow_geometry:resource.shadow_geometry}));
     };
@@ -384,7 +393,14 @@ export function createMapController({state, actions, $, canvas, ctx}) {
     if(!point)return false;
     const queue=mapPresentation({scene,world:state.world.value,role:role(),action:sheetAction(),
       view:state.view,objectBitmap});
-    const npcId=pickMapNpc(queue,point);
+    const npcId=pickMapNpc(queue,point,(pose,point)=>{
+      if(!npcPickContext){
+        const sample=document.createElement('canvas');sample.width=sample.height=1;
+        npcPickContext=sample.getContext('2d',{willReadFrequently:true});
+        npcPickContext.imageSmoothingEnabled=false;
+      }
+      return mapSpriteCoversPoint(npcPickContext,pose,point);
+    });
     if(npcId!==undefined){
       const npc=scene.npcs.find(row=>row.id===npcId);
       if(!npc||!npcCanTalk(npc))return false;
@@ -469,7 +485,7 @@ export function createMapController({state, actions, $, canvas, ctx}) {
         }
       }
       const at=world.location;
-      const direction=mapConversationFacing(playerMapDrawAnchor(at,role()),npcMapDrawAnchor(mapActorPosition(npc)));
+      const direction=mapConversationFacing(playerMapDrawAnchor(at,role()),npcMapDrawAnchor(npc));
       if(direction!==null){
         world.setPosition(at.x,at.y,direction);
         const opposite=(direction+4)%8;

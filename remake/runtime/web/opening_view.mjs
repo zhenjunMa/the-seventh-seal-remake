@@ -8,7 +8,7 @@ import {openingCamera,approachPoint,directArrivalMoves,nativeActorPixelEffects} 
 import {ActorEffectView} from './actor_effect_view.mjs';
 import {drawMapSprite} from './map_sprite.mjs';
 import {runtimeContent} from './core/content/content_registry.mjs';
-import {playerMapDrawOffset} from './core/ui/map_presentation.mjs';
+import {npcMapDrawOffset,playerMapDrawOffset} from './core/ui/map_presentation.mjs';
 import {DistanceGait,mapMotionProfile,mapTravelDistance} from './core/exploration/map_locomotion.mjs';
 import {nativeNpcActionBindings,scriptedGroundRoute} from './core/exploration/map_npcs.mjs';
 
@@ -326,10 +326,11 @@ export class OpeningView {
   drawQueue(layer = 2) {
     // Keep the scripted staging on earlier prologue maps. The final map
     // already uses the exploration anchor throughout the arrival.
-    const alignPlayerGround=this.alignPlayerGround||(this.finalMap&&this.mapId===this.finalMap);
+    const alignGround=this.alignPlayerGround||(this.finalMap&&this.mapId===this.finalMap);
     return [...this.actors.entries()].filter(([,a]) => a.visible&&!(a.route_hidden_ticks>0)).flatMap(([slot,actor]) => {
       const r=actor.role,a=r.actions.find(a=>a.index===actor.action);
-      const offset=alignPlayerGround&&slot<10?playerMapDrawOffset(r):{x:16-r.anchor.x,y:-r.anchor.y};
+      const offset=alignGround&&slot<10?playerMapDrawOffset(r)
+        :npcMapDrawOffset(alignGround&&!actor.effect?actor:null,r.anchor);
       const x=actor.x+offset.x,y=actor.y+offset.y;
       const entry={key:`opening:${slot}`,character:!actor.effect,layer,sort_y:actor.y+32,alpha:actor.alpha,
       blend:actor.blendEffect?.blend??(actor.effect&&['rise','scatter','rise-trail'].includes(actor.effect.kind)?'lighter':'source-over'),

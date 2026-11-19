@@ -1,4 +1,13 @@
 import {drawImageRegion} from './core/resources/image_regions.mjs';
+
+export function mapSpriteCoversPoint(context,{image,x,y,sx=0,sy=0,width,height},point) {
+  const column=Math.floor(point.x-x),row=Math.floor(point.y-y);
+  if(column<0||column>=width||row<0||row>=height)return false;
+  context.clearRect(0,0,1,1);
+  drawImageRegion(context,image,sx+column,sy+row,1,1,0,0,1,1);
+  return context.getImageData(0,0,1,1).data[3]>=128;
+}
+
 // Native map draw darkens the destination with its source shadow mask before
 // main and indexed light. All share the physical frame and original anchor;
 // compact shadow bounds restore their offset inside that original frame.

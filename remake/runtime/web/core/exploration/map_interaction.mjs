@@ -169,8 +169,11 @@ export function nativeObjectInteractionNearby(object, at, header) {
 const contains = (point, rect) => point.x >= rect.x && point.x <= rect.x + rect.width
   && point.y >= rect.y && point.y <= rect.y + rect.height;
 
-export function pickMapNpc(queue, point) {
-  return queue.findLast(entry => entry.key.startsWith('npc:') && contains(point, entry.pose))?.key.slice(4);
+export function pickMapNpc(queue, point, coversPoint) {
+  const hits=queue.filter(entry=>entry.key.startsWith('npc:')&&contains(point,entry.pose));
+  // Preserve the rectangular click area and resolve overlapping sprites by their visible body.
+  const visible=coversPoint&&hits.length>1?hits.findLast(entry=>coversPoint(entry.pose,point)):null;
+  return (visible??hits.at(-1))?.key.slice(4);
 }
 
 export function mapWorldPoint(event, rect, view) {

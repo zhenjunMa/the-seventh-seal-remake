@@ -1,4 +1,4 @@
-import {mapPresentation,mapViewport,mapPoseBounds} from '../../core/ui/map_presentation.mjs';
+import {mapInteractionMarker,mapPresentation,mapViewport,mapPoseBounds} from '../../core/ui/map_presentation.mjs';
 import {TextureCache} from '../rendering/texture_cache.mjs';
 import {MapActor} from '../actors/map_actor.mjs';
 import {ActionClock} from '../components/action_clock.mjs';
@@ -113,7 +113,10 @@ export function explorationScene(Phaser,runtime){
         for(const {from,to} of rails??[])this.collision.lineBetween(from.x,from.y,to.x,to.y);
       }
       this.marker.clear().setDepth(entries.length+1);
-      if(nearest&&openingQueue===null)this.marker.lineStyle(1/zoom,0xedd19b).strokeEllipse(nearest.x+16,nearest.y+6,38,12);
+      if(nearest&&openingQueue===null){
+        const {x,y}=mapInteractionMarker(nearest);
+        this.marker.lineStyle(1/zoom,0xedd19b).strokeEllipse(x,y,38,12);
+      }
       if(this.viewportPreparation){
         for(const source of this.viewportPreparation){
           const entry=textures.sources.get(source);

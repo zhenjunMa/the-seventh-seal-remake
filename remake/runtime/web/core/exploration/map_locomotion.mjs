@@ -8,7 +8,15 @@ export async function loadMapMovementConfig(readJson) {
   const {close_distance_pixels=24,exit_margin_pixels=8,exit_margin_degrees=10}=npcInteractionHint;
   if(![close_distance_pixels,exit_margin_pixels,exit_margin_degrees].every(value=>Number.isFinite(value)&&value>=0)
     ||exit_margin_degrees>=45)throw new Error('NPC 交谈提示的距离或角度无效');
-  return {runSpeed:speed,rails:config.parameters.rail_boundaries,npcInteractionHint};
+  // Per-role contact points measured from standing sprites, in full-frame pixels.
+  const anchors=config.parameters.npc_ground_anchors??{};
+  if(typeof anchors!=='object'||Array.isArray(anchors))throw new Error('NPC 脚底锚点表无效');
+  const npcGroundAnchors=Object.fromEntries(Object.entries(anchors).map(([id,point])=>{
+    if(!/^\d{3}$/.test(id)||!Array.isArray(point)||point.length!==2
+      ||!point.every(value=>Number.isInteger(value)&&value>=0))throw new Error(`NPC ${id} 脚底锚点无效`);
+    return [id,{x:point[0],y:point[1]}];
+  }));
+  return {runSpeed:speed,rails:config.parameters.rail_boundaries,npcInteractionHint,npcGroundAnchors};
 }
 
 // Native 46CED0 scales the movement visit interval, not the final atlas frame

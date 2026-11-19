@@ -4,7 +4,7 @@ import {drawImageRegion} from './core/resources/image_regions.mjs';
 // Exploration and ANM use the same logical plane as dialogue and menus.
 // view.zoom is relative to that plane, independent of window/fullscreen size.
 import {drawMapSprite} from './map_sprite.mjs';
-import {mapPresentation} from './core/ui/map_presentation.mjs';
+import {mapInteractionMarker,mapPresentation} from './core/ui/map_presentation.mjs';
 export function drawGameScene(ctx,options) {
   const {width,height}=options,scale=Math.min(width/640,height/480);
   ctx.clearRect(0,0,width,height);ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);
@@ -28,6 +28,6 @@ export function drawMapScene(ctx,options) {
     if(p.width===undefined)drawImageRegion(ctx,p.image,p.x,p.y);
     else drawMapSprite(ctx,p.image,p.light,p.sx??0,p.sy??0,p.width,p.height,p.x,p.y,p.shadow,p.shadow_geometry,p.body_offset);
   }
-  if(nearest){ctx.strokeStyle='#edd19b';ctx.lineWidth=1/view.zoom;ctx.beginPath();ctx.ellipse(nearest.x+16,nearest.y+6,19,6,0,0,Math.PI*2);ctx.stroke();}
+  if(nearest){const {x,y}=mapInteractionMarker(nearest);ctx.strokeStyle='#edd19b';ctx.lineWidth=1/view.zoom;ctx.beginPath();ctx.ellipse(x,y,19,6,0,0,Math.PI*2);ctx.stroke();}
   ctx.restore();
 }

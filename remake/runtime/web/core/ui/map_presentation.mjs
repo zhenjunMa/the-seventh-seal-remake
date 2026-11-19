@@ -52,8 +52,20 @@ export function playerMapDrawAnchor(position,role) {
   return {x:position.x+offset.x+anchor.x,y:position.y+offset.y+anchor.y};
 }
 
-export function npcMapDrawAnchor(position) {
-  return {x:position.x+16,y:position.y};
+export function npcMapDrawOffset(npc,sourceAnchor) {
+  const ground=npc?.groundAnchor;
+  return ground?{x:-ground.x,y:-ground.y}:{x:16-sourceAnchor.x,y:-sourceAnchor.y};
+}
+
+export function npcMapDrawAnchor(npc,resource=npc.resource) {
+  const position=mapActorPosition(npc);
+  const sourceAnchor={x:resource?.anchor_x??0,y:resource?.anchor_y??0};
+  const offset=npcMapDrawOffset(npc,sourceAnchor);
+  return {x:position.x+offset.x+sourceAnchor.x,y:position.y+offset.y+sourceAnchor.y};
+}
+
+export function mapInteractionMarker(target) {
+  return {x:target.x+(target.groundAnchor?0:16),y:target.y+6};
 }
 
 // Shared source geometry for the live Phaser scene and read-only save previews.
@@ -77,11 +89,11 @@ export function mapPresentation({scene,world,role,action,view,
   for(const [npcIndex,npc]of (opening?[]:scene.npcs).entries()){
     const motion=npc.motion,actorRole=motion?.role,actorAction=actorRole?.actions.find(a=>a.index===motion.action);
     const position=mapActorPosition(npc);
-    const anchor=npcMapDrawAnchor(position);
     const bitmap=actorAction?.bitmap??npc.bitmap;
     if(!bitmap||!mapNpcVisible(npc,scene.data,world))continue;
     const resource=actorAction?.bitmap?{frame_width:actorRole.frame_width,frame_height:actorRole.frame_height,
       anchor_x:actorRole.anchor.x,anchor_y:actorRole.anchor.y}:npc.resource;
+    const anchor=npcMapDrawAnchor(npc,resource);
     const frame=actorAction?.bitmap?motion.frame:Math.floor(time/(resource.interval_ms??180))%resource.frames_per_direction;
     queue.push({key:`npc:${npc.id??npc.slot_zero_based??npcIndex}`,character:true,layer:npc.layer??2,sort_y:position.y+32,
       pose:{image:bitmap,light:actorAction?.intrinsic_bitmap,
