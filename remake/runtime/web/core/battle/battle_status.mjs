@@ -4,6 +4,7 @@
  * Source modes0/2 share application, aggregation, removal and periodic rules.
  */
 import {runtimeContent} from '../content/content_registry.mjs';
+import {correctedPartyStatusSkills} from '../party/party_skill_corrections.mjs';
 import {applyNativeRevivalRecoveryBlock} from './battle_revival.mjs';
 import {idiv} from './combat_rules.mjs';
 const ZERO='00'.repeat(0xc6),FLAG_ADDRESS='0x0521f52a';
@@ -71,6 +72,7 @@ export function validateForestStatusData(data,content=runtimeContent){
       &&[0,2].includes(block.raw[0xb])&&block.raw[0x10]<=1,'Item status template is not implemented');
     const metadata=effectMetadata(data,block.raw[1]);need(metadata?.id_raw===block.raw[1],'Item status source metadata missing');
   }
+  const corrected=correctedPartyStatusSkills(data.skills).map(({skill,offset})=>validateSkillBlock(skill,data,offset,[0]).block);
   // Effect IDs share DGP timing, not the owner's C6 duration/chance/stats.
   // 012:14 and016:14 both use043.dgp with distinct immutable skill blocks.
   const s=effectMetadata(data,43),action=bytes(s?.source?.action_raw_hex,0xac,'status43 resource'),v=new DataView(action.buffer);
@@ -81,6 +83,9 @@ export function validateForestStatusData(data,content=runtimeContent){
   for(const address of ['0x508bb0','0x508300','0x509e10','0x507e20','0x508a90'])need(/^ev_[a-f0-9]{64}$/.test(data.evidence?.[address]),'Status source evidence missing');
   // The cache only contains source metadata that passed validation and was
   // recursively frozen. A separately cloned fixture is always checked again.
+  const sourceTemplates=[...Object.values(data.skills),...Object.values(data.support_skills??{}),...Object.values(data.item_effects??{})]
+    .filter(skill=>[0,2].includes(skill.mode_raw)).map(skill=>rawView(skill.effect_raw_hex));
+  templateCache.set(data,[...sourceTemplates,...corrected]);
   freezeMetadata(data);validatedData.set(data,content);return data;
 }
 function flags(actor){
@@ -92,9 +97,7 @@ function flags(actor){
 function slots(actor,data){
   need(actor&&typeof actor==='object'&&actor.status_by_address&&Array.isArray(actor.native_status_slots)&&actor.native_status_slots.length===100,'Native status slots must be explicitly initialized');
   flags(actor);
-  let templates=templateCache.get(data);
-  if(!templates){templates=[...Object.values(data.skills),...Object.values(data.support_skills??{}),...Object.values(data.item_effects??{})]
-    .filter(skill=>[0,2].includes(skill.mode_raw)).map(skill=>rawView(skill.effect_raw_hex));templateCache.set(data,templates);}
+  const templates=templateCache.get(data);
   const passiveTemplates=(actor.equipment_passives??[]).map(passive=>passiveBlock(passive));
   const empty=rawView(ZERO);
   return actor.native_status_slots.map((record,index)=>{

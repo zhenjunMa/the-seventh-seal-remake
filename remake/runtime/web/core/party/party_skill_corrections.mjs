@@ -2,6 +2,18 @@
 // The original CHR records and their fingerprints remain unchanged.
 import {compileNativeSequence,directSequence,recordBytes} from '../battle/skill_sequence.mjs';
 const corrections=new Map([['005:29',71],['005:30',72]]);
+const statusCorrections=new Map([
+  ['004:27',{sourceId:51,offset:0x16b,silence:true}],
+  ['004:44',{sourceId:60,offset:0x231,effectId:47}],
+  ['004:45',{sourceId:79,offset:0x231,effectId:47}],
+  ['006:48',{sourceId:74,offset:0x231,allied:true}],
+]);
+function statusCorrection(skill){
+  const correction=statusCorrections.get(`${skill.actor_id}:${skill.original_skill_index??skill.index}`);
+  return correction?.sourceId===parseInt(skill.fixed_raw_hex?.slice(0,2),16)?correction:null;
+}
+const fixedBytes=skill=>Uint8Array.from(skill.fixed_raw_hex.match(/../g),value=>parseInt(value,16));
+const fixedHex=bytes=>Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join('');
 export function isStoryGrantedPartySkill(skill){
   return /^00[1-6]$/.test(skill.actor_id)&&[71,72].includes(parseInt(skill.fixed_raw_hex.slice(0,2),16));
 }
@@ -11,26 +23,55 @@ export function hasPartySkillTypeCorrection(skill){
   return id!==undefined&&sourceId===id;
 }
 export function correctPartySkill(skill){
+  const status=statusCorrection(skill);
+  if(status){
+    const bytes=fixedBytes(skill);
+    if(status.silence){
+      // 封魔圣印与同编号的敌方沉默共用禁法位。
+      bytes[status.offset+0xb8]|=2;
+    }
+    if(status.effectId){
+      // ID 0 不进状态槽。两种全属性加护共用原版 047 状态图示。
+      bytes[status.offset+1]=status.effectId;
+    }
+    if(status.allied){
+      // 风神羽使用原记录中已填好的友方加速块。
+      bytes[0x25]=1;
+      const {effect_context,...support}=skill;
+      return {...support,fixed_raw_hex:fixedHex(bytes),target_side_raw:1,battle_handler:'native-support'};
+    }
+    return {...skill,fixed_raw_hex:fixedHex(bytes)};
+  }
   if(skill.actor_id==='002'&&(skill.original_skill_index??skill.index)===42&&skill.fixed_raw_hex?.startsWith('46')){
     // 碎冰拳的说明和友方状态块均指向解冻，原记录的类别和阵营字段有误。
-    const bytes=Uint8Array.from(skill.fixed_raw_hex.match(/../g),value=>parseInt(value,16));
+    const bytes=fixedBytes(skill);
     bytes[0x25]=1;
     bytes[0x32]=(bytes[0x32]&0xf0)|3;
     const flags=new DataView(bytes.buffer).getUint32(0x32,true);
-    return {...skill,fixed_raw_hex:Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join(''),
+    return {...skill,fixed_raw_hex:fixedHex(bytes),
       type_raw:3,type_flags_u32_0x32:flags,target_side_raw:1,battle_handler:'native-support',
       play_support_contact_effect:true};
   }
   if(!hasPartySkillTypeCorrection(skill))return skill;
-  const bytes=Uint8Array.from(skill.fixed_raw_hex.match(/../g),value=>parseInt(value,16));
+  const bytes=fixedBytes(skill);
   if((bytes[0x32]&15)!==0)return skill;
   // 与英格妮和凯的同名援攻一致，归入特殊技巧并占一个编成球。
   bytes[0x32]|=3;
   const view=new DataView(bytes.buffer);
   view.setUint32(0x36,1,true);
-  return {...skill,fixed_raw_hex:Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join(''),
+  return {...skill,fixed_raw_hex:fixedHex(bytes),
     type_raw:3,type_flags_u32_0x32:view.getUint32(0x32,true),
     remake_correction:'aid-command-type'};
+}
+
+// 状态槽在后续接触和计时中仍会校验完整的 C6 模板。
+export function correctedPartyStatusSkills(sourceSkills){
+  return [...statusCorrections].flatMap(([key,correction])=>{
+    const source=sourceSkills[key];
+    if(!source||!statusCorrection(source))return [];
+    const {fixed_raw_hex}=correctPartySkill(source);
+    return [{skill:{fixed_raw_hex},offset:correction.offset}];
+  });
 }
 
 /** Older exported catalogs retain the two complete records only in roles.

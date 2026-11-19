@@ -25,6 +25,9 @@ import export_combat_sample as combat
 from export_party_skills import source_role, export_role_assets, enrich_sequence, extend_status_descriptors, source_status_block, export_effect_assets
 from export_battle_view import sequence
 
+# 女神护盾、女神庇护在运行时启用全属性加护图示。
+PARTY_RESISTANCE_STATUS = 47
+
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -103,7 +106,7 @@ def item_status_blocks():
 
 def source_files():
     """Status-table owner fingerprints every selected player/enemy CHR."""
-    paths = {'GAME.exe', 'SYSTEM/Object.ITM'}
+    paths = {'GAME.exe', 'SYSTEM/Object.ITM', f'Fight_Role/Status/{PARTY_RESISTANCE_STATUS:03d}.dgp'}
     for ident in role_ids('enemy'):
         paths.update(f'Fight_Role/{ident}.{suffix}' for suffix in ('CHR', 'dgp'))
         character = CHR(ROOT / f'Fight_Role/{ident}.CHR')
@@ -240,7 +243,8 @@ def export():
     # Preserve the old status43 descriptor while extending the same table.
     status['skills'] = {}
     player_blocks = player_status_blocks()
-    extend_status_descriptors(status, {**player_blocks, **{key: block for value in prepared.values() for key, block in value[4].items()}}, sources)
+    extend_status_descriptors(status, {**player_blocks, **{key: block for value in prepared.values() for key, block in value[4].items()}},
+        sources, extra_effect_ids=(PARTY_RESISTANCE_STATUS,))
     support_blocks = player_support_blocks()
     for ident, (character, _, source_ai, *_) in prepared.items():
         for index in source_ai['learned_indices']:

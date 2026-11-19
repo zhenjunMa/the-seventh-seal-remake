@@ -1,3 +1,5 @@
+import {isStoryGrantedPartySkill} from '../party/party_skill_corrections.mjs';
+
 // Native role-board text: 0x449590. Keep the formatted current and maximum
 // fields separate: the original does not center an entire HP/MP fraction.
 export function operationSummaryFields(status) {
@@ -24,12 +26,27 @@ export function techniqueDisplayName(name) {
   return name.replaceAll('．','·');
 }
 
+const techniqueInfoCorrections=new Map([
+  ['001:26','剑击技，中下／倒地／敌单体'],
+  ['001:41','回复术，初级／回血、解除残炎／我单体'],
+  ['002:42','特殊技，解除冻结／我单体'],
+  ['003:45','炎击技，持续伤害／敌全体'],
+  ['004:38','回复术，初级／清除全部状态／我单体'],
+  ['004:39','回复术，高级／清除全部状态／我全体'],
+  ['004:42','辅助术，回合／速升／我单体'],
+  ['004:43','辅助术，回合／速升／我全体'],
+  ['006:45','回复术，初级／清除全部状态／我单体'],
+]);
+
 export function techniqueDescription(skill) {
   const hex=skill?.fixed_raw_hex?.slice(0x3b*2,(0x3b+200)*2);
   if(!hex)return '';
   const bytes=Uint8Array.from(hex.match(/../g),value=>parseInt(value,16));
   const end=bytes.indexOf(0);
-  return new TextDecoder('gbk').decode(end<0?bytes:bytes.subarray(0,end));
+  const description=new TextDecoder('gbk').decode(end<0?bytes:bytes.subarray(0,end));
+  if(skill.name?.startsWith('援攻')&&isStoryGrantedPartySkill(skill)&&description.startsWith('群攻技'))
+    return description.replace('群攻技','援攻技');
+  return techniqueInfoCorrections.get(`${skill.actor_id}:${skill.original_skill_index??skill.index}`)??description;
 }
 
 export const techniqueMpCostText=cost=>cost>0?` Mp/${cost}`:'';
