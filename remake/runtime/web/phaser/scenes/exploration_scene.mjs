@@ -113,10 +113,8 @@ export function explorationScene(Phaser,runtime){
         for(const {from,to} of rails??[])this.collision.lineBetween(from.x,from.y,to.x,to.y);
       }
       this.marker.clear().setDepth(entries.length+1);
-      if(nearest&&openingQueue===null){
-        const {x,y}=mapInteractionMarker(nearest);
-        this.marker.lineStyle(1/zoom,0xedd19b).strokeEllipse(x,y,38,12);
-      }
+      const marker=nearest&&openingQueue===null&&mapInteractionMarker(nearest,entries);
+      if(marker)this.marker.lineStyle(1/zoom,0xedd19b).strokeEllipse(marker.x,marker.y,38,12);
       if(this.viewportPreparation){
         for(const source of this.viewportPreparation){
           const entry=textures.sources.get(source);

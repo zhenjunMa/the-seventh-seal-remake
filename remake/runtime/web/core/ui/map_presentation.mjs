@@ -1,4 +1,5 @@
 import {mapActorPosition} from '../exploration/movement.mjs';
+import {imageRegions} from '../resources/image_regions.mjs';
 
 export function mapViewport({x,y,zoom=1},margin=0){
   const left=x-320/zoom-margin,right=x+320/zoom+margin;
@@ -64,8 +65,19 @@ export function npcMapDrawAnchor(npc,resource=npc.resource) {
   return {x:position.x+offset.x+sourceAnchor.x,y:position.y+offset.y+sourceAnchor.y};
 }
 
-export function mapInteractionMarker(target) {
-  return {x:target.x+(target.groundAnchor?0:16),y:target.y+6};
+export function mapInteractionMarker(target,queue) {
+  const ground=target.groundAnchor;
+  if(!ground)return {x:target.x+16,y:target.y+6};
+  const pose=queue.find(entry=>entry.key===`npc:${target.id}`)?.pose;
+  if(!pose)return null;
+  const {image,x,y,sx,sy,width,height}=pose;
+  if(!image.packed)return {x:x+ground.x,y:y+ground.y};
+  // Packed actor frames are trimmed to their visible pixels. The standing
+  // ground anchor is fixed, but the visible foot height varies by pose.
+  const regions=imageRegions(image,sx,sy,width,height);
+  if(!regions.length)return null;
+  const bottom=Math.max(...regions.map(region=>region.y+region.height));
+  return {x:x+ground.x,y:y+bottom-sy};
 }
 
 // Shared source geometry for the live Phaser scene and read-only save previews.

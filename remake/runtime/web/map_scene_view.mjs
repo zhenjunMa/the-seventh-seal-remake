@@ -22,12 +22,14 @@ export function drawMapScene(ctx,options) {
   if(!scene)return;
   ctx.save();ctx.translate(width/2,height/2);ctx.scale(view.zoom,view.zoom);ctx.translate(-view.x,-view.y);drawImageRegion(ctx,scene.bitmap,0,0);
   collision?.();
-  for(const entry of mapPresentation(options)){
+  const queue=mapPresentation(options);
+  for(const entry of queue){
     if(entry.draw){entry.draw(ctx);continue;}
     const p=entry.pose;
     if(p.width===undefined)drawImageRegion(ctx,p.image,p.x,p.y);
     else drawMapSprite(ctx,p.image,p.light,p.sx??0,p.sy??0,p.width,p.height,p.x,p.y,p.shadow,p.shadow_geometry,p.body_offset);
   }
-  if(nearest){const {x,y}=mapInteractionMarker(nearest);ctx.strokeStyle='#edd19b';ctx.lineWidth=1/view.zoom;ctx.beginPath();ctx.ellipse(x,y,19,6,0,0,Math.PI*2);ctx.stroke();}
+  const marker=nearest&&mapInteractionMarker(nearest,queue);
+  if(marker){ctx.strokeStyle='#edd19b';ctx.lineWidth=1/view.zoom;ctx.beginPath();ctx.ellipse(marker.x,marker.y,19,6,0,0,Math.PI*2);ctx.stroke();}
   ctx.restore();
 }
