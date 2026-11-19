@@ -1,0 +1,23 @@
+remake/runtime/web/core/ui/map_presentation.mjs
+  s_cd444587028ae2::t_d06dd7c7966a6c 2,68-80
+remake/runtime/web/map_scene_view.mjs
+  s_cd444587028ae2::t_d06dd7c7966a6c 25-26,32-33
+remake/runtime/web/phaser/scenes/exploration_scene.mjs
+  s_cd444587028ae2::t_d06dd7c7966a6c 116-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "1f270d3c1964bd72b0b17a9dab4b00b3d679b194",
+  "prompts": {},
+  "sessions": {
+    "s_cd444587028ae2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f458-1ff0-7381-980c-08d0383fc0ee",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
