@@ -20,6 +20,7 @@ import {validateForestStage,forestStageAssets,drawForestStageBackground,battleSt
 const clone = value => structuredClone(value);
 const DAMAGE_TEXT_TICK_MS = 20;
 const DAMAGE_TEXT_TICKS = 30;
+const WARM_FIRE_SKILLS=new Set(['yannuan','003_46']);
 const abortError = reason => Object.assign(new Error(reason || '战斗表现已取消'), {name: 'AbortError'});
 const urlAllowed = path => typeof path === 'string' &&
   /^\/(?:assets\/|data\/)[A-Za-z0-9_./-]+$/.test(path) &&
@@ -1033,13 +1034,22 @@ export class BattleView {
   actorPositions(){
     if(!this.meta)return null;
     const slots=this.drawnSlots??this._slots(this.run);
-    return Object.fromEntries(Object.entries(slots).map(([id,[x,y]])=>[id,this.stageMeta?[(x-120-(!this.drawnSlots?this._stageCameraOffset(y):0))/1.125-(this.cameraShake?.x??0),y/1.125-(this.cameraShake?.y??0)]:[x*640/960-(this.cameraShake?.x??0)-(this.cameraPan?.x??0),y*480/540-(this.cameraShake?.y??0)]]));
+    return Object.fromEntries(Object.entries(slots).map(([id,[x,y]])=>{
+      if(this.stageMeta){
+        const projectedX=this.drawnSlots?x:this._stageProjectedX(x,y);
+        return [id,[(projectedX-120)/1.125-(this.cameraShake?.x??0),y/1.125-(this.cameraShake?.y??0)]];
+      }
+      return [id,[x*640/960-(this.cameraShake?.x??0)-(this.cameraPan?.x??0),y*480/540-(this.cameraShake?.y??0)]];
+    }));
   }
 
-  _stageCameraOffset(y){
-    if(!this.stageMeta||!this.cameraPan?.x)return 0;
+  _stageProjectedX(x,y){
+    if(!this.cameraPan?.x)return x;
     const ground=this.stageMeta.layers.find(layer=>layer.id===this.stageMeta.default_composition.ground.layer_id);
-    return battleStageCameraOffset(this.stageMeta,this.cameraPan.x,y/1.125-(480-ground.source.height))*1.125;
+    const depth=y/1.125-(480-ground.source.height);
+    const offset=battleStageCameraOffset(this.stageMeta,this.cameraPan.x,depth);
+    // 514AA8/515029 truncate the projected raw X before adding the screen center.
+    return 480+Math.trunc((x-480)/1.125-offset)*1.125;
   }
 
   actorCursorHeight(id){return this._role(id)?.cursor_height_raw;}
@@ -1106,7 +1116,9 @@ export class BattleView {
     // 513FC0 projects horizontal camera motion by ground depth before applying
     // altitude. Shadows, effects and HUD consume these same projected slots.
     if(!entryPreview&&this.stageMeta&&this.cameraPan?.x)for(const [id,slot]of Object.entries(slots)){
-      const offset=this._stageCameraOffset(slot[1]);slot[0]-=offset;groundSlots[id][0]-=offset;
+      const projectedX=this._stageProjectedX(slot[0],slot[1]);
+      groundSlots[id][0]+=projectedX-slot[0];
+      slot[0]=projectedX;
     }
     const actors = new Map((snapshot?.actors || []).map(actor => [actor.id, actor]));
     const victory=!entryPreview&&snapshot?.phase==='victory'?this.victoryPlayback:null;
@@ -1249,19 +1261,34 @@ export class BattleView {
         const asset = this.meta.effects.find(item => item.id === effect.asset_id);
         const cursor = run.sequence?effect.cursor:Math.floor((channel.elapsed-effect.at)/this.meta.policy.frame_ms);
         if (cursor < 0 || cursor >= (effect.frame_count??asset.frames.length)) continue;
-        const slot = slots[effect.slot === 'actor' ? channel.result.actor_id : effect.target_id??channel.result.target_id];if(!slot&&!effect.full_screen_effect)continue;
-        const scale = this.meta.policy.sprite_scale;
+        const ownerId=effect.slot==='actor'?channel.result.actor_id:effect.target_id??channel.result.target_id;
+        const slot=slots[ownerId],fullScreen=effect.full_screen_effect;
+        if(!slot&&!fullScreen)continue;
+        const scale=this.meta.policy.sprite_scale;
         const sourceFrame=(effect.source_frames??asset.frames)[cursor];
         // 52AE7F/54F68B reject a frame beyond the physical DGP pool while
         // 5074C0 continues to the original CHR end. Keep that blank visit.
         if(!Number.isInteger(sourceFrame)||sourceFrame<0||sourceFrame>=asset.frame_count)continue;
+        let x=fullScreen?viewport.x:slot[0]-asset.anchor.x*scale;
+        let y=fullScreen?viewport.y:slot[1]-asset.anchor.y*scale;
+        let width=fullScreen?viewport.width:asset.frame_width*scale;
+        let height=fullScreen?viewport.height:asset.frame_height*scale;
+        if(!fullScreen&&this.stageMeta&&effect.slot==='target'&&WARM_FIRE_SKILLS.has(channel.result.skill_id)){
+          // 5074C0 tracks the target's ground coordinates. 5149C0 projects
+          // the carrier at that depth with its own DGP dimensions and anchor.
+          const [groundX,groundY]=groundSlots[ownerId],foot=this._groundFootprint(this._role(ownerId));
+          const geometry=this._spriteGeometry(asset,groundY-foot.y);
+          x=groundX-foot.x-geometry.anchorX;
+          y=groundY-foot.y-geometry.anchorY;
+          width=asset.frame_width*geometry.scaleX;
+          height=asset.frame_height*geometry.scaleY;
+        }
         ctx.save();
-        if(effect.full_screen_effect)ctx.setTransform(1,0,0,1,0,0);
+        if(fullScreen)ctx.setTransform(1,0,0,1,0,0);
         for(const layer of asset.layer_order??[null]){
           ctx.globalCompositeOperation=layer?asset[`${layer}_blend`]:asset.blend;
-          drawBattleImage(ctx,this.images.get(layer?asset[`${layer}_sheet`]:asset.sheet), sourceFrame*asset.frame_width,0,
-            asset.frame_width,asset.frame_height,effect.full_screen_effect?viewport.x:slot[0]-asset.anchor.x*scale,effect.full_screen_effect?viewport.y:slot[1]-asset.anchor.y*scale,
-            effect.full_screen_effect?viewport.width:asset.frame_width*scale,effect.full_screen_effect?viewport.height:asset.frame_height*scale);
+          drawBattleImage(ctx,this.images.get(layer?asset[`${layer}_sheet`]:asset.sheet),sourceFrame*asset.frame_width,0,
+            asset.frame_width,asset.frame_height,x,y,width,height);
         }
         ctx.restore();
         if(!run.observations.effect_ids.includes(asset.id))run.observations.effect_ids.push(asset.id);
