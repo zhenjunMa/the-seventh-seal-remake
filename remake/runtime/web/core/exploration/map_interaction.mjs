@@ -1,4 +1,4 @@
-import {mapActorPosition} from './movement.mjs';
+import {mapActorPosition, nearestMapDirection} from './movement.mjs';
 
 // Direction indices match the eight exploration poses, starting down-right.
 const forwardVectors = [[1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]];
@@ -89,10 +89,7 @@ export function mapInteractionDirection(actor, target) {
 }
 
 export function mapConversationFacing(actor, target) {
-  const dx = target.x - actor.x, dy = target.y - actor.y;
-  if (dx === 0 && dy === 0) return null;
-  // Pose 1 faces right. Increasing indices turn counterclockwise on screen.
-  return (Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 9) % 8;
+  return nearestMapDirection(target.x - actor.x, target.y - actor.y);
 }
 
 // GAME.exe 483D40/486410 opens the talk when both grid axes are within two

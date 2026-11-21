@@ -1,7 +1,7 @@
 import {drawImageRegion} from './core/resources/image_regions.mjs';
 // Presentation preview for the source-bound ANM player. Interpolation and
 // blend-state transitions are browser approximations, not native equivalence.
-import {locomotion} from './core/exploration/movement.mjs';
+import {nearestMapDirection} from './core/exploration/movement.mjs';
 import {nativeConversationDirection} from './core/exploration/map_interaction.mjs';
 import {linkPlaybackAbort,playbackFrame,playbackTask} from './core/story/story_playback.mjs';
 import {openingCamera,approachPoint,directArrivalMoves,nativeActorPixelEffects} from './core/ui/opening_presentation.mjs';
@@ -262,7 +262,7 @@ export class OpeningView {
             point=approachPoint(leg.start,leg.end,Math.min(1,(travelled-leg.offset)/leg.length));
           }else point=approachPoint(from,destination,t,axisApproach);
           actor.x=t===1?destination.x:point.x;actor.y=t===1?destination.y:point.y;
-          if(point.dx||point.dy)actor.direction=locomotion(point,true).direction;
+          actor.direction=nearestMapDirection(point.dx,point.dy)??actor.direction;
           actor.action=action.index;
           actor.frame=gait.advance(action,{dx:distance*Math.max(0,t-previous),stride:motion.stride});
           previous=t;

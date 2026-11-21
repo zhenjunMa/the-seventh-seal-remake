@@ -608,6 +608,12 @@ export class KeyboardMovement {
   }
 }
 
+export function nearestMapDirection(dx, dy) {
+  if (dx === 0 && dy === 0) return null;
+  // Pose 1 faces right. Increasing indices turn counterclockwise on screen.
+  return (Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 9) % 8;
+}
+
 export function locomotion(input, moved) {
   const {dx, dy} = input;
   const direction =
