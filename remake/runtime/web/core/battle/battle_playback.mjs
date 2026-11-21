@@ -370,7 +370,11 @@ export class BattlePlayback {
         }
         if(step.carrier_asset_id)this._syncCarrierEffects(channel,step.plan_record_index,step.logical_frame);
         if(step.carrier_end){channel.done=true;run.onCarrierEnd?.({carrier_id:channel.channel_id,source:clone(step),actor_id:channel.result.actor_id},run.started+at);}
-        if(step.visibility)channel.visibility={...clone(step.visibility),started:step.visibility_end?channel.visibility?.started??at:at,complete:Boolean(step.visibility_end)};
+        if(step.visibility){
+          const elapsed=at-(channel.at??0);
+          channel.visibility={...clone(step.visibility),started:step.visibility_end?channel.visibility?.started??elapsed:elapsed,
+            complete:Boolean(step.visibility_end)};
+        }
         if(step.event){
           const detail={...clone(step),...(channel.carrier_targets?.group?{carrier_target_ids:clone(channel.carrier_targets.target_ids)}:{}),presentation_time_ms:run.started+at,contact_key:`${carrier||child?channel.channel_id:'main'}:${step.plan_record_index}:${step.logical_frame}`,actor_id:channel.result.actor_id,target_id:channel.result.target_id,skill_id:channel.result.skill_id,
             basis:'Original logical CHR contact position; original composition and DGP frame table, preview animation clock'};

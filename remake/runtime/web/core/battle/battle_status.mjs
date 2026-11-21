@@ -148,11 +148,12 @@ export function clearNativeStatuses(actor,data,content=runtimeContent){
   const out=clone(actor);out.status_by_address??={};out.native_status_slots=Array.from({length:100},()=>({raw_hex:ZERO}));resetAggregate(out,data);return presentStatuses(out);
 }
 function passiveBlock(passive){
-  const block=rawView(passive?.effect_raw_hex);
-  need(passive.kind===(block.raw[0xb]===6?'status-immunity':'native-status')
-    &&passive.mode_raw===block.raw[0xb]&&passive.effect_id_raw===block.raw[1]
-    &&block.raw[1]!==0&&[0,6].includes(block.raw[0xb])&&block.raw[0x10]<=1&&block.view.getInt32(2,true)===-1
-    &&(block.raw[0xb]===0||block.view.getUint32(0xb8,true)===0&&(block.raw[0x10]===1||!block.raw.slice(0x23,0xb8).some(Boolean))),
+  const block=rawView(passive?.effect_raw_hex),mode=block.raw[0xb],id=block.raw[1];
+  const supportedMode=mode===0||mode===6||mode===7&&id===39&&block.raw[0x10]===0;
+  need(passive.kind===(mode===0?'native-status':'status-immunity')
+    &&passive.mode_raw===mode&&passive.effect_id_raw===id
+    &&id!==0&&supportedMode&&block.raw[0x10]<=1&&block.view.getInt32(2,true)===-1
+    &&(mode===0||block.view.getUint32(0xb8,true)===0&&(block.raw[0x10]===1||!block.raw.slice(0x23,0xb8).some(Boolean))),
     'Native equipment passive source is not implemented');
   return block;
 }

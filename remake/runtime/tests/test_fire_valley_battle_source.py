@@ -79,7 +79,8 @@ for(const index of input.ai.learned_indices){
  if(index===11){
   assert.equal(Buffer.from(skill.fixed_raw_hex,'hex')[0x24],1);
   const controls=compiled.steps.filter(step=>step.visibility&&!step.visibility_end);
-  assert.deepEqual(controls.map(s=>[s.command_raw,s.visibility.mode,s.visibility.complete_ticks,s.visibility.clock_ms,s.duration_ms]),[[8,9,39,80,3120],[7,1,7,60,420]]);
+  assert.deepEqual(controls.map(s=>[s.command_raw,s.visibility.mode,s.visibility.complete_ticks,s.visibility.clock_ms,s.duration_ms]),
+    [[8,9,39,1000/60,650],[7,1,7,1000/60,7000/60]]);
  }
  for(const template of input.players)for(const seed of [0,1,12345,0xffffffff]){
   const attacker=structuredClone(input.enemy),target=structuredClone(template),contact=Buffer.from(skill.actions.find(a=>a.type_raw===1&&a.u32_at_0x01_raw===4&&Buffer.from(a.raw_hex,'hex').readUInt32LE(0x49)).raw_hex,'hex');

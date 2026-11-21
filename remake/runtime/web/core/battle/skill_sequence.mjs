@@ -5,6 +5,7 @@ const fail=(v,m)=>{if(!v)throw new Error(m);};
 export const recordBytes=hex=>{fail(/^(?:[0-9a-f]{2}){176}$/i.test(hex),'原动作记录缺失');return Uint8Array.from(hex.match(/../g),h=>parseInt(h,16));};
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
+const VISIBILITY_STEPS_PER_SECOND=60;
 // Native 505990 uses the original 640x480 viewport, including the DGP
 // half-size fullscreen flag. It does not use the preview canvas dimensions.
 export function nativeEffectIsFullScreen(asset){
@@ -64,10 +65,19 @@ export function compileNativeSequence(meta,roleId,plan,layers=[]){
     if(group===7||group===8){
      const mode=b[0x47],ticks=group===7?({1:7,7:39}[mode]):({1:30,2:30,3:30,4:30,5:30,6:30,7:30,9:39}[mode]);
      fail(Number.isInteger(ticks),'原角色显隐模式尚未恢复');
-     const previous=steps.findLast(step=>step.command_raw===undefined),nativeAction=role.actions.find(action=>action.index===(previous?.action_index??plan.initial_pose?.action_index??role.idle.action_index));
-     const clock=group===7?60:new DataView(Uint8Array.from(nativeAction.native_raw_hex.match(/../g),h=>parseInt(h,16)).buffer).getUint32(1,true);
+     // 51A240 clears the sprite interval before 51A4F0 counts these fades.
+     // Replay their loop visits at 60 steps per game second.
+     const fixedSteps=group===7?mode===1:mode===9;
+     let clock=60;
+     if(fixedSteps)clock=1000/VISIBILITY_STEPS_PER_SECOND;
+     else if(group===8){
+      const previous=steps.findLast(step=>step.command_raw===undefined);
+      const nativeAction=role.actions.find(action=>action.index===(previous?.action_index??plan.initial_pose?.action_index??role.idle.action_index));
+      clock=view(Uint8Array.from(nativeAction.native_raw_hex.match(/../g),h=>parseInt(h,16))).getUint32(1,true);
+     }
      fail(clock>0,'原角色显隐时钟缺失');
-     const step=steps.at(-1);step.duration_ms=ticks*clock;step.visibility={kind:group===7?'appear':'disappear',mode,complete_ticks:ticks,clock_ms:clock};
+     const step=steps.at(-1);step.duration_ms=fixedSteps?ticks*1000/VISIBILITY_STEPS_PER_SECOND:ticks*clock;
+     step.visibility={kind:group===7?'appear':'disappear',mode,complete_ticks:ticks,clock_ms:clock};
      steps.push({...base,index:steps.length,logical_frame:1,event:null,effects:[],duration_ms:0,
        visibility_end:true,control:clone(step.control),visibility:clone(step.visibility)});
     }

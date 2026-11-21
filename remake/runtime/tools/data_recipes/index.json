@@ -499,6 +499,7 @@
     "fight_role/status/018.dgp": "13cf3215da0f12cfb78a89bc0284404e4c5ae72968f6d09625a18e22265b1ad0",
     "fight_role/status/034.dgp": "80990864f0aa3aa577fe3fc820febe72a36b4b58ea2bb84d1943f4aae29048b0",
     "fight_role/status/038.dgp": "1c3b1d658a0ecee95f0852f4fef1164d00fb014713ddd961d6d9bc6b9201615f",
+    "fight_role/status/039.dgp": "4c09ddaa2b36e8854237d8b01f8bff8a649311f5a6a78b01d3fe0853f389fad8",
     "fight_role/status/041.dgp": "5c7dba50c36329f79d610eb0a7965acf363daba5cb6942694fd05f3470b1d35e",
     "fight_role/status/043.dgp": "88ece0118d4323e8f0ce7c41237541fd59ed3db39e2becc23736d39d3c279c62",
     "fight_role/status/049.dgp": "4f658a7f257b85e0439878c46ed52da3a5cd3c465319a67ddb63fd62fd61cd00",
@@ -2894,7 +2895,7 @@
     },
     "battle_packs.json": {
       "root": [
-        909915
+        913928
       ],
       "format": {
         "indent": null,
@@ -2902,8 +2903,8 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "1e3478ac44bd2ba7de6d57cb67a969ac9ff8e95bf563d6f652a6591516f6ac0b",
-      "bytes": 44621195
+      "sha256": "e00044eed632d8ccd351b8415a15d5bdcff0ddecc115d751f39ca15efb1be2cb",
+      "bytes": 44622972
     },
     "battle_scheduler.json": {
       "root": [
@@ -4194,7 +4195,7 @@
     },
     "forest_combat.json": {
       "root": [
-        424291
+        910411
       ],
       "format": {
         "indent": 2,
@@ -4202,8 +4203,8 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "e20ee0564fe880590925232138aff78735fee4e64f482f80d47930be40a58d7f",
-      "bytes": 2121189
+      "sha256": "86ce6acfcd81cdaa0eb3412394395a108c98d37cd0b16b937405816ff864396f",
+      "bytes": 2127839
     },
     "forest_full_battle_view.json": {
       "root": [
@@ -4272,7 +4273,7 @@
     },
     "forest_status.json": {
       "root": [
-        908802
+        910423
       ],
       "format": {
         "indent": 2,
@@ -4280,8 +4281,8 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "1d28e21095846b336c82a3f8e945d30648ba2b78adf0165780293fc7bec07756",
-      "bytes": 1758737
+      "sha256": "b774c3d753633487eda0903f8e093cd4acd10e33d52bb1ac2586c419fdcbbdac",
+      "bytes": 1759366
     },
     "item_presentation.json": {
       "root": [
@@ -19859,7 +19860,7 @@
     },
     "battle_status_view.json": {
       "root": [
-        908837
+        910431
       ],
       "format": {
         "indent": 2,
@@ -19867,8 +19868,8 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "dc7c9a0b1eee18c0695fed70e068d3b69219d3394123c2cd55d4c718e4d6d21d",
-      "bytes": 43322
+      "sha256": "f6f4beaff70d6bbcb7b42967e7ebed37bdef778f25027d94d31c4fece866c7b2",
+      "bytes": 44494
     },
     "menu_fonts_windows.json": {
       "root": [
@@ -20023,6 +20024,6 @@
     "0108": "19b14cab6ef1be1f31f8d7e31a2bb736b9f4eb09dd27952f3effa0ecf4d0b168",
     "0109": "e9743843e69704602a22f2c609d48e8c0179f8a967b59795fda94a96c63d44e2",
     "0110": "d5f4cea4073d298ace658f863b475bc9b2fe1cd399150fac4f8bb2ff430a3ac7",
-    "0111": "fb9b7f05019d8a037dc69a2549c2695e979675004b6b7ccf8b0ec969304264e4"
+    "0111": "27bde4f55af30c4aad806402044c093c13d3091d7f166cace4bf3f4f24681242"
   }
 }
