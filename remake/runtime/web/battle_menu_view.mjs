@@ -126,7 +126,12 @@ export class BattleMenuView{
       const entry=this.entries?.[this.listIndex];
       message=entry?this.skillInfo(entry.name,entry.skill):'此分类没有招式。';
     }
-    else if(this.stage==='items')message=this.entries?.[this.listIndex]?.name??'此分类没有可用的道具。';
+    else if(this.stage==='items'){
+      const entry=this.entries?.[this.listIndex];
+      if(!entry)message='此分类没有可用的道具。';
+      // GAME.exe 0x49C1E0 appends a full stop to the item description.
+      else if(entry.description)message=`${entry.description}。`;
+    }
     else if(this.stage==='target'){
       const preview=this.targetPreview();
       message=preview.group&&preview.actors.length?(preview.actors[0].side==='player'?'我方全体':'敌方全体'):preview.actors[0]?.name??'';
@@ -240,11 +245,11 @@ export class BattleMenuView{
     this.entries=items.filter(item=>{
       const definition=definitions[item.id];
       return definition?.type_raw_24===5&&definition.subtype_raw_25===subtype;
-    }).map(item=>({id:item.instance_id,name:item.name,quantity:item.quantity,description:item.description??item.name,item,available:true}));
+    }).map(item=>({id:item.instance_id,name:item.name,quantity:item.quantity,description:definitions[item.id].description,item,available:true}));
     this.listIndex=Math.min(this.listIndex,Math.max(0,this.entries.length-1));
     this.listOffset=Math.max(0,Math.min(this.listOffset,this.entries.length-6));
     const selected=this.entries[this.listIndex];
-    if(this.stage==='items'&&(previous?.id!==selected?.id||previous?.name!==selected?.name))this.syncInfo();
+    if(this.stage==='items'&&(previous?.id!==selected?.id||previous?.description!==selected?.description))this.syncInfo();
   }
   openItems(){
     const items=this.battle.items();
