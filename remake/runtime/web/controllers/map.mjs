@@ -445,14 +445,22 @@ export function createMapController({state, actions, $, canvas, ctx}) {
         if(isChest&&!mapTargetInFront(at,position))continue;
         distance=Math.hypot(position.x-at.x,position.y-at.y);
       }
-      if(distance<64&&(!state.nearest||distance<state.nearest.distance))state.nearest={...object,kind:'object',name:binding.handler==='keyed-chest'?'宝箱':['scripted-switch','toggle-object','mechanism'].includes(binding.handler)?'机关':'物件',distance};
+      if(distance<64&&(!state.nearest||distance<state.nearest.distance)){
+        const {handler}=binding;
+        const name=handler==='keyed-chest'?'宝箱':['scripted-switch','toggle-object','mechanism'].includes(handler)?'机关':'物件';
+        state.nearest={...object,kind:'object',handler,name,distance};
+      }
     }
     for(const binding of bindings.rests){
       const bed=state.chapterStory.maps[at.map_id]?.descriptors?.find(row=>row.id===binding.descriptor_id);
       if(bed){const distance=Math.min(...bed.cells.map(cell=>Math.hypot((cell.x+.5)*16-at.x,(cell.y+.5)*16-at.y)));if(distance<40&&(!state.nearest||distance<state.nearest.distance))state.nearest={kind:'rest',name:'床铺',descriptorId:bed.id,distance};}
     }
-    $('interactionHint').hidden=!state.nearest||state.scenes.phase!=='map';
-    if(state.nearest)$('interactionHint').textContent=state.nearest.kind==='rest'?'空格 · 休息':state.nearest.kind==='object'?`空格 · 查看${state.nearest.name}`:'空格 · 与目标交谈';
+    const target=state.nearest,hint=$('interactionHint');
+    hint.hidden=!target||state.scenes.phase!=='map';
+    if(!target)return;
+    if(target.kind==='rest')hint.textContent='空格 · 休息';
+    else if(target.kind==='object'&&target.handler!=='tlk-object')hint.textContent=`空格 · 查看${target.name}`;
+    else hint.textContent='空格 · 与目标交谈';
   }
   async function approachConversation(npc,playback){
     const scene=state.scenes.current,map=scene.movement,world=state.world;
