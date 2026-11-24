@@ -5,6 +5,5 @@
 .battle-interface button{position:absolute;pointer-events:auto;border:0;padding:0;margin:0;background:transparent;border-radius:0;box-shadow:none;color:transparent;outline:none;opacity:1;cursor:pointer}
 .battle-interface button:hover,.battle-interface button:focus-visible{background:transparent;border:0;outline:none}
 .battle-interface button[aria-disabled=true]{cursor:default}
-.battle-interface[data-focus-layer=items] .battle-list-hit:focus-visible{outline:1px solid #fff4}
 .battle-interface .battle-report-hit{inset:0;width:640px;height:480px;cursor:pointer}
 .battle-entry{border-top:1px solid var(--line);padding-top:15px;margin-top:18px}.battle-entry button{width:100%;color:#e8d2a7;border-color:#8b7953;background:#30423e}.battle-entry p{margin-bottom:0}
