@@ -80,6 +80,41 @@ export function mapInteractionMarker(target,queue) {
   return {x:x+ground.x,y:y+bottom-sy};
 }
 
+// The stone arch outside Luther's house is baked into the plaza background.
+// Trace its visible edge and sort it at the front of the entrance landing.
+const lutherArch={x:616,y:433,width:111,height:102,sort_y:592+32};
+const lutherArchOutline=[
+  [616,466],[678,433],[726,433],[726,453],[721,458],[704,461],[690,465],
+  [675,477],[665,489],[666,492],[675,495],[678,497],[674,503],[654,512],
+  [646,514],[638,526],[616,534],
+];
+const lutherArchPoses=new WeakMap();
+
+function lutherArchPose(background){
+  if(lutherArchPoses.has(background))return lutherArchPoses.get(background);
+  const {x,y,width,height}=lutherArch;
+  const regions=imageRegions(background,x,y,width,height);
+  if(!regions.length)return null;
+  const scale=regions[0].pixelScale;
+  const canvas=document.createElement('canvas');
+  canvas.width=width*scale;canvas.height=height*scale;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(scale,scale);
+  ctx.translate(-x,-y);
+  ctx.beginPath();
+  ctx.moveTo(...lutherArchOutline[0]);
+  for(const point of lutherArchOutline.slice(1))ctx.lineTo(...point);
+  ctx.closePath();
+  ctx.clip();
+  for(const region of regions)ctx.drawImage(region.bitmap,region.sx,region.sy,
+    region.width*region.pixelScale,region.height*region.pixelScale,region.x,region.y,region.width,region.height);
+  const image={packed:true,width,height,pixelScale:scale,regions:[[0,0,width,height,0,0,0]],
+    pool:{pages:new Map([[0,{bitmap:canvas}]])}};
+  const pose={image,x,y};
+  lutherArchPoses.set(background,pose);
+  return pose;
+}
+
 // Shared source geometry for the live Phaser scene and read-only save previews.
 // Producing entries never advances animation, RNG, or persistent world state.
 export function mapPresentation({scene,world,role,action,view,
@@ -98,6 +133,10 @@ export function mapPresentation({scene,world,role,action,view,
         :{image:bitmap,x:obj.draw_x,y:obj.draw_y,...(light?{light,width:obj.frame_width,height:obj.frame_height}:{})};
       return {key:`object:${obj.index}`,layer:obj.layer??0,sort_y:obj.sort_y??0,pose};
     }).filter(Boolean);
+  if(scene.data.id==='M03060'&&scene.bitmap&&mapViewport(view)(lutherArch)){
+    const pose=lutherArchPose(scene.bitmap);
+    if(pose)queue.push({key:'luther-arch',layer:2,sort_y:lutherArch.sort_y,pose});
+  }
   for(const [npcIndex,npc]of (opening?[]:scene.npcs).entries()){
     const motion=npc.motion,actorRole=motion?.role,actorAction=actorRole?.actions.find(a=>a.index===motion.action);
     const position=mapActorPosition(npc);
