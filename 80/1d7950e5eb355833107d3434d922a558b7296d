@@ -1,0 +1,19 @@
+remake/runtime/web/battle_menu_view.mjs
+  s_3a5703012002b1::t_c3d11cdb4b217c 129-134,248,252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "801d7950e5eb355833107d3434d922a558b7296d",
+  "prompts": {},
+  "sessions": {
+    "s_3a5703012002b1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20cb4-76a6-7412-b2a2-dab5d9a2f63e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
