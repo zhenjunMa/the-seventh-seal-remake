@@ -127,9 +127,11 @@ export function createMenuController({state, actions, $, canvas, ctx}) {
     const previous=$('menuItem').value,previousIndex=state.operationMenu.itemFocused?Math.max(0,state.operationMenu.itemOrder?.indexOf(previous)??0):0,inventory=combat?actions.battleMenuState({inventory:true}).inventory:state.world.value.inventory,usable=usableItems(inventory,itemData,combat?'battle':'field'),listed=(combat?usable:inventory.filter(row=>{const def=itemData.definitions[String(row.id)],type=def?.type_raw_24,subtype=def?.subtype_raw_25;return row.quantity>0&&(state.menuContext.itemCategory==='equipment'?type===2&&subtype===state.menuContext.itemFilter[1]:state.menuContext.itemCategory==='crystals'?type===3&&subtype===1:type===state.menuContext.itemFilter[0]&&subtype===state.menuContext.itemFilter[1]);})).sort((a,b)=>a.id-b.id);
     $('menuItem').replaceChildren(...(listed.length?listed.map(r=>actions.option(r.instance_id,`${r.name} ×${r.quantity}`)):[actions.option('','没有物品')]));
     $('menuItem').value=listed.some(r=>r.instance_id===previous)?previous:listed[Math.min(previousIndex,listed.length-1)]?.instance_id??'';
-    state.operationMenu.items(listed,$('menuItem').value,itemData.definitions,{usableIds:new Set(usable.map(row=>row.instance_id))});
+    const usableIds=new Set(usable.map(row=>row.instance_id));
+    // Rebuilding the list can focus a new row and call selectMenuItem synchronously.
     state.menuContext.itemRows=new Map(listed.map(row=>[row.instance_id,row]));
-    state.menuContext.usableItemIds=new Set(usable.map(row=>row.instance_id));
+    state.menuContext.usableItemIds=usableIds;
+    state.operationMenu.items(listed,$('menuItem').value,itemData.definitions,{usableIds});
     selectMenuItem($('menuItem').value);
   }
   function selectMenuItem(instanceId,{showInfo=false}={}){
