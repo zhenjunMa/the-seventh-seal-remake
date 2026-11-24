@@ -39,10 +39,10 @@ export class BattleSurface {
     this.textures.begin();
   }
   endFrame(){this.textures.prune();}
-  clearFrame(textureBudget){
+  clearFrame(textureBudget,keepTexture){
     this.beginFrame();
     this.endFrame();
-    this.textures.trimTo(textureBudget);
+    this.textures.trimTo(textureBudget,keepTexture);
   }
   prepareImages(images){
     for(const source of imageSources(images))if(source.width<=this.textures.maxSize&&source.height<=this.textures.maxSize)this.textures.texture(source);

@@ -13,7 +13,7 @@ const safe=path=>/^\/assets\/battle_packs\/[a-f0-9]{24}\.png$/.test(path);
 export {bitmapResident as battleBitmapResident,onBitmapEvicted as onBattleBitmapEvicted};
 
 export class BattleResources {
-  constructor({read=fetch.bind(globalThis),decode=blob=>createImageBitmap(blob),budgetBytes=192*1024*1024}={}){
+  constructor({read=fetch.bind(globalThis),decode=blob=>createImageBitmap(blob),budgetBytes=1536*1024*1024}={}){
     Object.assign(this,{read,decode,budgetBytes});this.pages=new Map();this.pending=new Map();this.requests=new Map();this.scopes=new Map();this.leases=new Map();this.preparations=new Map();this.clock=0;
     this.stats={page_requests:0,page_decodes:0,page_hits:0,evictions:0,request_ms:0,verify_ms:0,decode_ms:0,peak_decoded_bytes:0};
     this.failedAnimationPages=new Set();
@@ -180,22 +180,32 @@ export class BattleResources {
     }
     return this.preparePaths(descriptors.map(a=>a.path),options);
   }
-  async pathsWithinBudget(paths,bytes){
-    const data=await this.catalog(),included=new Set(),selected=[];
-    for(const path of new Set(paths)){
+  async pageDescriptors(paths){
+    const data=await this.catalog();
+    return new Map(await Promise.all([...new Set(paths)].map(async path=>{
       const image=data.images[canonical(path)];need(image,`图片未登记到图集：${path}`);
       const animation=await hdAnimation(path,image);
       const regions=selectAnimationRegions(image,animation,index=>!this.failedAnimationPages.has(index));
-      const pages=new Set(regions.map(region=>region[4]).filter(index=>!included.has(index)));
-      const cost=[...pages].reduce((sum,index)=>{
-        const page=data.pages[index]??animation.pages.get(index);
-        return sum+page.width*page.height*4;
-      },0);
+      return [path,new Map(regions.map(([, , , , index])=>[index,data.pages[index]??animation.pages.get(index)]))];
+    })));
+  }
+  async pathsWithinBudget(paths,bytes){
+    const included=new Set(),selected=[];
+    for(const [path,pages] of await this.pageDescriptors(paths)){
+      const additional=[...pages].filter(([id])=>!included.has(id));
+      const cost=additional.reduce((sum,[,page])=>sum+page.width*page.height*4,0);
       if(cost>bytes)continue;
-      for(const index of pages)included.add(index);
+      for(const [index] of additional)included.add(index);
       bytes-=cost;selected.push(path);
     }
     return selected;
+  }
+  residentImage(path){
+    const image=this.data?.images[canonical(path)];
+    if(!image)return null;
+    const regions=selectAnimationRegions(image,knownHdAnimation(image),index=>!this.failedAnimationPages.has(index));
+    if(!regions.every(region=>this.pages.has(region[4])))return null;
+    return {packed:true,path,width:image.width,height:image.height,regions,pool:this};
   }
   has(descriptors){return Boolean(this.data)&&descriptors.every(asset=>{
     const image=this.data.images[canonical(asset.path)];if(!image)return false;
@@ -209,9 +219,25 @@ export class BattleResources {
         return pool.prepare(descriptors,{...options,scope,isCurrent:()=>!closed&&current()});},
       preparePaths(paths,options={}){need(!closed,'资源会话已关闭');const current=options.isCurrent??(()=>true);
         return pool.preparePaths(paths,{...options,scope,isCurrent:()=>!closed&&current()});},
-      release(){if(closed)return;closed=true;pool.release(scope);}};
+      hold(indices){need(!closed,'资源会话已关闭');pool.scopes.set(scope,new Set(indices));},
+      release(options){if(closed)return;closed=true;pool.release(scope,options);}};
   }
-  release(scope){this.scopes.delete(scope);for(const operation of this.preparations.get(scope)??[])operation.cancel();this.prune();}
+  release(scope,{evict=false}={}){
+    const released=this.scopes.get(scope);
+    this.scopes.delete(scope);
+    for(const operation of this.preparations.get(scope)??[])operation.cancel();
+    if(evict&&released){
+      const held=new Set([...this.scopes.values()].flatMap(set=>[...set]));
+      for(const index of released){
+        const entry=this.pages.get(index);
+        if(entry&&!held.has(index)&&!this.leases.has(index))this.evictPage(index,entry);
+      }
+    }
+    this.prune();
+  }
+  evictPage(index,entry){
+    this.pages.delete(index);evictBitmap(entry.bitmap);this.stats.evictions++;
+  }
   prune(){
     let bytes=[...this.pages.values()].reduce((sum,e)=>sum+e.bytes,0);
     const held=new Set([...this.scopes.values()].flatMap(set=>[...set]));
@@ -219,7 +245,7 @@ export class BattleResources {
     for(const [index,entry]of [...this.pages].sort((a,b)=>a[1].used-b[1].used)){
       if(bytes<=this.budgetBytes)break;
       if(held.has(index)||this.leases.has(index))continue;
-      this.pages.delete(index);evictBitmap(entry.bitmap);bytes-=entry.bytes;this.stats.evictions++;
+      this.evictPage(index,entry);bytes-=entry.bytes;
     }
   }
   snapshot(){const held=new Set([...this.scopes.values()].flatMap(set=>[...set]));

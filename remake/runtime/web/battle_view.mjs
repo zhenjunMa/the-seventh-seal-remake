@@ -3,7 +3,8 @@
  * Existing attack choreography and the 65 ms attack clock remain adapters.
  */
 
-import {compileNativeSequence} from './core/battle/skill_sequence.mjs';
+import {compileNativeSequence,directSequence} from './core/battle/skill_sequence.mjs';
+import {nativeSkillSelectionFields} from './core/content/native_skill_loading.mjs';
 import {nativeEntryOffset} from './core/battle/battle_entry.mjs';
 import {battleDefinitions} from './core/battle/battle_definition_cache.mjs';
 import {freezeDefinition,freezeDefinitionMap} from './core/content/immutable_definition.mjs';
@@ -397,6 +398,23 @@ export class BattleView {
     return [...(stage?forestStageAssets(stage).map(asset=>asset.path):[]),...plan.base];
   }
 
+  async enemyWarmPaths(partyIds,enemyIds,ai,priority=[]){
+    const ids=[...new Set([...partyIds,...enemyIds])];
+    const {meta,itemMeta,lifecycleMeta,assetDescriptors,lifecyclePairs,layers,alternateLayers}=await this.loadDefinition(ids);
+    const actors=ids.map(id=>({id})),banks=[layers,...alternateLayers.values()];
+    const candidates=enemyIds.flatMap(id=>ai.roles[id].learned_indices.map(index=>ai.roles[id].skills[index]));
+    const skills=Object.fromEntries(candidates.map(skill=>[skill.id,skill]));
+    const plan=new BattleAssetPlan({meta,itemMeta,lifecycleMeta,descriptors:assetDescriptors,pairs:lifecyclePairs,actors,skills,inventory:[]});
+    const ranks=new Map(priority.map((id,index)=>[id,index]));
+    candidates.sort((a,b)=>(ranks.get(a.id)??priority.length)-(ranks.get(b.id)??priority.length)||
+      nativeSkillSelectionFields(b).weight-nativeSkillSelectionFields(a).weight);
+    const commands=candidates.map(skill=>{
+      const compiled=compileNativeSequence(meta,skill.actor_id,directSequence(skill),banks);
+      return {paths:[...plan.action({actor_id:skill.actor_id,skill_id:skill.id},compiled)]};
+    });
+    return {base:plan.base,commands};
+  }
+
   async prepare({actors=null,skills=null,inventory=null,staged=false,definitionRoles=null,onProgress=()=>{}}={}) {
     if(this.destroyed)throw new Error('战斗表现已销毁');
     if(this.run||this.detachedRuns.length)throw new Error('行动播放期间不能重新准备战斗');
@@ -644,7 +662,7 @@ export class BattleView {
     if(!this.areResourcesUploaded)return Boolean(this.resourcePool?.has(assets));
     const images=new Map();
     for(const {path} of assets){
-      const image=this.images.get(path);
+      const image=this.images.get(path)??this.preloadedEnemyImage?.(path);
       if(!image)return false;
       images.set(path,image);
     }

@@ -111,6 +111,7 @@ export function createSessionController({state, actions, $, canvas, ctx,completi
     const skills=effectiveSkillSource(state.partySkills,restored);
     validateSourceSkillShortcuts(restored,skills);
     for(const role of restored.party){techniqueCombinations(restored,skills,role.id);if(restored.technique_bindings)techniqueSlots(restored,skills,role.id);}
+    actions.releaseFieldEnemyWarm?.();
     if(restored.opening?.status==='pending'){
       // A legacy pending prologue must release the picker before it takes input.
       const picker=state.saveMenuContext;

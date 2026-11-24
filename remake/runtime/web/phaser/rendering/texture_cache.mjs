@@ -147,9 +147,10 @@ export class TextureCache {
     this.stats.removed++;
   }
   snapshot(){return {...this.stats,resident:this.entries.size,bytes:[...this.entries].reduce((sum,e)=>sum+e.bytes,0)};}
-  trimTo(bytes){
-    let total=this.snapshot().bytes;
-    for(const entry of [...this.entries].sort((a,b)=>a.used-b.used)){
+  trimTo(bytes,keep=()=>false){
+    const candidates=[...this.entries].filter(entry=>!keep(entry.source));
+    let total=candidates.reduce((sum,entry)=>sum+entry.bytes,0);
+    for(const entry of candidates.sort((a,b)=>a.used-b.used)){
       if(total<=bytes)break;
       this.remove(entry);total-=entry.bytes;
     }

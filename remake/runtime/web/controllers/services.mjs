@@ -85,10 +85,11 @@ export function createServicesController({state, actions, $, canvas, ctx,now=()=
     $('newGame').disabled=!['map','menu'].includes(phase);
     $('menuNew').disabled=phase!=='menu';$('menuLoad').disabled=phase!=='menu';
     $('load').disabled=!['map','menu'].includes(phase);$('importSave').disabled=!['map','menu'].includes(phase);
+    if(['menu','opening','game-over','story-complete'].includes(phase))actions.releaseFieldEnemyWarm?.();
     if(phase==='map'&&state.encounterData&&state.scenes?.current?.data?.id===state.world.location.map_id){
       const {location,encounters}=state.world.value,maps=state.encounterData.maps,map=maps[location.map_id];
-      const pool=encounters?.global_pool_map_id===undefined?map:maps[encounters.global_pool_map_id];
-      void actions.warmBattleEntry?.({pool:map?.frequency&&pool?.members.length?pool:null});
+      const poolId=encounters?.global_pool_map_id===undefined?location.map_id:encounters.global_pool_map_id,pool=maps[poolId];
+      void actions.warmBattleEntry?.({pool:map?.frequency&&pool?.members.length?pool:null,poolId});
     }
   }
   function download(value,filename){const url=URL.createObjectURL(value instanceof Blob?value:new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}

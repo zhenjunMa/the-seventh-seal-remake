@@ -11,6 +11,7 @@ import {captureMapNpcState} from '../core/exploration/map_npc_state.mjs';
 import {mapInteractionDirection} from '../core/exploration/map_interaction.mjs';
 import {mapActorPosition} from '../core/exploration/movement.mjs';
 import {loadEncounterMap} from '../core/exploration/encounters.mjs';
+import {nativeScriptedBattle} from '../core/battle/scripted_battle.mjs';
 import {initializeMapSequence} from '../core/exploration/map_stage.mjs';
 
 import {createStoryPresentation} from './presentation_handoff.mjs';
@@ -178,7 +179,7 @@ export function createStoryController({state, actions, $, canvas, ctx}) {
     signal??=playback?.signal;
     const previous={scene:state.scenes.current,view:state.scenes.captureView?.(),shadeHidden:$('openingShade').hidden,shadeOpacity:$('openingShade').style.opacity,
       hasNpcState:Object.hasOwn(draft,'map_npc_state'),npcState:draft.map_npc_state,entryDraft:state.sceneEntryDraft},prepared=new Map();
-    let lease,view,media;
+    let lease,view,media,releaseBattleWarm;
     const prepare=async(id,requestSignal,{duringAnimation=false}={})=>{
       let world=draft;
       if(duringAnimation&&draft.map_npc_state?.map_id===id){
@@ -193,6 +194,12 @@ export function createStoryController({state, actions, $, canvas, ctx}) {
       state.sceneEntryDraft=draft;
       lease=await state.storyRepository?.ensureProgram(program.id,{callerMap:mapId,signal});
       if(lease)program=lease.program;
+      if(mapId==='M01050'&&program.id==='m01050-3'){
+        const table=state.chapterStory.maps[mapId],record=table?.records.find(row=>row.id===103);
+        if(record)releaseBattleWarm=actions.warmScriptedEnemies?.({
+          group:nativeScriptedBattle(table,record,state.storyRepository?.content??runtimeContent),party:draft.party,
+        });
+      }
       prepared.set(mapId,await prepare(mapId,signal));
       const content=state.storyRepository?.content??runtimeContent;
       const initialActor=content.roles[draft.leader_id]?.native_slot;
@@ -263,7 +270,7 @@ export function createStoryController({state, actions, $, canvas, ctx}) {
       if(previous.view!==undefined)state.scenes.rollbackView?.(previous.view);
       if(previous.hasNpcState)draft.map_npc_state=previous.npcState;else delete draft.map_npc_state;
       throw error;
-    }finally{state.sceneEntryDraft=previous.entryDraft;media?.dispose();view?.dispose();lease?.release();$('openingShade').hidden=previous.shadeHidden;$('openingShade').style.opacity=previous.shadeOpacity;}
+    }finally{releaseBattleWarm?.();state.sceneEntryDraft=previous.entryDraft;media?.dispose();view?.dispose();lease?.release();$('openingShade').hidden=previous.shadeHidden;$('openingShade').style.opacity=previous.shadeOpacity;}
   }
   async function runChapter(args,npc=null){
     if(state.scenes.phase!=='map')return;
