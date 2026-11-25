@@ -1,5 +1,5 @@
 // Full source finale through real map preparation, OpeningView and ANM clocks.
-// PNGs keep their real header dimensions but are not decoded; dialogue, media
+// Images keep their exported dimensions without decoding pixels; dialogue, media
 // and sound are recorded interfaces. The stage12 interface returns escaped.
 // This tests presentation wiring, not movie pixels, combat or an original save.
 import test from 'node:test';
@@ -19,8 +19,11 @@ import {createMapController} from '../web/controllers/map.mjs';
 import {createStoryController} from '../web/controllers/story.mjs';
 import {createSessionController} from '../web/controllers/session.mjs';
 import {SceneController} from '../web/core/exploration/scene_controller.mjs';
+import {chapterAnimationEntry} from '../web/core/exploration/map_connections.mjs';
 import {StoryMediaView} from '../web/story_media_view.mjs';
 import {STORY_COMPLETION_STORAGE_KEY} from '../web/core/story/story_completion.mjs';
+import {beginScriptedBattle} from '../web/core/battle/scripted_battle.mjs';
+import {installImageCatalog} from '../web/core/resources/image_catalog.mjs';
 
 const web=new URL('../web/',import.meta.url),copy=structuredClone;
 const read=async path=>JSON.parse(await readFile(new URL(path.replace(/^\//,''),web),'utf8'));
@@ -31,10 +34,20 @@ function elements(){
     return nodes.get(id);
   };
 }
+let imageCatalog;
 async function fakeImages(){
+  const packed=await (imageCatalog??=read('assets/image_catalog.json').then(installImageCatalog).catch(error=>{
+    if(error.code!=='ENOENT')throw error;
+    return null;
+  }));
   const images=new Map();
   return async path=>{
     path='/'+path.replace(/^\//,'');if(images.has(path))return images.get(path);
+    const logical=packed?.images[path];
+    if(logical){
+      const image={path,width:logical.width,height:logical.height};
+      images.set(path,image);return image;
+    }
     const file=await open(new URL(path.slice(1),web));
     try{
       const header=Buffer.alloc(24),{bytesRead}=await file.read(header,0,24,0);
@@ -44,7 +57,7 @@ async function fakeImages(){
     }finally{await file.close();}
   };
 }
-async function fixture(flag23,{location={map_id:'M17032',x:640,y:480,direction:0}}={}){
+async function fixture(flag23,{location={map_id:'M17032',x:640,y:480,direction:0},incomingActors=[2,4,1],leaderId='001'}={}){
   const [catalog,index,seed,opening,mapEffects]=await Promise.all(['data/catalog.json','data/story/index.json','data/opening_seed.json','data/opening_map_resources.json','data/map_effects.json'].map(read));
   const value=copy(seed);value.opening.status='complete';value.location=copy(location);
   const world=new WorldStore(value),clock=new ActionClock(),playback=new StoryPlayback({clock});clock.time=0;
@@ -61,19 +74,22 @@ async function fixture(flag23,{location={map_id:'M17032',x:640,y:480,direction:0
     choose:async payload=>{events.push({type:'choice-interface',map:payload.mapId,id:payload.record.id});return 0;},
     battle:async payload=>{
       assert.equal(payload.group.stage,'stage12.scn');assert.deepEqual(payload.group.members.map(member=>member.id),['032']);
-      battles.push({group:copy(payload.group),location:copy(payload.draft.location),outcome:'escaped'});
+      beginScriptedBattle(payload.draft);
+      battles.push({group:copy(payload.group),location:copy(payload.draft.location),outcome:'escaped',
+        party:payload.draft.party.map(role=>role.id).sort(),leader:payload.draft.leader_id});
       return {outcome:'escaped'};
     },log:event=>events.push(event)});
   // Development roster for presentation coverage, admitted from real CHR
   // definitions. No external mainline, growth or original-save claim is made.
   world.transact(draft=>{
-    for(const slot of [2,4,1])chapter.joinActor({actorSlot:slot,modeRaw:0,draft});
+    for(const actorSlot of incomingActors)chapter.joinActor({actorSlot,modeRaw:0,draft});
+    draft.leader_id=leaderId;
     draft.flags[10]|=1<<4;draft.flags[12]|=1;draft.flags[23]=flag23;
   });
   const before=world.snapshot(),draft=copy(before);
   let view;
   const prepare=async mapId=>{
-    const scene=await mapController.prepareMap(mapId,{world:draft});prepared.set(mapId,scene);return scene;
+    const scene=await mapController.prepareMap(mapId,{world:draft,program});prepared.set(mapId,scene);return scene;
   };
   view=new OpeningView({resources:state.openingResources,prepared,prepare,program,nativeViewport:true,clock,initialActor:0,
     install:scene=>{state.scenes.current=scene;mapController.commitView(scene,draft.location);state.view.follow=false;installed.push(scene.data.id);},
@@ -167,8 +183,9 @@ test('the official finale controller commits from the real entrance directly to 
     sound:async payload=>current.sounds.push([payload.command.index,payload.kind,payload.filename??null])
   };};
   try{
-    for(const flag23 of [0,1]){
-      const entry={map_id:'M17032',x:1632.602580645161,y:248,direction:0},f=current=await fixture(flag23,{location:entry});
+    for(const [flag23,leaderId] of [[0,'001'],[0,'003'],[1,'001']]){
+      const entry={map_id:'M17032',x:1632.602580645161,y:248,direction:0};
+      const f=current=await fixture(flag23,{location:entry,incomingActors:flag23?[2,1,3]:[2,1],leaderId});
       try{
         // The actual descriptor2 follows r1 -> r7 -> r8 with10:2 and12:1.
         f.world.transact(draft=>{draft.flags[10]|=2;});
@@ -182,7 +199,8 @@ test('the official finale controller commits from the real entrance directly to 
           validateEntry(scene,location){entries.push(copy(location));f.mapController.validateEntry(scene,location);},
           commitView(scene,location){commits.push({map:scene.data.id,location:copy(location),afterVideo25:f.media.some(([index])=>index===182)});f.mapController.commitView(scene,location);},
           log(event){f.events.push(event);if(event.type==='chapter-animation-complete'){
-            const hero=state.openingView.getActor(0);terminalActors.push({x:hero.x,y:hero.y,visible:hero.visible,map:state.openingView.mapId});
+            const hero=state.openingView.getActor(event.controlled_actor);
+            terminalActors.push({x:hero.x,y:hero.y,direction:hero.direction,visible:hero.visible,map_id:state.openingView.mapId});
           }}};
         state.scenes=new SceneController({world:f.world,prepare:actions.prepareMap,validateEntry:actions.validateEntry,commitView:actions.commitView,
           captureView:()=>copy(state.view),rollbackView:snapshot=>Object.assign(state.view,snapshot),afterCommit:()=>actions.finishStoryCompletion()});
@@ -194,12 +212,17 @@ test('the official finale controller commits from the real entrance directly to 
         await accelerate(f,controller.runChapter({mapId:'M17032',recordId:1,triggerId:2}));
         assert.equal(f.world.value.revision,before.revision+1);assert.equal(f.world.value.flags[1999]&1,1);
         assert.equal(state.scenes.current.data.id,'M17023');assert.equal(state.scenes.phase,'menu');
-        assert.deepEqual(terminalActors,[{x:entry.x,y:entry.y,visible:false,map:'M17023'}],'opcode35 hide never relocates the controlled actor');
-        assert.deepEqual(f.world.location,{...entry,map_id:'M17023'},'terminal bookkeeping is not a new playable landing');
-        assert.throws(()=>f.mapController.validateEntry(state.scenes.current,f.world.location),/目标位置不在可通行格/,'the regression must keep the real nonwalkable terminal pose');
+        const terminalEntry=chapterAnimationEntry(state.scenes.current,entry,state.chapterStory,before.native_map_sort_code);
+        assert.equal(terminalActors.length,1);
+        const {visible,...terminalPose}=terminalActors[0];
+        assert.equal(terminalPose.x,terminalEntry.x);assert.equal(terminalPose.y,terminalEntry.y);
+        if(leaderId==='001')assert.equal(visible,false,'opcode35 hides the controlled actor');
+        assert.deepEqual(f.world.location,terminalPose,'terminal bookkeeping preserves the final cinematic pose');
         assert.deepEqual(entries,[entry],'only the genuine initial exploration entrance is validated');
         assert.deepEqual(commits.map(row=>row.map),['M17032','M17030-2','M17023']);assert.ok(commits.every(row=>!row.afterVideo25),'there is no exploration view commit after the final movie');
         assert.deepEqual(f.media,[[96,'20.bik'],[107,'24.bik'],[182,'25.bik']]);assert.equal(f.battles.length,1);
+        assert.deepEqual(f.battles[0].party,flag23?['001','002','003','004']:['001','002','004','005']);
+        assert.equal(f.battles[0].leader,'001');
         assert.equal(titles.length,1);assert.deepEqual(titles[0].options,{allowResume:false});assert.equal(titles[0].world.revision,before.revision+1);assert.equal(titles[0].world.flags[1999]&1,1);assert.equal(titles[0].tasks,0);
         assert.equal(writes.length,1);assert.equal(writes[0][0],STORY_COMPLETION_STORAGE_KEY);
         assert.equal(state.pendingStoryCompletion,null);assert.equal(state.openingView,null);assert.equal(state.storyPlayback,null);

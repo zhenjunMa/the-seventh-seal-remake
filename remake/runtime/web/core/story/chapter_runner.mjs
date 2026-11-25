@@ -662,6 +662,7 @@ export class ChapterRunner {
     if (op === 'animation') {
       const program = this.data.programs?.[command.program_id];
       need(program && typeof this.animate === 'function', `剧情演出 ${command.program_id} 尚未接入`);
+      let pendingFinaleJoin;
       return this.animate({
         program,
         mapId,
@@ -669,8 +670,25 @@ export class ChapterRunner {
         playback,
         signal: playback?.signal,
         runTlk: (args) => this.runTlk({...args, draft, context}),
-        joinActor: (args) => this.joinActor({...args, draft}),
-        leaveActor: (args) => this.leaveActor({...args, draft}),
+        joinActor: (args) => {
+          const result = this.joinActor({...args, draft});
+          if (program.id === 'm17030-1' && args.command?.index === 9 && result.reason === 'formation-full') {
+            pendingFinaleJoin = args;
+          }
+          return result;
+        },
+        leaveActor: (args) => {
+          const result = this.leaveActor({...args, draft});
+          if (program.id === 'm17030-1' && args.command?.index === 10 && result.removed) {
+            // The original marks Franco active before Wati vacates a formation slot.
+            if (pendingFinaleJoin) this.joinActor({...pendingFinaleJoin, draft});
+            if (draft.leader_id === result.id) {
+              const leader = draft.party.find(({id}) => id === '001') ?? draft.party[0];
+              controlPartyActor(draft, leader.id, {content: this.content});
+            }
+          }
+          return result;
+        },
         flagCommand: ({command, mapId: activeMap}) => {
           const active = this.data.maps[activeMap];
           need(active, '剧情旗标地图来源缺失');

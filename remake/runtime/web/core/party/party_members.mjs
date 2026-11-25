@@ -15,7 +15,7 @@ export function admitPartyMember(draft,id,{definitions={},content=runtimeContent
   const role=content.roles[id];need(role?.side==='player'&&draft,'剧情入队角色尚未接入');
   const existing=draft.party.find(row=>row.id===id);
   if(existing){applyPendingNativeSkillUnlocks(draft,existing,{roleDefinitions:definitions});return {id,added:false};}
-  // 45E400 scans four formation slots and returns without writes if full.
+  // 45E400 looks for an empty slot in the four-place formation.
   // Registration/source validation remains strict even for that no-effect path.
   const reserve=draft.reserve_party?.find(entry=>entry.role.id===id);
   const definition=definitions[id]??draft.source.role_definitions?.[id],source=definition?.source??definition;
