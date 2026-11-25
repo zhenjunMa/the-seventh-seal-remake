@@ -9,7 +9,6 @@
 
 
 .phaser-host{position:absolute;inset:0;overflow:hidden;background:#000;outline:none}
-.phaser-host:focus-visible{outline:2px solid #d8b67877;outline-offset:-2px}
 .phaser-host canvas{display:block;image-rendering:pixelated;touch-action:none}
 .phaser-enabled>#stage,.phaser-enabled>#battleCanvas{position:absolute;inset:0;opacity:0;pointer-events:none}
 
