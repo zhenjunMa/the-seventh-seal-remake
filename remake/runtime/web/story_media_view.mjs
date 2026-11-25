@@ -42,6 +42,19 @@ export class StoryMediaView{
     for(const entry of [...this.entries])if(entry.kind==='audio')this.retire(entry);
     this.persistent=null;this.deferredRelease=false;
   }
+  mediaEnded(entry){
+    if(!entry||entry.ended||!this.entries.has(entry))return false;
+    entry.ended=true;entry.resolve();
+    if(entry===this.persistent&&this.deferredRelease)this.releaseSounds();
+    return true;
+  }
+  finishPersistentSound(){
+    const entry=this.persistent;
+    if(!this.mediaEnded(entry))return false;
+    // Before ANM 63, keep the ended handle for the script's cleanup.
+    if(this.entries.has(entry))entry.media.pause();
+    return true;
+  }
   mediaFailed(entry){
     if(!this.entries.has(entry))return;
     if(entry===this.persistent&&this.deferredRelease)this.releaseSounds();
@@ -73,7 +86,7 @@ export class StoryMediaView{
     entry.pending=true;
     let result;try{
       result=entry.sourceNode?Promise.resolve(this.audioContext.resume?.()).then(()=>{
-        if(this.entries.has(entry)&&!this.disposed&&!this.playback?.paused)return entry.media.play();
+        if(this.entries.has(entry)&&!entry.ended&&!this.disposed&&!this.playback?.paused)return entry.media.play();
       }):entry.media.play();
     }catch(error){result=Promise.reject(error);}
     const promise=Promise.resolve(result).then(()=>{
@@ -86,11 +99,7 @@ export class StoryMediaView{
     this.check();signal?.throwIfAborted();
     const media=this.createMedia(kind),entry={kind,media,ended:false,pending:false};
     entry.finished=new Promise((resolve,reject)=>Object.assign(entry,{resolve,reject}));entry.finished.catch(()=>{});
-    const ended=()=>{
-      if(!this.entries.has(entry))return;
-      entry.ended=true;entry.resolve();
-      if(entry===this.persistent&&this.deferredRelease)this.releaseSounds();
-    };
+    const ended=()=>this.mediaEnded(entry);
     const failed=()=>this.mediaFailed(entry);
     const abort=()=>{entry.reject(signal.reason);this.retire(entry);};
     media.addEventListener('ended',ended);media.addEventListener('error',failed);signal?.addEventListener('abort',abort,{once:true});
@@ -115,6 +124,8 @@ export class StoryMediaView{
     }catch(error){this.retire(entry);throw error;}
   }
   hooks(){return {
+    // Native ANM 31 waits while 432CE0 reports deferred sound cleanup is busy.
+    waitForSound:()=>this.deferredRelease ? this.persistent?.finished : undefined,
     media:async({filename,signal})=>{
       this.check();signal?.throwIfAborted();
       const clip=this.manifest.videos[filename.toLowerCase()];

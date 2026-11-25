@@ -68,6 +68,43 @@ export class OpeningView {
       }while(progress<1);
     }finally{for(const detach of unlink)detach();}
   }
+  async waitWithIdleActors(finished, signal) {
+    if (!finished) return;
+    const animations = [];
+    for (const actor of this.actors.values()) {
+      if (!actor.visible || actor.route_hidden_ticks > 0 || actor.effect || actor.nativeEffectActive) continue;
+      const mapActor = this.scene.npcRuntime?.actors.get(actor.id);
+      const idleIndex = mapActor?.idleIndex ?? nativeNpcActionBindings(actor.role)[0];
+      if (actor.action !== Math.max(0, idleIndex)) continue;
+      const action = actor.role.actions.find(action => action.index === actor.action);
+      const count = action.logical_count ?? (action.uses_sequence ? action.sequence_length_raw : action.frame_count);
+      if (count < 2) continue;
+      const frames = Array.from({length: count}, (_, index) => physicalFrame(action, index));
+      animations.push({actor, frames, first: Math.max(0, frames.indexOf(actor.frame)), interval: Math.max(1, action.interval_raw)});
+    }
+    if (!animations.length) return finished;
+
+    // Native 49B590 keeps advancing standing actors while the sound is busy.
+    const controller = new AbortController();
+    const unlink = [signal, this.controller.signal].map(source => linkPlaybackAbort(source, controller));
+    const start = this.clock?.time ?? performance.now();
+    const animate = async () => {
+      while (!controller.signal.aborted) {
+        const now = await playbackFrame(this.clock, controller.signal);
+        controller.signal.throwIfAborted();
+        for (const {actor, frames, first, interval} of animations) {
+          const step = Math.floor((now - start) / interval);
+          actor.frame = frames[(first + step) % frames.length];
+        }
+      }
+    };
+    try {
+      await Promise.race([finished, animate()]);
+    } finally {
+      controller.abort();
+      for (const detach of unlink) detach();
+    }
+  }
   hooks() {
     return {
       map: async ({mapId,initialLocation,signal}) => {

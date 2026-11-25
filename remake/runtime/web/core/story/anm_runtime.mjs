@@ -108,6 +108,7 @@ export class AnmActions {
         await this.call('actor', command, {kind:'restore', actor:null, controlledActor:this.context().controlledActor??0}); break;
       case 31: {
         const pendingCount = await this.flush();
+        if (this.hooks.waitForSound) await this.call('waitForSound', command);
         await this.call('wait', command, {kind:'barrier', frames:1,
           ...(this.nativeMetadata ? {pendingCount, modeRaw:command.byte_plus29}: {})}); break;
       }

@@ -22,6 +22,7 @@ import {createStoryPresentation} from './presentation_handoff.mjs';
 export function createStoryController({state, actions, $, canvas, focusTarget=canvas}) {
   const presentation=createStoryPresentation({state,$});
   let session=null,sequence=0;
+  let musicBoxMedia=null;
   const heldDialogueKeys=new Set();
   const cancelled=storyCancelled;
   const inputSuspended=()=>Boolean(state.engine?.paused||state.storyPlayback?.paused||state.storyPlayback?.signal.aborted);
@@ -119,7 +120,13 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
     if(session===current&&!current.choices)state.dialogueResolve?.();
   }
   function dialogueKey(key,repeat=false){
-    if(!session)return false;
+    if(!session){
+      if(key!==' '||!musicBoxMedia)return false;
+      if(!inputSuspended()&&!repeat&&!heldDialogueKeys.has(key)&&musicBoxMedia.finishPersistentSound()){
+        heldDialogueKeys.add(key);
+      }
+      return true;
+    }
     if(inputSuspended())return true;
     if(key===' '){
       if(!repeat&&!heldDialogueKeys.has(key)){heldDialogueKeys.add(key);advanceDialogue();}
@@ -246,6 +253,7 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
         if(playback?.paused)await playback.ready();signal?.throwIfAborted();playback?.check();
         media=new StoryMediaView({manifest,root:$('screen'),audio:state.audio,playback,
           getPlaybackRate:()=>state.engine?.gameSpeed??1});
+        if(program.id==='m03061-1')musicBoxMedia=media;
       }
       const nestedTlk=async args=>{
         // A battle or nested event sees the actual current map/controlled pose,
@@ -256,6 +264,10 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
         return runTlk(args);
       };
       const hooks=view.hooks();
+      if(media){
+        const {waitForSound,...mediaHooks}=media.hooks();
+        Object.assign(hooks,mediaHooks,{waitForSound:({signal})=>view.waitWithIdleActors(waitForSound(),signal)});
+      }
       hooks.object=({mapId,objectIndex,state:objectState,signal})=>{
         if(state.scenes.current?.data.id!==mapId||!state.scenes.current.objectRuntime)throw new Error('剧情物件显示来源缺失');
         return state.scenes.current.objectRuntime.animate({objectIndex,state:objectState,signal});
@@ -280,7 +292,7 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
         if(args.command.index===26&&result?.added&&result.id==='002')catchUpPartyMember(draft,result.id);
         return result;
       }:joinActor;
-      const animation=new ChapterAnimationRunner({program,hooks:{...hooks,...media?.hooks()},runTlk:nestedTlk,joinActor:join,leaveActor,flagCommand,objectCommand,initialActor,initialLocation:draft.location,playback,
+      const animation=new ChapterAnimationRunner({program,hooks,runTlk:nestedTlk,joinActor:join,leaveActor,flagCommand,objectCommand,initialActor,initialLocation:draft.location,playback,
         visualState:state.anmVisualState,
         content});
       const result=await animation.run();signal?.throwIfAborted();playback?.check();const hero=view.getActor(result.controlled_actor);
@@ -304,7 +316,12 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
       if(previous.view!==undefined)state.scenes.rollbackView?.(previous.view);
       if(previous.hasNpcState)draft.map_npc_state=previous.npcState;else delete draft.map_npc_state;
       throw error;
-    }finally{releaseBattleWarm?.();state.sceneEntryDraft=previous.entryDraft;media?.dispose();view?.dispose();lease?.release();$('openingShade').hidden=previous.shadeHidden;$('openingShade').style.opacity=previous.shadeOpacity;}
+    }finally{
+      if(musicBoxMedia===media)musicBoxMedia=null;
+      releaseBattleWarm?.();state.sceneEntryDraft=previous.entryDraft;
+      media?.dispose();view?.dispose();lease?.release();
+      $('openingShade').hidden=previous.shadeHidden;$('openingShade').style.opacity=previous.shadeOpacity;
+    }
   }
   async function runChapter(args,npc=null){
     if(state.scenes.phase!=='map')return;
