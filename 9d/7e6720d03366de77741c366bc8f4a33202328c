@@ -1,0 +1,22 @@
+remake/runtime/web/core/battle/skill_sequence.mjs
+  s_c29cc6911670d1::t_b4a70bc2d853c4 26-28,31,36,39
+  s_c29cc6911670d1::t_07582d21ff1e3c 9-16,155
+remake/runtime/web/battle_view.mjs
+  s_c29cc6911670d1::t_07582d21ff1e3c 6,518-528
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "9d7e6720d03366de77741c366bc8f4a33202328c",
+  "prompts": {},
+  "sessions": {
+    "s_c29cc6911670d1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21362-5ca4-7682-baa5-4a03b9bf27ce",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
