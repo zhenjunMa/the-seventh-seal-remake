@@ -1,0 +1,27 @@
+remake/runtime/tests/test_finale_opening_view.mjs
+  s_98e930cfe1ac5e::t_f104f6bd96ef53 25,60,77-79,85-86,187,224-225
+  s_98e930cfe1ac5e::t_4cf14328d610c0 186,188
+  s_98e930cfe1ac5e::t_e2660a928dfd22 22,202-203,215-220
+  s_98e930cfe1ac5e::t_f262701a5787d6 2,26,37,39-42,46-50
+  s_98e930cfe1ac5e::t_6203c4e4c68fc1 92
+remake/runtime/web/core/story/chapter_runner.mjs
+  s_98e930cfe1ac5e::t_a4526e0b292ab3 665,673-691
+remake/runtime/web/core/party/party_members.mjs
+  s_98e930cfe1ac5e::t_74379d7cf4d5bb 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "c426b62405e28c0781db848fbccc362877d6eed1",
+  "prompts": {},
+  "sessions": {
+    "s_98e930cfe1ac5e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2101c-f7b0-7bf1-8f03-229d7a107987",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
