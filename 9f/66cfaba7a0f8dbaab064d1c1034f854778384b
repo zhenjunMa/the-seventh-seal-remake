@@ -1,0 +1,19 @@
+remake/runtime/web/core/items/native_economy.mjs
+  s_5b3ed3b601805d::t_83b4e8938b0013 86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "9f66cfaba7a0f8dbaab064d1c1034f854778384b",
+  "prompts": {},
+  "sessions": {
+    "s_5b3ed3b601805d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21090-15cd-7dc0-a5ea-94dc81ef83ed",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
