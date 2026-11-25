@@ -301,15 +301,21 @@ export class NativeServiceView{
     this.changeCategory(category);
   }
   changeFilter(index){this.tradeFocus='list';this.offset=0;this.onAction({type:'filter',index});}
-  select(index){const row=this.state.rows[index];if(row)this.onAction({type:'select',id:row.id});}
+  select(index){
+    const row=this.state.rows[index];
+    if(!row)return;
+    if(index!==this.index)this.onSelect?.();
+    this.onAction({type:'select',id:row.id});
+  }
   moveRow(step){this.select(Math.max(0,Math.min(this.state.rows.length-1,this.index+step)));}
   openMaterials(index=this.index){
     if(!this.state.rows[index])return;
     this.materialsOpen=true;
     this.materialIndex=0;
-    this.onSelect?.();
-    if(index===this.index)this.paint();
-    else this.select(index);
+    if(index===this.index){
+      this.onSelect?.();
+      this.paint();
+    }else this.select(index);
   }
   selectMaterial(index){
     const next=Math.max(0,Math.min((this.state.details?.materials?.length??0)-1,index));
