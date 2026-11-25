@@ -15,6 +15,7 @@ export class PhaserRuntime {
     if(Phaser?.VERSION!=='3.90.0')throw new Error('Phaser 3.90.0 本地运行库未加载，请检查 vendor/phaser');
     this.clock=new ActionClock();this.transitionClock=new ActionClock();this.started=false;this.onError=onError;this.parent=parent;
     this.adapters={};this.phase='boot';this.mode=null;this.pauseReasons=new Set();this.destroyed=false;
+    this.operationOverlay=false;
     this.listeners=new AbortController();this.snapshots=new Set();this.snapshotSerial=0;
     this.fixedRenderScale=renderScale;this.renderScale=this.preferredRenderScale();this.cameraViews=new Map();
     this.actorSmoothing=actorSmoothing??(new URLSearchParams(location.search).get('xbr')==='0'?false:savedSmoothing());
@@ -27,7 +28,7 @@ export class PhaserRuntime {
       this.game=new Phaser.Game({
         type:Phaser.WEBGL,parent,width:640*this.renderScale,height:480*this.renderScale,antialias:false,antialiasGL:false,roundPixels:false,version:'0.9-webgl',
         pipeline:{[XBR_PIPELINE]:characterPipeline(Phaser)},defaultPipeline:XBR_PIPELINE,autoMobilePipeline:false,
-        backgroundColor:'#000000',banner:false,audio:{noAudio:true},
+        transparent:true,backgroundColor:'#000000',banner:false,audio:{noAudio:true},
         // The existing input controller owns repeat/focus handling; audio owns
         // native cue selection. Do not install competing keyboard/audio systems.
         input:{keyboard:false,mouse:false,touch:false,gamepad:false},
@@ -134,8 +135,17 @@ export class PhaserRuntime {
       if(active){if(sys.isPaused())sys.resume();}
       else if(!sys.isPaused())sys.pause();
       sys.setVisible(true);
+      scene.cameras.main.setVisible(!this.operationOverlay);
     }
     this.parent.dataset.scene=this.mode??'none';
+  }
+  setOperationOverlay(enabled){
+    if(this.operationOverlay===enabled)return;
+    this.operationOverlay=enabled;
+    // The menu's bitmaps and local text share DOM paint order. Present only
+    // the shared glyph layer above them, using the same WebGL canvas.
+    this.parent.toggleAttribute('data-operation-glyphs',enabled);
+    for(const scene of [this.exploration,this.battle])scene?.cameras.main.setVisible(!enabled);
   }
   pause(reason='manual'){
     if(this.destroyed)return;

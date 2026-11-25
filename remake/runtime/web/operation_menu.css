@@ -1,6 +1,8 @@
 /* Source bitmaps and hit rectangles share the original 640×480 coordinate plane. */
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .party-menu{inset:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#000;display:grid;place-items:center;box-shadow:none}
+/* The shared Phaser canvas becomes the menu's glyph plane while it is open. */
+.phaser-host[data-operation-glyphs]{z-index:41;background:transparent;pointer-events:none}
 .operation-frame{position:absolute;left:50%;top:50%;width:640px;height:480px;flex:none;transform:translate(-50%,-50%) scale(var(--operation-scale,1));transform-origin:center;color:#eee5bf;font:20px SimSun,serif;text-shadow:1px 1px 1px #000;outline:none}
 /* Menu controls draw their own focus; the keyboard proxy must not outline the whole page. */
 .party-menu .operation-frame:focus-visible{outline:none}
@@ -63,5 +65,4 @@
 .party-menu[data-menu-page=skills] .operation-actor{display:none}
 .party-menu[data-menu-page=items] .actor-bar-source,.party-menu[data-menu-page=items] .operation-summary,.party-menu[data-menu-page=system] .actor-bar-source,.party-menu[data-menu-page=system] .operation-summary{display:none}
 
-[data-phaser-ui] canvas:is([data-phaser-surface],[data-gpu-glyph]),
-[data-phaser-ui] .operation-frame img[data-phaser-painted]{opacity:0}
+[data-phaser-ui] canvas:is([data-phaser-surface],[data-gpu-glyph]){opacity:0}

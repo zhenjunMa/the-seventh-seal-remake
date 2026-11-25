@@ -152,7 +152,9 @@ export function createSessionController({state, actions, $, canvas, focusTarget=
   }
   function closeSaveMenu({loaded=false}={}){
     const context=state.saveMenuContext;if(!context||state.saveOperation)return false;
-    state.saveMenu.hide();state.saveMenuContext=null;state.scenes.setPhase(loaded?'map':context.originPhase);context.resolve();focusTarget.focus({preventScroll:true});return true;
+    state.saveMenu.hide();state.saveMenuContext=null;state.scenes.setPhase(loaded?'map':context.originPhase);context.resolve();
+    const focus=!loaded&&context.originPhase==='menu'?state.startupView?.root??focusTarget:focusTarget;
+    focus.focus({preventScroll:true});return true;
   }
   async function selectSaveSlot(row){
     const context=state.saveMenuContext;if(!context||state.saveOperation)throw new Error('存档页面已关闭或正在存取进度');

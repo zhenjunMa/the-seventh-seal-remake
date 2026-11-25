@@ -6,13 +6,13 @@
 <title>Phaser 场景生命周期验证</title>
 <style>
 [hidden]{display:none!important}
-body{background:#15191e;color:#e2e7ec;font:16px/1.7 system-ui;margin:24px}button{padding:8px 18px}#stage{width:640px;height:480px;max-width:100%;background:#000}pre{white-space:pre-wrap}canvas{max-width:100%}
+body{background:#15191e;color:#e2e7ec;font:16px/1.7 system-ui;margin:24px}button{padding:8px 18px}#stage{width:640px;height:480px;max-width:100%}#stage:not([data-operation-glyphs]){background:#000}pre{white-space:pre-wrap}canvas{max-width:100%}
 </style>
 <h1>Phaser 场景生命周期验证</h1>
 <p>使用正式 PhaserRuntime、场景时钟和纹理缓存，验证实际 WebGL 场景。无需原版素材，不读写玩家存档；正式剧情与游戏体验另行验收。</p>
 <button id="run">运行检查</button>
 <pre id="result" role="status">等待运行</pre>
-<div id="stage" tabindex="0"></div>
+<div style="position:relative;width:fit-content;max-width:100%"><div id="stage" class="phaser-host" tabindex="0"></div></div>
 <script src="../vendor/phaser/phaser-3.90.0.min.js"></script>
 <script type="module">
 import {PhaserRuntime} from '../phaser/runtime.mjs';

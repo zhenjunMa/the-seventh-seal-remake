@@ -121,9 +121,21 @@ export function createServicesController({state, actions, $, canvas, focusTarget
     const preview=actions.captureSavePreview(world);return attachSavePreview(await encodeSave(world),preview);
   }
   async function withSaveOperation(kind,work,{fromMenu=false}={}){
-    if(kind==='load'&&state.loadingView)return state.loadingView.run('restore',
-      (onProgress,onReady)=>performSaveOperation(kind,work,{fromMenu,onProgress,onReady}));
-    return performSaveOperation(kind,work,{fromMenu});
+    let started=false;
+    const run=(onProgress,onReady)=>performSaveOperation(kind,operation=>{
+      started=true;return work(operation);
+    },{fromMenu,onProgress,onReady});
+    try{
+      if(kind==='load'&&state.loadingView)return await state.loadingView.run('restore',run);
+      return await run();
+    }finally{
+      // Wait until the loading layer has uncovered the current menu.
+      if(started){
+        const phase=state.scenes?.phase;
+        const menu=phase==='save-menu'?state.saveMenu:phase==='menu'?state.startupView:null;
+        (menu?.root??focusTarget).focus({preventScroll:true});
+      }
+    }
   }
   async function performSaveOperation(kind,work,{fromMenu,onProgress,onReady}){
     if(kind==='load'&&actions.ensureGameReady)await actions.ensureGameReady();
@@ -134,7 +146,7 @@ export function createServicesController({state, actions, $, canvas, focusTarget
     const operation={kind,phase,onProgress,onReady};state.saveOperation=operation;state.scenes.setPhase('save-io');
     state.startupView?.updateButtons?.();state.startupView?.updateOptionPositions?.();
     try{return await work(operation);}
-    finally{state.saveOperation=null;if((fromMenu&&state.saveMenuContext&&state.scenes.phase!=='opening')||state.scenes.phase==='save-io')state.scenes.setPhase(phase);state.startupView?.updateButtons?.();state.startupView?.updateOptionPositions?.();focusTarget.focus({preventScroll:true});}
+    finally{state.saveOperation=null;if((fromMenu&&state.saveMenuContext&&state.scenes.phase!=='opening')||state.scenes.phase==='save-io')state.scenes.setPhase(phase);state.startupView?.updateButtons?.();state.startupView?.updateOptionPositions?.();}
   }
   async function saveProgress(slot='00',{fromMenu=false,expectedSha,createOnly=false}={}){
     slot=normalizeSaveSlot(slot);

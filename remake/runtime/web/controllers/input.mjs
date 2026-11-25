@@ -55,7 +55,7 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
       if(event.key==='Enter')event.preventDefault();
     },{...options,capture:true});
     window.addEventListener('keydown',event=>{
-      if(event.defaultPrevented||state.engine?.paused||['F4','F5'].includes(event.key))return;
+      if(event.defaultPrevented||state.engine?.paused||state.saveMenuContext||['F4','F5'].includes(event.key))return;
       const key=event.key.length===1?event.key.toLowerCase():event.key;
       if(state.startupView?.key(key,event.repeat))event.preventDefault();
     },options);

@@ -3,9 +3,8 @@ import {installInterfaceCompositor} from './recorded_surface.mjs';
 import {elementImage,maintainDomImages,disposeDomImages} from '../../core/ui/image_dom.mjs';
 
 const canvasSelector='canvas[data-phaser-surface],canvas[data-gpu-glyph]';
-const sourceSelector=canvasSelector+',.operation-frame img';
-const fullScreenSelector='.party-menu,.save-menu,.scene-loading,.startup-screen,.world-map-panel';
-const layoutSelector=fullScreenSelector+',.operation-frame,.dialogue,.story-caption,.map-name-notice,.reward-notice,#openingShade,'+sourceSelector;
+const fullScreenSelector='.save-menu,.scene-loading,.startup-screen,.world-map-panel';
+const layoutSelector=fullScreenSelector+',.party-menu,.operation-frame,.dialogue,.story-caption,.map-name-notice,.reward-notice,#openingShade,'+canvasSelector;
 const documentOrder=(a,b)=>a===b?0:(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING)?-1:1;
 const byLayer=(a,b)=>{
   for(let i=0;i<Math.max(a.stack.length,b.stack.length);i++){
@@ -38,9 +37,6 @@ class InterfaceCompositor {
     this.visible=[];this.surfaces=0;this.layoutDirty=true;this.dirty=true;this.rebuilds=0;this.layoutReads=0;
     this.listeners=new AbortController();
     const options={capture:true,signal:this.listeners.signal};
-    this.screen.addEventListener('load',event=>{
-      if(event.target.matches?.('.operation-frame img'))this.invalidate(true);
-    },options);
     this.screen.addEventListener('scroll',()=>this.invalidate(true),options);
     this.observer=new MutationObserver(records=>this.layoutChanged(records));
     this.observer.observe(this.screen,{subtree:true,childList:true,attributes:true,
@@ -68,7 +64,7 @@ class InterfaceCompositor {
     canvas.dataset[key]='';
     if(canvas.isConnected)this.invalidate(true);
   }
-  measure(){
+  layout(){
     const styles=new Map(),boxes=new Map();
     const style=node=>{
       if(!styles.has(node))styles.set(node,getComputedStyle(node));
@@ -78,27 +74,19 @@ class InterfaceCompositor {
       if(!boxes.has(node)){boxes.set(node,node.getBoundingClientRect());this.layoutReads++;}
       return boxes.get(node);
     };
-    this.base=bounds(this.runtime.game.canvas);
-    this.visible=[];this.groups=[];this.surfaces=0;
-    if(!this.base.width||!this.base.height)return;
+    return {style,bounds};
+  }
+  measure(nodes,{style,bounds},menu=null){
     const groups=new Map();
-    for(const canvas of this.screen.querySelectorAll(sourceSelector+',#openingShade')){
-      if(canvas.tagName==='CANVAS')this.surfaces++;
+    for(const canvas of nodes){
+      if(canvas.gpuSurface?.embedded)continue;
       if(canvas.closest('[hidden]')||style(canvas).visibility!=='visible')continue;
       const image=canvas.tagName==='IMG';
       const shade=canvas.id==='openingShade';
-      const menu=canvas.closest('.operation-frame');
-      if(image&&!canvas.assetImage&&(!canvas.complete||!canvas.naturalWidth))continue;
-      // Atlas-backed DOM images use a transparent SVG for intrinsic size. Wait
-      // until the verified pixels are available before taking over their paint.
-      if(image&&canvas.dataset.assetPath&&!canvas.assetImage){
-        delete canvas.dataset.phaserPainted;
-        continue;
-      }
+      if(image&&!canvas.assetImage&&(canvas.dataset.assetPath||!canvas.complete||!canvas.naturalWidth))continue;
       const box=bounds(canvas),clip={left:box.left,top:box.top,right:box.right,bottom:box.bottom};
       if(!box.width||!box.height)continue;
-      const opacity=canvas.phaserOpacity??Number(style(canvas).opacity);
-      let alpha=opacity;
+      let alpha=canvas.phaserOpacity??Number(style(canvas).opacity);
       const stack=[];
       let root=canvas;
       for(let parent=canvas;parent&&parent!==this.screen;parent=parent.parentElement){
@@ -127,16 +115,10 @@ class InterfaceCompositor {
       if(glyph&&menu)stack.splice(0,stack.length,6);
       const natural=image&&style(canvas).objectFit==='none';
       group.entries.push({canvas,box,clip,alpha,stack,shade,natural});
-      if(image&&!Object.hasOwn(canvas.dataset,'phaserPainted')){
-        canvas.phaserOpacity=opacity;
-        canvas.dataset.phaserPainted='';
-      }
     }
-    this.groups=[...groups.values()].sort((a,b)=>a.depth-b.depth||documentOrder(a.groupRoot,b.groupRoot));
-    for(const group of this.groups){
-      group.entries.sort(byLayer);
-      this.visible.push(...group.entries);
-    }
+    const ordered=[...groups.values()].sort((a,b)=>a.depth-b.depth||documentOrder(a.groupRoot,b.groupRoot));
+    for(const group of ordered)group.entries.sort(byLayer);
+    return ordered;
   }
   paint(surface,entries,base){
     const kx=640/base.width,ky=480/base.height;
@@ -158,12 +140,23 @@ class InterfaceCompositor {
     if(this.runtime.destroyed||this.scene.game.renderer.contextLost)return;
     this.layoutChanged(this.observer.takeRecords());
     if(!this.dirty)return;
-    if(this.layoutDirty){this.measure();this.layoutDirty=false;}
+    if(this.layoutDirty){
+      const layout=this.layout();
+      const menu=this.screen.querySelector('.party-menu:not([hidden]) .operation-frame');
+      const active=menu&&!menu.closest('[hidden]')&&layout.style(menu).visibility==='visible'&&layout.bounds(menu).width>0;
+      const nodes=active?menu.querySelectorAll(canvasSelector):this.screen.querySelectorAll(canvasSelector+',#openingShade');
+      this.runtime.setOperationOverlay(Boolean(active));
+      this.base=layout.bounds(this.runtime.game.canvas);
+      this.surfaces=nodes.length;
+      this.groups=this.base.width&&this.base.height?this.measure(nodes,layout,active?menu:null):[];
+      this.visible=this.groups.flatMap(group=>group.entries);
+      this.layoutDirty=false;
+    }
     this.dirty=false;this.rebuilds++;
     const surface=this.surface;
     surface.beginFrame();
-    for(const {root,groupRoot,entries} of this.groups??[]){
-      if(root.matches(fullScreenSelector)||groupRoot.matches('.operation-frame')){
+    for(const {root,entries} of this.groups??[]){
+      if(!this.runtime.operationOverlay&&root.matches(fullScreenSelector)){
         surface.fillStyle='#000';surface.fillRect(0,0,640,480);
       }
       this.paint(surface,entries,this.base);
@@ -173,11 +166,11 @@ class InterfaceCompositor {
   capture(root){
     const base=root?.getBoundingClientRect();
     if(!base?.width||!base.height||root.closest('[hidden]'))throw new Error('待转场的菜单画面不可见');
-    this.update();
+    const entries=this.measure(root.querySelectorAll('img,canvas'),this.layout(),root).flatMap(group=>group.entries);
     const scene=this.runtime.transitions.scene,surface=new BattleSurface(scene);
     try{
       surface.fillStyle='#000';surface.fillRect(0,0,640,480);
-      this.paint(surface,this.visible.filter(({canvas})=>root.contains(canvas)),base);
+      this.paint(surface,entries,base);
       surface.endFrame();
       const objects=Object.values(surface.pools).flat().sort((a,b)=>a.depth-b.depth);
       // The snapshot owns its display objects through context restoration.
@@ -187,6 +180,7 @@ class InterfaceCompositor {
   }
   destroy(){
     installInterfaceCompositor(null);disposeDomImages();this.listeners.abort();this.observer.disconnect();
+    this.runtime.setOperationOverlay(false);
     delete this.screen.dataset.phaserUi;
     this.surface.destroy();
   }

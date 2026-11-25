@@ -21,4 +21,9 @@
 .game-controls>div{flex-wrap:wrap}.game-controls #fontToggle{white-space:nowrap}
 
 /* Phaser draws the fitted pixel plane. DOM controls and video stay above it. */
-[data-phaser-ui] :is(.party-menu,.save-menu,.scene-loading,.startup-screen,.startup-viewport,.world-map-panel,#openingShade){background:transparent}
+[data-phaser-ui] :is(.save-menu,.scene-loading,.startup-screen,.startup-viewport,.world-map-panel,#openingShade){background:transparent}
+
+/* Phaser backdrops need the covered DOM controls to follow the same layering. */
+[data-phaser-ui]:has(>.save-menu:not([hidden]))>.startup-screen,
+[data-phaser-ui]:has(>.scene-loading:not([hidden]))>
+  :is(.startup-screen,.save-menu,.world-map-panel,.dialogue,.story-caption,.interaction-hint,.map-name-notice,.reward-notice){visibility:hidden}

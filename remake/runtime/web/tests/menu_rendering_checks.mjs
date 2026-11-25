@@ -38,8 +38,8 @@ export async function checkMenuRendering(runtime,record){
   };
   const root=new DOMParser().parseFromString(html,'text/html').querySelector('#partyMenu');
   const host=runtime.parent,previousPosition=host.style.position;host.style.position='relative';
-  root.style.cssText='position:absolute;inset:0;width:640px;height:480px;z-index:20';host.append(root);
-  const label=document.createElement('p');label.textContent='菜单示意素材检查：实际视图、事务与 WebGL；非原版像素。';host.before(label);
+  root.style.cssText='position:absolute;inset:0;width:640px;height:480px;z-index:40';host.after(root);
+  const label=document.createElement('p');label.textContent='菜单示意素材检查：实际视图、事务与 WebGL；非原版像素。';host.parentElement.before(label);
   const $=id=>id==='partyMenu'?root:root.querySelector('#'+id);
   for(const id of ['mapName','menuVitals'])if(!$(id)){const node=document.createElement('span');node.id=id;node.hidden=true;root.append(node);}
   $('mapName').textContent='菜单检查';
@@ -48,7 +48,9 @@ export async function checkMenuRendering(runtime,record){
     const signature=JSON.stringify([String(value),options]);if(canvas.menuTextSignature===signature)return canvas.menuTextBounds;
     paints++;canvas.width=Math.max(2,String(value).length*12+2);canvas.height=24;const ctx=canvas.getContext('2d');
     ctx.font='18px sans-serif';ctx.fillStyle=options.foreground??'#fff';ctx.fillText(String(value),1,19);
-    canvas.menuTextSignature=signature;canvas.menuTextBounds={offsetX:0,offsetY:0};registerGlyph(canvas);return canvas.menuTextBounds;
+    canvas.menuTextSignature=signature;canvas.menuTextBounds={offsetX:0,offsetY:0};
+    if(options.composite!==false||options.embedded)registerGlyph(canvas,{embedded:options.embedded});
+    return canvas.menuTextBounds;
   }};
   let controller,view;
   const configured={items:{...items,runtime_configuration:{differences:[]}},party_skills:skills,audit:{mode:'original'}};
@@ -65,6 +67,11 @@ export async function checkMenuRendering(runtime,record){
   try{
     await controller.openPartyMenu();await frame();await frame();
     assert(view.current==='roster'&&runtime.ui.snapshot().visible>0,'人物首页或实际 GPU 字形没有显示');
+    runtime.flush();
+    const renderer=runtime.game.renderer,background=new Uint8Array(4);
+    renderer.gl.readPixels(0,renderer.height-1,1,1,renderer.gl.RGBA,renderer.gl.UNSIGNED_BYTE,background);
+    assert(runtime.operationOverlay&&getComputedStyle(host).pointerEvents==='none'&&background[3]===0,'共享 WebGL 字形层遮住了菜单的 DOM 底图或控件');
+    assert([...root.querySelectorAll('.operation-frame img')].every(img=>getComputedStyle(img).opacity!=='0'||img.style.opacity==='0')&&runtime.ui.visible.every(entry=>entry.canvas.tagName==='CANVAS'),'菜单图片被移出了原有的 DOM 层级');
     const gold=$('menuGold').querySelector('canvas'),summary=view.rosterButtons.values().next().value.querySelector('dl');
     const reopen=[];for(let n=0;n<5;n++){controller.closePartyMenu();const start=performance.now();await controller.openPartyMenu();reopen.push(performance.now()-start);}
     assert($('menuGold').querySelector('canvas')===gold&&view.rosterButtons.values().next().value.querySelector('dl')===summary,'重开菜单丢失文字节点');
