@@ -61,6 +61,10 @@ export function compileTlkFlow(table,{choices}){
       if(!flagIndex(testIndex)||testBit<1||testBit>32)add('unsupported',{reason:'剧情旗标条件无效'});
       else add('test_flag_bit',{index:testIndex,bit:testBit,if_true:at(record.if_true),if_false:`${entry}:${sequence+1}`});
     }
+    if(table.id==='M01060'&&record.id===83){
+      // Allow the research detour after the temple revival scene.
+      add('test_flag_bit',{index:465,bit:1,if_true:at(record.if_true),if_false:`${entry}:${sequence+1}`});
+    }
     if(deferWorldMapOpening)add('world_map_command');
     if(record.kind===0){
       const options=record.style===1?choices(record):[];
