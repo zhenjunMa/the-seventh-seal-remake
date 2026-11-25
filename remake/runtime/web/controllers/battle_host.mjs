@@ -4,6 +4,12 @@ import {playbackTask} from '../core/story/story_playback.mjs';
 // access, rather than the application's mutable state/action registries.
 export function createBattleHost({state, actions, $, canvas, exploration, story}) {
   const battleElements = new Set(['battleCanvas', 'battleHud', 'battleCommands', 'battleMessage']);
+  const setBattleVisible = visible => {
+    for (const id of ['battleCanvas', 'battleHud', 'battleCommands']) {
+      const element = $(id);
+      if (element) element.hidden = !visible;
+    }
+  };
   const host = {
     element(id) {
       if (!battleElements.has(id)) throw new Error(`战斗界面未声明元素：${id}`);
@@ -58,12 +64,12 @@ export function createBattleHost({state, actions, $, canvas, exploration, story}
       captureMenu: () => state.engine?.captureInterface?.($('operationFrame')),
       show({scripted = false} = {}) {
         state.engine?.setMode('battle');
-        for (const id of ['battleCanvas', 'battleHud', 'battleCommands']) $(id).hidden = false;
+        setBattleVisible(true);
         exploration.hide();
         story.hide({shade: scripted});
         exploration.resize();
       },
-      hide() { for (const id of ['battleCanvas', 'battleHud', 'battleCommands']) $(id).hidden = true; },
+      hide() { setBattleVisible(false); },
       label: name => exploration.label(name),
       refreshExploration: () => exploration.refresh(),
     },

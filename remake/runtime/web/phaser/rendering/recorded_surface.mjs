@@ -52,13 +52,16 @@ export function installInterfaceCompositor(value){compositor=value;}
 export function drawingContext(canvas,{embedded=false}={}){
   // Standalone source comparison tools and headless component fixtures do not
   // start the production renderer. They may still rasterize an auxiliary image.
-  if(!compositor)return canvas.getContext('2d');
-  if(!canvas.gpuSurface)canvas.gpuSurface=new RecordedSurface(canvas,()=>compositor?.invalidate());
-  compositor.register(canvas,{embedded});
+  if(!embedded&&!compositor)return canvas.getContext('2d');
+  if(!canvas.gpuSurface){
+    canvas.gpuSurface=new RecordedSurface(canvas,embedded?undefined:()=>compositor?.invalidate());
+    canvas.gpuSurface.embedded=embedded;
+  }
+  if(!embedded)compositor.register(canvas);
   return canvas.gpuSurface;
 }
-export function registerGlyph(canvas){
+export function registerGlyph(canvas,{embedded=false}={}){
   canvas.gpuGlyph=true;
   canvas.gpuRasterRevision=(canvas.gpuRasterRevision??0)+1;
-  compositor?.register(canvas,{glyph:true});compositor?.invalidate();
+  if(!embedded){compositor?.register(canvas,{glyph:true});compositor?.invalidate();}
 }

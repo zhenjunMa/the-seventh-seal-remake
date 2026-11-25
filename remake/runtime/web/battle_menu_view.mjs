@@ -37,15 +37,16 @@ export function battleHudPaths(manifest){
 }
 // Stable transparent controls over the original source pixels. No world writes.
 export class BattleMenuView{
-  constructor({root,manifest,battle,getSettings,getBindings=null,getCursorHeight,playCue,onReturn,onStage=()=>{},textRenderer=null,memory=null,autoReturnOnDefeat=false,resultManifest=null,onResultEvent=()=>{},now=()=>performance.now(),deferResult=false,prepareResources=work=>work(),onResourcesPrepared=()=>{},prefetchCommand=()=>{},onResourceError=()=>{}}){
+  constructor({root,manifest,battle,getSettings,getBindings=null,getCursorHeight,playCue,onReturn,onStage=()=>{},textRenderer=null,gpu=false,memory=null,autoReturnOnDefeat=false,resultManifest=null,onResultEvent=()=>{},now=()=>performance.now(),deferResult=false,prepareResources=work=>work(),onResourcesPrepared=()=>{},prefetchCommand=()=>{},onResourceError=()=>{}}){
     Object.assign(this,{deferResult,prepareResources,onResourcesPrepared,prefetchCommand,onResourceError});
     this.resourceScope=battleResources.createScope('battle-hud');
     Object.assign(this,{root,manifest,battle,getSettings,getBindings,getCursorHeight,playCue,onReturn,onStage,textRenderer,autoReturnOnDefeat});
     this.doc=root.ownerDocument;this.images=new Map();this.players=new Map();this.targets=new Map();this.memory=memory??new Map();this.textCache=new Map();this.ballCache=new Map();this.fontOptions=new WeakMap();this.stage='waiting';this.focusIndex=0;this.listIndex=0;this.listOffset=0;this.draft=null;this.message='';this.epoch=0;this.cueSequence=0;
     this.menus=new Map(manifest.menus.map(m=>[m.id,m]));
     this.frame=this.doc.createElement('div');this.frame.className='battle-interface-frame';this.frame.tabIndex=-1;this.root.replaceChildren(this.frame);
-    this.canvas=this.doc.createElement('canvas');this.canvas.width=640;this.canvas.height=480;this.canvas.className='battle-interface-pixels';this.canvas.setAttribute('aria-hidden','true');this.frame.append(this.canvas);this.ctx=drawingContext(this.canvas,{embedded:true});
-    this.glowCanvas=this.doc.createElement('canvas');this.glowCanvas.width=640;this.glowCanvas.height=480;this.glowCanvas.className='battle-interface-glow';this.glowCanvas.setAttribute('aria-hidden','true');this.frame.append(this.glowCanvas);this.glowCtx=drawingContext(this.glowCanvas,{embedded:true});
+    const context=canvas=>gpu?drawingContext(canvas,{embedded:true}):canvas.getContext('2d');
+    this.canvas=this.doc.createElement('canvas');this.canvas.width=640;this.canvas.height=480;this.canvas.className='battle-interface-pixels';this.canvas.setAttribute('aria-hidden','true');this.frame.append(this.canvas);this.ctx=context(this.canvas);
+    this.glowCanvas=this.doc.createElement('canvas');this.glowCanvas.width=640;this.glowCanvas.height=480;this.glowCanvas.className='battle-interface-glow';this.glowCanvas.setAttribute('aria-hidden','true');this.frame.append(this.glowCanvas);this.glowCtx=context(this.glowCanvas);
     this.actorLayer=this.doc.createElement('div');this.frame.append(this.actorLayer);
     this.targetLayer=this.doc.createElement('div');this.frame.append(this.targetLayer);
     this.wheelButtons=Array.from({length:7},(_,i)=>{
@@ -395,7 +396,7 @@ export class BattleMenuView{
       else options={font:bitmapFont,foreground:color,shadow:'#000000',align,maxWidth:width,maxLines:1};
       if(wrap)options={...options,maxLines:Infinity};
       const key=JSON.stringify([this.textRenderer.revision,value,options]);let rendered=this.textCache.get(key);
-      if(!rendered){const canvas=this.doc.createElement('canvas');rendered={canvas,...this.textRenderer.paint(canvas,value,options)};if(this.textCache.size>128)this.textCache.clear();this.textCache.set(key,rendered);}
+      if(!rendered){const canvas=this.doc.createElement('canvas');rendered={canvas,...this.textRenderer.paint(canvas,value,{...options,embedded:true})};if(this.textCache.size>128)this.textCache.clear();this.textCache.set(key,rendered);}
       const anchor=!widget&&width===null?(align==='right'?1:align==='center'?.5:0)*this.textRenderer.measure(value,bitmapFont):0;
       const top=y+rendered.offsetY;
       drawImageRegion(c,rendered.canvas,x-anchor+rendered.offsetX,wrap?Math.min(top,this.canvas.height-rendered.height):top);return;

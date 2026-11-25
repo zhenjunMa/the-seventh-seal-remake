@@ -17,7 +17,7 @@ import {battleViewport,battleActorPositions,battleActorCategory} from './core/ba
 import {battleResources,drawBattleImage} from './core/battle/battle_resources.mjs';
 import {runtimeContent,requireRegisteredRoles} from './core/content/content_registry.mjs';
 import {validateBattleStatusView,battleStatusAssets,drawBattleStatuses} from './battle_status_view.mjs';
-import {validateForestStage,forestStageAssets,drawForestStageBackground,battleStageCameraOffset} from './forest_stage.mjs';
+import {validateForestStage,forestStageAssets,forestStageFrameIndices,drawForestStageBackground,battleStageCameraOffset} from './forest_stage.mjs';
 const clone = value => structuredClone(value);
 const DAMAGE_TEXT_TICK_MS = 20;
 const DAMAGE_TEXT_TICKS = 30;
@@ -1214,7 +1214,7 @@ export class BattleView {
     try{
     const run=entryPreview?null:this.playbackRuntime.currentRun;
     const ctx = this.context, width = this.canvas.width, height = this.canvas.height;
-    ctx.beginFrame?.();
+    ctx.beginFrame?.({stage:Boolean(this.stageMeta)});
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,width,height);ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);
     const viewport=battleViewport(width,height);
     ctx.save();ctx.beginPath();ctx.rect(viewport.x,viewport.y,viewport.width,viewport.height);ctx.clip();
@@ -1223,7 +1223,19 @@ export class BattleView {
     if(!entryPreview&&this.cameraShake){const scale=this.stageMeta?1.125:(this.meta?.policy.sprite_scale??1.5);ctx.translate(-this.cameraShake.x*scale,-this.cameraShake.y*scale);}
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, 960, 540);
-    if(this.stageMeta){ctx.fillStyle='#101719';ctx.fillRect(0,0,960,540);drawForestStageBackground(ctx,this.stageMeta,this.images,entryPreview?0:now-(this.stageStarted??now),entryPreview?null:this.colorFade,entryPreview?0:this.cameraPan?.x??0);}
+    if(this.stageMeta){
+      const stageTime=entryPreview?0:now-(this.stageStarted??now);
+      const color=entryPreview?null:this.colorFade,cameraX=entryPreview?0:this.cameraPan?.x??0;
+      const frames=forestStageFrameIndices(this.stageMeta,stageTime);
+      const paintStage=()=>{
+        ctx.fillStyle='#101719';ctx.fillRect(0,0,960,540);
+        drawForestStageBackground(ctx,this.stageMeta,this.images,stageTime,color,cameraX,frames);
+      };
+      if(ctx.retainStage){
+        const shake=entryPreview?null:this.cameraShake;
+        ctx.retainStage([this.stageMeta,this.images,width,height,cameraX,color?.mask,color?.value,shake?.x,shake?.y,...frames],paintStage);
+      }else paintStage();
+    }
     else{
       const backdrop = ctx.createLinearGradient(0, 0, 0, 540);
       backdrop.addColorStop(0, '#111f27'); backdrop.addColorStop(.68, '#273b42'); backdrop.addColorStop(1, '#142429');

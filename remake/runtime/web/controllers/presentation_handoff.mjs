@@ -1,6 +1,6 @@
 // Each presentation owner captures and restores its own transient state.
 // These handles do not pause the exploration clock used by story playback.
-export function createExplorationPresentation({state, actions, $, canvas}) {
+export function createExplorationPresentation({state, actions, $, canvas, focusTarget=canvas}) {
   const refresh = () => {
     actions.buildHud?.();
     actions.updateNearest?.();
@@ -8,22 +8,22 @@ export function createExplorationPresentation({state, actions, $, canvas}) {
   return {
     capture() {
       const view = {...state.view}, name = $('mapName').textContent;
-      const hidden = canvas.hidden;
+      const hidden = canvas?.hidden;
       return {
         restore() {
           Object.assign(state.view, view);
           $('mapName').textContent = name;
-          canvas.hidden = hidden;
+          if (canvas) canvas.hidden = hidden;
         },
       };
     },
-    hide() { canvas.hidden = true; },
+    hide() { if (canvas) canvas.hidden = true; },
     label(name) { $('mapName').textContent = name; },
     resize() { actions.resize?.(); },
     refresh,
     resume() {
       refresh();
-      canvas.focus?.({preventScroll: true});
+      focusTarget?.focus?.({preventScroll: true});
     },
   };
 }

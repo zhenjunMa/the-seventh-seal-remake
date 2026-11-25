@@ -21,8 +21,15 @@ export class InterfaceCompositor {
         this.game.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL,()=>{owner.invalidate(true);runtime.resume('webgl-interface');});owner.resolve();}
       update(){try{owner.update();}catch(error){runtime.fail(error);}}
     }
+    class InterfaceGame extends Phaser.Game{
+      step(now,delta){
+        // Keep the presented pixels while the recorded surfaces are unchanged.
+        if(!owner.scene||owner.dirty||this.pendingDestroy)super.step(now,delta);
+      }
+    }
     this.ready=new Promise(resolve=>{this.resolve=resolve;});
-    this.game=new Phaser.Game({type:Phaser.WEBGL,parent:this.mount,width:640*runtime.renderScale,height:480*runtime.renderScale,transparent:true,antialias:false,antialiasGL:false,
+    this.game=new InterfaceGame({type:Phaser.WEBGL,parent:this.mount,width:640*runtime.renderScale,height:480*runtime.renderScale,
+      transparent:true,antialias:false,antialiasGL:false,preserveDrawingBuffer:true,
       pipeline:{[XBR_PIPELINE]:characterPipeline(Phaser)},defaultPipeline:XBR_PIPELINE,autoMobilePipeline:false,
       banner:false,audio:{noAudio:true},input:{keyboard:false,mouse:false,touch:false,gamepad:false},scene:[InterfaceScene]});
     this.observer=new MutationObserver(changes=>{
@@ -56,11 +63,11 @@ export class InterfaceCompositor {
     Object.assign(this.canvas.style,{width:'640px',height:'480px'});
     this.invalidate(true);
   }
-  register(canvas,{embedded=false,glyph=false}={}){
+  register(canvas,{glyph=false}={}){
     if(!this.records.has(canvas)){
       const opacity=Number.parseFloat(getComputedStyle(canvas).opacity);
       canvas.gpuOriginalOpacity??=Number.isFinite(opacity)?opacity:1;
-      this.records.set(canvas,{canvas,embedded,glyph,lastSeen:this.frames});
+      this.records.set(canvas,{canvas,glyph,lastSeen:this.frames});
       canvas.style.opacity='0';
       if(glyph)canvas.dataset.gpuGlyph='';
       this.invalidate(true,canvas);
@@ -80,12 +87,15 @@ export class InterfaceCompositor {
         if(/hidden|clip|auto|scroll/.test(style.overflowX)){clip.left=Math.max(clip.left,r.left);clip.right=Math.min(clip.right,r.right);}
         if(/hidden|clip|auto|scroll/.test(style.overflowY)){clip.top=Math.max(clip.top,r.top);clip.bottom=Math.min(clip.bottom,r.bottom);}}
     }
-    return {canvas:node,embedded:record.embedded,glyph:record.glyph,root,box,clip,alpha,z:Number.parseInt(getComputedStyle(root).zIndex)||0};
+    return {canvas:node,glyph:record.glyph,root,box,clip,alpha,z:Number.parseInt(getComputedStyle(root).zIndex)||0};
   }
-  update(){
-    if(!this.surface||this.runtime.destroyed||this.game.renderer.contextLost)return;this.frames++;
+  maintain(){
+    this.frames++;
     maintainDomImages();
     if(this.frames%120===0&&this.records.size)this.invalidate(true);
+  }
+  update(){
+    if(!this.surface||this.runtime.destroyed||this.game.renderer.contextLost)return;
     if(this.layoutDirty){
       // Cached glyph nodes can be detached and inserted again without painting.
       const roots=this.fullLayout?[this.runtime.parent.parentElement]:[...this.layoutRoots];
@@ -93,7 +103,7 @@ export class InterfaceCompositor {
       this.visible=[];
       for(const [node,record]of this.records){
         if(!node.isConnected){if(this.frames-record.lastSeen>120)this.records.delete(node);continue;}
-        record.lastSeen=this.frames;if(record.embedded)continue;
+        record.lastSeen=this.frames;
         if(this.fullLayout||!record.measured||roots.some(root=>root===node||root.contains(node))){record.entry=this.geometry(record);record.measured=true;}
         if(record.entry)this.visible.push(record.entry);
       }
@@ -129,7 +139,7 @@ export class InterfaceCompositor {
     const scene=this.runtime.transitions.scene,surface=new BattleSurface(scene),entries=[];
     try{
       for(const node of root.querySelectorAll('img,canvas')){
-        if(node===this.canvas||this.records.get(node)?.embedded||node.tagName==='IMG'&&(!node.complete||!node.naturalWidth))continue;
+        if(node===this.canvas||node.gpuSurface?.embedded||node.tagName==='IMG'&&(!node.complete||!node.naturalWidth))continue;
         const entry=this.geometry({canvas:node});if(!entry||entry.alpha<=0)continue;
         // Glyphs are normally drawn by the shared output at z-index 6.
         // Replay their original sources, never copy the other WebGL canvas.

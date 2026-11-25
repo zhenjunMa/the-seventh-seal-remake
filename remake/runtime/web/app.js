@@ -12,12 +12,12 @@ import {createBootController} from './controllers/boot.mjs';
 import {createNativeServicesController} from './controllers/native_services.mjs';
 import {PhaserRuntime} from './phaser/runtime.mjs';
 
-const $ = id => document.getElementById(id), canvas = $('stage'), ctx = canvas.getContext('2d');
+const $ = id => document.getElementById(id), focusTarget = $('phaserHost');
 const state = createRuntimeState($);
 // Assemble adapters before boot. Combat only receives the declared host ports;
 // its transient sessions are private to the battle controller.
 const actions = {};
-const context = {state, actions, $, canvas, ctx};
+const context = {state, actions, $, focusTarget};
 for (const create of [createServicesController, createMapController,
   createStoryController, createNativeServicesController, createMenuController, createSessionController,
   createInspectionController, createInputController,
@@ -40,7 +40,7 @@ window.addEventListener('pagehide',event=>{
   actions.disposeBattles();actions.disposeInput();state.engine?.destroy();
 });
 async function startEngine(){
-  const engine=await PhaserRuntime.create({parent:$('phaserHost'),focusTarget:canvas,onError:failed});
+  const engine=await PhaserRuntime.create({parent:focusTarget,onError:failed});
   if(lifetime.signal.aborted){engine.destroy();lifetime.signal.throwIfAborted();}
   state.engine=engine;
 }

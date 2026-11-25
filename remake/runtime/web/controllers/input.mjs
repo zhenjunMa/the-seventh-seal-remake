@@ -9,9 +9,9 @@ import {createPartySkillSample,PARTY_SKILL_SAMPLE_ROSTERS} from "../core/party/p
 import {createFullscreenController} from "./fullscreen.mjs";
 import {hdImagesPreference,saveHdImagesPreference} from '../core/resources/hd_images.mjs';
 
-export function createInputController({state, actions, $, canvas, ctx}) {
+export function createInputController({state, actions, $, canvas, focusTarget=canvas}) {
   const listeners=new AbortController(),options={signal:listeners.signal};
-  const fullscreen=createFullscreenController({$,canvas});
+  const fullscreen=createFullscreenController({$,canvas:focusTarget});
   let fastForward=false, controlTapPending=false;
   const isGameFastForwarding=()=>fastForward;
   function setFastForward(enabled){
@@ -40,7 +40,7 @@ export function createInputController({state, actions, $, canvas, ctx}) {
       state.clock = 0;
     }
     $('role').value = id;
-    canvas.focus({preventScroll:true});
+    focusTarget.focus({preventScroll:true});
   }
   function cycleMapActor() {
     const {party, leader_id} = state.world.value;
@@ -97,13 +97,13 @@ export function createInputController({state, actions, $, canvas, ctx}) {
       await actions.changeMap(sample.location,'development-sample',sample);
       actions.log({type:'party-skill-test-sample',group,party:sample.party.map(role=>({id:role.id,level:role.level})),persistent_save_written:false});
       actions.status(`已进入全技能测试${group}组：六人99级，当前出战${sample.party.map(role=>role.name).join('、')}。`);
-      canvas.focus();
+      focusTarget.focus();
     });
     $('role').onchange=()=>selectMapActor($('role').value);
-    $('zoomOut').onclick=()=>{state.view.zoom=Math.max(.15,state.view.zoom/1.2);};$('zoomIn').onclick=()=>{state.view.zoom=Math.min(3,state.view.zoom*1.2);};$('fit').onclick=actions.fit;$('follow').onclick=()=>{state.view.zoom=1;state.view.follow=true;canvas.focus();};
+    $('zoomOut').onclick=()=>{state.view.zoom=Math.max(.15,state.view.zoom/1.2);};$('zoomIn').onclick=()=>{state.view.zoom=Math.min(3,state.view.zoom*1.2);};$('fit').onclick=actions.fit;$('follow').onclick=()=>{state.view.zoom=1;state.view.follow=true;focusTarget.focus();};
     const smoothing=$('actorSmoothing');
     const showSmoothing=()=>{const enabled=state.engine.actorSmoothing;smoothing.textContent=`平滑显示：${enabled?'开':'关'}`;smoothing.setAttribute('aria-pressed',String(enabled));};
-    showSmoothing();smoothing.onclick=()=>{state.engine.setActorSmoothing(!state.engine.actorSmoothing,{persist:true});showSmoothing();canvas.focus();};
+    showSmoothing();smoothing.onclick=()=>{state.engine.setActorSmoothing(!state.engine.actorSmoothing,{persist:true});showSmoothing();focusTarget.focus();};
     const hd=$('hdImages');
     const currentHd=hdImagesPreference();
     const showHd=enabled=>{
@@ -121,13 +121,13 @@ export function createInputController({state, actions, $, canvas, ctx}) {
     $('fullscreenExit').onclick=actions.guarded(fullscreen.toggle);
     document.addEventListener('fullscreenchange',fullscreen.changed,options);
     $('collision').onchange=()=>{state.view.collision=$('collision').checked;};
-    $('jumpProbe').onclick=actions.guarded(async()=>{if(state.scenes.phase!=='map')return;const p=state.scenes.current.probes[Number($('probe').value)];if(!p)throw new Error('当前地图没有样本位置');actions.validateEntry(state.scenes.current,{...p,map_id:state.world.location.map_id});state.world.setPosition(p.x,p.y,p.direction??state.world.location.direction);state.view.follow=true;actions.updateNearest();actions.log({type:'development-relocation',map_id:state.world.location.map_id,...p});actions.status(`已定位开发样本：${p.name}`);canvas.focus();});
+    $('jumpProbe').onclick=actions.guarded(async()=>{if(state.scenes.phase!=='map')return;const p=state.scenes.current.probes[Number($('probe').value)];if(!p)throw new Error('当前地图没有样本位置');actions.validateEntry(state.scenes.current,{...p,map_id:state.world.location.map_id});state.world.setPosition(p.x,p.y,p.direction??state.world.location.direction);state.view.follow=true;actions.updateNearest();actions.log({type:'development-relocation',map_id:state.world.location.map_id,...p});actions.status(`已定位开发样本：${p.name}`);focusTarget.focus();});
     $('resetEventSample').onclick=actions.guarded(async()=>{
       if(state.scenes.phase!=='map')return;const event=state.events.find(event=>event.map_id===state.world.location.map_id&&event.sample?.clear_bits);
       if(!event)throw new Error('当前地图没有首次交互样本');
       const before=state.world.snapshot();state.world.transact(next=>{for(const bit of event.sample.clear_bits)next.flags[bit.index]=(next.flags[bit.index]&~(1<<(bit.bit-1)))>>>0;});
       actions.log({type:'development-event-reset',event:event.id,changes:event.sample.clear_bits.map(bit=>({index:bit.index,bit:bit.bit,before:before.flags[bit.index],after:state.world.value.flags[bit.index]}))});
-      actions.buildHud();actions.status('已恢复受控的首次／重复交互条件；这是开发样本设置。');canvas.focus();
+      actions.buildHud();actions.status('已恢复受控的首次／重复交互条件；这是开发样本设置。');focusTarget.focus();
     });
     $('save').onclick=actions.guarded(()=>actions.openSaveMenu({mode:'save'}));
     $('load').onclick=actions.guarded(()=>actions.openSaveMenu({mode:'load'}));
@@ -138,7 +138,7 @@ export function createInputController({state, actions, $, canvas, ctx}) {
       await actions.withSaveOperation('load',async operation=>actions.restore(await state.saveStorage.decodeFile(file),{operation}));
     });
     $('exportLog').onclick=actions.exportRuntimeLog;
-    $('layerOpen').onclick=actions.guarded(actions.showLayers);$('layerClose').onclick=()=>{$('layerPanel').hidden=true;state.scenes.setPhase('map');canvas.focus();};
+    $('layerOpen').onclick=actions.guarded(actions.showLayers);$('layerClose').onclick=()=>{$('layerPanel').hidden=true;state.scenes.setPhase('map');focusTarget.focus();};
     $('layerPrevious').onclick=actions.guarded(async()=>{state.layerIndex=Math.max(0,state.layerIndex-1);await actions.drawLayer();});$('layerNext').onclick=actions.guarded(async()=>{state.layerIndex=Math.min(state.layerData.frames.length-1,state.layerIndex+1);await actions.drawLayer();});$('mainLayer').onchange=actions.guarded(actions.drawLayer);$('intrinsicLayer').onchange=actions.guarded(actions.drawLayer);
     $('layerSelect').onchange=actions.guarded(async()=>{state.layerIndex=Number($('layerSelect').value);await actions.drawLayer();});
     window.addEventListener('keydown',event=>{
@@ -188,8 +188,9 @@ export function createInputController({state, actions, $, canvas, ctx}) {
     window.addEventListener('blur',releaseGameInput,options);
     document.addEventListener('visibilitychange',releaseGameInput,options);
     window.addEventListener('resize',actions.resize,options);
-    canvas.addEventListener('pointerdown',event=>{canvas.focus();actions.mapPointerDown?.(event);},options);
-    canvas.addEventListener('wheel',event=>{event.preventDefault();if(!state.engine?.paused&&state.scenes.phase==='map')state.view.zoom=Math.min(3,Math.max(.15,state.view.zoom*(event.deltaY<0?1.1:1/1.1)));},{...options,passive:false});
+    const pointerTarget=state.engine?.canvas??focusTarget;
+    pointerTarget.addEventListener('pointerdown',event=>{focusTarget.focus();actions.mapPointerDown?.(event);},options);
+    pointerTarget.addEventListener('wheel',event=>{event.preventDefault();if(!state.engine?.paused&&state.scenes.phase==='map')state.view.zoom=Math.min(3,Math.max(.15,state.view.zoom*(event.deltaY<0?1.1:1/1.1)));},{...options,passive:false});
   }
   function disposeInput(){listeners.abort();fullscreen.dispose();setFastForward(false);state.keys.clear();}
   return {wire,wireStartupInput,disposeInput,saveKey,isGameFastForwarding,releaseGameInput};

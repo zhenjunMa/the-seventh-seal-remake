@@ -8,6 +8,7 @@ const cutKey=(left,top,width,height)=>`${left},${top},${width},${height}`;
 export class TextureCache {
   constructor(scene,{idleFrames=120,budgetBytes=64*1024*1024,maxFrames=512}={}){
     Object.assign(this,{scene,idleFrames,budgetBytes,maxFrames});this.sources=new WeakMap();this.entries=new Set();this.frame=0;
+    this.byTexture=new WeakMap();
     const gl=scene.game?.renderer?.gl;this.maxSize=Math.min(4096,gl?gl.getParameter(gl.MAX_TEXTURE_SIZE):2048);
     this.cuts=new WeakMap();this.cutOwners=new WeakMap();
     this.unsubscribe=onBitmapEvicted((source,retain)=>{
@@ -59,11 +60,18 @@ export class TextureCache {
       const texture=source.gpuRasterRevision!==undefined?this.scene.textures.addCanvas(key,source):this.scene.textures.addImage(key,source);
       if(!texture)throw new Error(`Phaser 无法建立纹理：${key}`);
       texture.setFilter(1); // Phaser.Textures.FilterMode.NEAREST; preserve source pixels.
-      entry={key,texture,source,used:this.frame,revision:source.gpuRasterRevision,frames:new Map(),bytes:source.width*source.height*4};this.sources.set(source,entry);this.entries.add(entry);this.stats.created++;
+      entry={key,texture,source,used:this.frame,revision:source.gpuRasterRevision,frames:new Map(),bytes:source.width*source.height*4};this.sources.set(source,entry);this.entries.add(entry);this.byTexture.set(texture,entry);this.stats.created++;
       this.stats.uploads++;this.stats.uploaded_bytes+=entry.bytes;
     }
     if(source.gpuRasterRevision!==undefined&&entry.revision!==source.gpuRasterRevision){entry.texture.refresh();entry.revision=source.gpuRasterRevision;this.stats.uploads++;this.stats.uploaded_bytes+=entry.bytes;}
     entry.used=this.frame;return entry;
+  }
+  touchFrame(texture,frame){
+    const entry=this.byTexture.get(texture);
+    if(!entry?.frames.has(frame))return false;
+    entry.used=this.frame;
+    entry.frames.set(frame,this.frame);
+    return true;
   }
   region(source,x=0,y=0,width=source.width,height=source.height,name=`${x},${y},${width},${height}`){
     if(source.packed){
@@ -142,6 +150,7 @@ export class TextureCache {
     this.scene.textures.remove(entry.key);
     this.sources.delete(entry.source);
     this.entries.delete(entry);
+    this.byTexture.delete(entry.texture);
     const owner=this.cutOwners.get(entry.source);owner?.cuts.delete(owner.key);
     entry.releaseBitmap?.();
     this.stats.removed++;

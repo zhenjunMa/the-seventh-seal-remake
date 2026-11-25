@@ -19,8 +19,8 @@ import {initializeMapSequence} from '../core/exploration/map_stage.mjs';
 
 import {createStoryPresentation} from './presentation_handoff.mjs';
 
-export function createStoryController({state, actions, $, canvas, ctx}) {
-  const presentation=createStoryPresentation({state,actions,$,canvas});
+export function createStoryController({state, actions, $, canvas, focusTarget=canvas}) {
+  const presentation=createStoryPresentation({state,$});
   let session=null,sequence=0;
   const heldDialogueKeys=new Set();
   const cancelled=storyCancelled;
@@ -339,7 +339,7 @@ export function createStoryController({state, actions, $, canvas, ctx}) {
     }
     finally{
       if((conversation||args.objectIndex!==undefined)&&state.scenes.phase==='event')state.scenes.setPhase('map');
-      canvas.focus({preventScroll:true});
+      focusTarget.focus({preventScroll:true});
     }
   }
   async function transferChapter({mapId,destination,draft,playback,signal=playback?.signal}){

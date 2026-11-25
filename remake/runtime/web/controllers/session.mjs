@@ -11,7 +11,7 @@ import {techniqueSlots,techniqueCombinations} from "../core/ui/menu_techniques.m
 import {hasNativeStoryCompletion,loadStoryCompletion,saveStoryCompletion,STORY_COMPLETION_EVIDENCE} from '../core/story/story_completion.mjs';
 import {loadEncounterMap} from '../core/exploration/encounters.mjs';
 
-export function createSessionController({state, actions, $, canvas, ctx,completionStorage}) {
+export function createSessionController({state, actions, $, canvas, focusTarget=canvas, completionStorage}) {
   let finishGameOver=null;
   let storage=completionStorage;try{if(storage===undefined)storage=globalThis.localStorage;}catch{}
   const completion=loadStoryCompletion(storage);if(completion){state.completionMetadata=completion;state.nativeMenuCodeUnlocked=true;}
@@ -58,7 +58,7 @@ export function createSessionController({state, actions, $, canvas, ctx,completi
   function resumeExploration(){
     if(state.scenes.phase!=='menu'||$('menuResume').hidden)return;
     state.startupView.hide();$('menuResume').hidden=true;state.scenes.setPhase('map');
-    state.audio?.setScene({mapId:state.world.location.map_id,battle:false});actions.buildHud();actions.updateNearest();canvas.focus({preventScroll:true});actions.status('已返回当前游戏。');
+    state.audio?.setScene({mapId:state.world.location.map_id,battle:false});actions.buildHud();actions.updateNearest();focusTarget.focus({preventScroll:true});actions.status('已返回当前游戏。');
   }
   function beginOpening(seed=null){
     if(state.loadingView)return state.loadingView.run('new-game',(onProgress,onReady)=>playOpening(seed,{onProgress,onReady}));
@@ -101,7 +101,7 @@ export function createSessionController({state, actions, $, canvas, ctx,completi
         state.openingView.dispose();actions.commitView(state.scenes.current,next.location);
         $('openingShade').hidden=true;state.scenes.setPhase('map');actions.buildHud();actions.updateNearest();
         actions.log({type:'opening-complete',commands:result.executed_indices.length,source:result.source,limitations:result.limitations});
-        actions.status('序章结束。去王厅寻找凯，再回住处领取装备。');canvas.focus({preventScroll:true});
+        actions.status('序章结束。去王厅寻找凯，再回住处领取装备。');focusTarget.focus({preventScroll:true});
       }catch(error){
         $('openingShade').hidden=true;
         state.world.replace(previous.world);state.scenes.current=previous.scene;state.scenes.rollbackView(previous.view);
@@ -132,7 +132,7 @@ export function createSessionController({state, actions, $, canvas, ctx,completi
       state.scenes.setPhase('map');
       await state.scenes.loadLocation(restored.location,{reason:'restore',restoredWorld:restored,onProgress:operation.onProgress});
       actions.resetPlayTime?.(restored.play_time_ms??0);applyGameSettings(restored.game_settings);
-      state.startupView.hide();actions.buildHud();actions.updateNearest();canvas.focus();actions.status('进度已载入，可以继续探索。');
+      state.startupView.hide();actions.buildHud();actions.updateNearest();focusTarget.focus();actions.status('进度已载入，可以继续探索。');
       if(operation.onProgress)actions.presentLoadedMap();
       actions.log({type:'restore',map_id:restored.location.map_id,opening:restored.opening?.status??'legacy-v1'});
     }catch(error){if(previousPhase==='menu')showTitle();throw error;}
@@ -152,7 +152,7 @@ export function createSessionController({state, actions, $, canvas, ctx,completi
   }
   function closeSaveMenu({loaded=false}={}){
     const context=state.saveMenuContext;if(!context||state.saveOperation)return false;
-    state.saveMenu.hide();state.saveMenuContext=null;state.scenes.setPhase(loaded?'map':context.originPhase);context.resolve();canvas.focus({preventScroll:true});return true;
+    state.saveMenu.hide();state.saveMenuContext=null;state.scenes.setPhase(loaded?'map':context.originPhase);context.resolve();focusTarget.focus({preventScroll:true});return true;
   }
   async function selectSaveSlot(row){
     const context=state.saveMenuContext;if(!context||state.saveOperation)throw new Error('存档页面已关闭或正在存取进度');

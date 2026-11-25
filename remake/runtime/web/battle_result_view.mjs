@@ -57,7 +57,7 @@ export class BattleResultView{
       if(!entry){
         const canvas=this.doc.createElement('canvas');
         const layoutWidth=width===null?null:Math.max(width,renderer.measure(value,font));
-        const placement=renderer.paint(canvas,value,{font,foreground:'#fff',shadow:shadow?'#000':null,maxWidth:layoutWidth,maxLines:1,align});
+        const placement=renderer.paint(canvas,value,{font,foreground:'#fff',shadow:shadow?'#000':null,maxWidth:layoutWidth,maxLines:1,align,embedded:true});
         entry={canvas,...placement,scaleX:width===null?1:width/layoutWidth};
         if(this.textCache.size>=128)this.textCache.clear();
         this.textCache.set(key,entry);

@@ -6,10 +6,8 @@
   <main>
     <section class="game-shell" aria-label="游戏场景">
       <div class="scene-bar"><div><span class="eyebrow">第七封印 · 场景片段</span><strong id="mapName">正在进入…</strong></div><span id="scenePhase" role="status">准备资源</span></div>
-      <div class="screen phaser-enabled" id="screen">
-        <div id="phaserHost" class="phaser-host"></div>
-        <canvas id="stage" tabindex="0" aria-label="游戏地图，方向键移动，空格交互，Esc打开菜单或返回，Tab切换队伍人物，F4快速保存，F5快速读取"></canvas>
-        <canvas id="battleCanvas" aria-label="队伍与敌人的战斗" hidden></canvas>
+      <div class="screen" id="screen">
+        <div id="phaserHost" class="phaser-host" tabindex="0" aria-label="游戏地图，方向键移动，空格交互，Esc打开菜单或返回，Tab切换队伍人物，F4快速保存，F5快速读取"></div>
         <div id="battleHud" class="battle-interface" aria-label="战斗操作界面" hidden></div>
         <div id="battleCommands" class="sr-only" hidden><span id="battleMessage" role="status"></span></div>
         <div id="partyMenu" class="party-menu" role="dialog" aria-modal="true" aria-labelledby="partyMenuTitle" hidden>

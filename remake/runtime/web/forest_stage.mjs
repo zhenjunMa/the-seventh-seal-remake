@@ -60,20 +60,34 @@ function drawForestStageGround(ctx,stage,images,cameraX,colorFade){
     row=end;
   }
 }
-export function drawForestStageBackground(ctx,stage,images,now,colorFade=null,cameraX=0){
-  const sky=stage.layers.find(l=>l.id===stage.default_composition.sky.layer_id),frames=sky.animation?.frames;
-  const initial=stage.default_composition.sky.initial_frame??0;
-  const frame=frames?frames[(initial+Math.floor(now/sky.animation.interval_raw))%frames.length]:initial;
-  drawForestStageLayer(ctx,stage,images,stage.default_composition.sky,frame,colorFade);
+const compositions=new WeakMap();
+function backgroundComposition(stage){
+  let composition=compositions.get(stage);
+  if(!composition){
+    const makeEntry=(row,first)=>({row,first,layer:stage.layers.find(layer=>layer.id===row.layer_id)});
+    const {sky,scene_objects}=stage.default_composition;
+    const scenery=[...scene_objects].sort((a,b)=>(a.sort_category??0)-(b.sort_category??0)||(a.sort_y??0)-(b.sort_y??0));
+    composition=[makeEntry(sky,sky.initial_frame??0),...scenery.map(row=>makeEntry(row,row.frame??0))];
+    compositions.set(stage,composition);
+  }
+  return composition;
+}
+export function forestStageFrameIndices(stage,now){
+  return backgroundComposition(stage).map(({layer,first})=>{
+    const animation=layer.animation;
+    return animation?animation.frames[(first+Math.floor(now/animation.interval_raw))%animation.frames.length]:first;
+  });
+}
+export function drawForestStageBackground(ctx,stage,images,now,colorFade=null,cameraX=0,frames=forestStageFrameIndices(stage,now)){
+  const composition=backgroundComposition(stage);
+  drawForestStageLayer(ctx,stage,images,composition[0].row,frames[0],colorFade);
   drawForestStageGround(ctx,stage,images,cameraX,colorFade);
   // SCN objects here are scenery textures, not combat actors. Finish the
   // background pass before any monster or party sprite, regardless of its Y.
-  const scenery=[...stage.default_composition.scene_objects].sort((a,b)=>(a.sort_category??0)-(b.sort_category??0)||(a.sort_y??0)-(b.sort_y??0));
-  for(const row of scenery){
-    const layer=stage.layers.find(l=>l.id===row.layer_id),animation=layer.animation;
-    const frame=animation?animation.frames[((row.frame??0)+Math.floor(now/animation.interval_raw))%animation.frames.length]:row.frame;
+  for(let i=1;i<composition.length;i++){
+    const {row,layer}=composition[i];
     const fixedX=layer.scn.flags_raw_31_36?.[2]??parseInt(layer.scn.raw_hex.slice(0x33*2,0x34*2),16);
     const offset=cameraX&&!fixedX?battleStageCameraOffset(stage,cameraX,layer.scn.position_raw.y):0;
-    drawForestStageLayer(ctx,stage,images,offset?{...row,destination_rect:[row.destination_rect[0]-offset,...row.destination_rect.slice(1)]}:row,frame,colorFade);
+    drawForestStageLayer(ctx,stage,images,offset?{...row,destination_rect:[row.destination_rect[0]-offset,...row.destination_rect.slice(1)]}:row,frames[i],colorFade);
   }
 }

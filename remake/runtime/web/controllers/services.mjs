@@ -6,7 +6,7 @@ import {attachSavePreview} from "../core/world/save_preview.mjs";
 import {MANUAL_SAVE_SLOTS,normalizeSaveSlot,saveSlotLabel} from "../core/world/save_slots.mjs";
 import {captureMapNpcState} from '../core/exploration/map_npc_state.mjs';
 
-export function createServicesController({state, actions, $, canvas, ctx,now=()=>performance.now()}) {
+export function createServicesController({state, actions, $, canvas, focusTarget=canvas, now=()=>performance.now()}) {
   let configurationReady, saveListPending;
   const untimedPhases=['boot','startup','menu','game-over','story-complete'];
   let playTime={base:state.world?.value?.play_time_ms??0,elapsed:0,startedAt:null};
@@ -134,7 +134,7 @@ export function createServicesController({state, actions, $, canvas, ctx,now=()=
     const operation={kind,phase,onProgress,onReady};state.saveOperation=operation;state.scenes.setPhase('save-io');
     state.startupView?.updateButtons?.();state.startupView?.updateOptionPositions?.();
     try{return await work(operation);}
-    finally{state.saveOperation=null;if((fromMenu&&state.saveMenuContext&&state.scenes.phase!=='opening')||state.scenes.phase==='save-io')state.scenes.setPhase(phase);state.startupView?.updateButtons?.();state.startupView?.updateOptionPositions?.();canvas.focus({preventScroll:true});}
+    finally{state.saveOperation=null;if((fromMenu&&state.saveMenuContext&&state.scenes.phase!=='opening')||state.scenes.phase==='save-io')state.scenes.setPhase(phase);state.startupView?.updateButtons?.();state.startupView?.updateOptionPositions?.();focusTarget.focus({preventScroll:true});}
   }
   async function saveProgress(slot='00',{fromMenu=false,expectedSha,createOnly=false}={}){
     slot=normalizeSaveSlot(slot);

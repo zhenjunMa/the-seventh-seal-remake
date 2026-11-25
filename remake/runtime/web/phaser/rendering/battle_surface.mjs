@@ -31,14 +31,39 @@ export class BattleSurface {
     this.pools={sprite:[],graphics:[],text:[],particle:[]};this.gradients=new Map();
     this.canvas={width:640,height:480,getContext:()=>this};this.supportsNativeAppearance=true;this.beginFrame();
   }
-  beginFrame(){
+  beginFrame({stage=false}={}){
+    if(!stage)this.stageLayer=null;
     this.cursor={sprite:0,graphics:0,text:0,particle:0};this.order=0;this.stack=[];this.matrix=[1,0,0,1,0,0];
     this.clipRect={x:0,y:0,width:640,height:480};this.path=[];
     Object.assign(this,{globalAlpha:1,globalCompositeOperation:'source-over',nativeColorSubtract:0,nativeAppearance:null,fillStyle:'#000000',strokeStyle:'#000000',lineWidth:1,font:'12px sans-serif',textAlign:'left',textBaseline:'alphabetic',lineJoin:'miter'});
-    for(const pool of Object.values(this.pools))for(const object of pool)object.setVisible(false);
     this.textures.begin();
   }
-  endFrame(){this.textures.prune();}
+  endFrame(){
+    for(const [kind,pool] of Object.entries(this.pools)){
+      for(let i=this.cursor[kind];i<pool.length&&pool[i].visible;i++)pool[i].setVisible(false);
+    }
+    this.textures.prune();
+  }
+  retainStage(state,paint){
+    const previous=this.stageLayer,sprites=this.pools.sprite;
+    if(previous&&state.length===previous.state.length&&state.every((value,index)=>value===previous.state[index])){
+      let index=this.cursor.sprite;
+      for(;index<previous.cursor.sprite;index++){
+        const sprite=sprites[index];
+        if(!this.textures.touchFrame(sprite.texture,sprite.frame?.name))break;
+      }
+      if(index===previous.cursor.sprite){
+        Object.assign(this.cursor,previous.cursor);
+        this.order=previous.order;
+        return;
+      }
+    }
+    this.stageLayer=null;
+    paint();
+    // The background is a prefix of the frame, so the actor and effect order
+    // picks up exactly where it would have after replaying the background.
+    this.stageLayer={state,cursor:{...this.cursor},order:this.order};
+  }
   clearFrame(textureBudget,keepTexture){
     this.beginFrame();
     this.endFrame();
@@ -84,8 +109,10 @@ export class BattleSurface {
         :kind==='graphics'?this.scene.add.graphics():this.scene.add.text(0,0,'');
       pool.push(object);
     }
-    object.setVisible(true).setDepth(this.order++).setAlpha(this.globalAlpha)
-      .setBlendMode(this.globalCompositeOperation==='lighter'?'ADD':'NORMAL');
+    const depth=this.order++;
+    if(!object.visible)object.setVisible(true);
+    if(object.depth!==depth)object.setDepth(depth);
+    object.setAlpha(this.globalAlpha).setBlendMode(this.globalCompositeOperation==='lighter'?'ADD':'NORMAL');
     if(kind==='graphics')object.clear();
     if(kind==='sprite'){object.smoothActor=false;object.smoothText=false;object.xbrBounds=null;object.nativeAppearance=null;}
     return object;
@@ -100,7 +127,7 @@ export class BattleSurface {
   scale(x,y){this.matrix[0]*=x;this.matrix[3]*=y;}
   point(x,y){return {x:x*this.matrix[0]+this.matrix[4],y:y*this.matrix[3]+this.matrix[5]};}
   rectangle(x,y,width,height){const p=this.point(x,y);return {...p,width:width*this.matrix[0],height:height*this.matrix[3]};}
-  // BattleView clears at the beginning of a frame; beginFrame owns disposal.
+  // Pooled objects outside this frame's active prefix are hidden in endFrame.
   clearRect(){}
   drawActorImage(source,sx,sy,sw,sh,dx,dy,dw,dh){
     const visible=intersect(this.rectangle(dx,dy,dw,dh),this.clipRect);
@@ -137,7 +164,10 @@ export class BattleSurface {
       sprite.setPosition(area.x,area.y).setSize(sprite.pixelRegion.sw,sprite.pixelRegion.sh).setScale(target.width/sw,target.height/sh);return;}
     const frame=this.textures.region(source,sx+(area.x-target.x)*sw/target.width,sy+(area.y-target.y)*sh/target.height,
       area.width*sw/target.width,area.height*sh/target.height);
-    const sprite=this.take('sprite').setTexture(frame.key,frame.frame).setPosition(area.x,area.y).setDisplaySize(area.width,area.height);
+    const sprite=this.take('sprite');
+    if(sprite.texture?.key!==frame.key||sprite.frame?.name!==frame.frame)sprite.setTexture(frame.key,frame.frame);
+    if(sprite.x!==area.x||sprite.y!==area.y)sprite.setPosition(area.x,area.y);
+    if(sprite.displayWidth!==area.width||sprite.displayHeight!==area.height)sprite.setDisplaySize(area.width,area.height);
     sprite.smoothText=Boolean(source.gpuGlyph&&(source.gpuPixelScale??1)===1);
     sprite.xbrBounds=sampleBounds;
     sprite.nativeColorSubtract=this.nativeColorSubtract;

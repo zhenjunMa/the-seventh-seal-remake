@@ -15,7 +15,7 @@ import {crystalSocketCandidates,insertCrystal,removeCrystal} from "../core/party
 import {WorldStore} from '../core/world/world.mjs';
 import {playbackTask} from '../core/story/story_playback.mjs';
 
-export function createMenuController({state, actions, $, canvas, ctx}) {
+export function createMenuController({state, actions, $, canvas, focusTarget=canvas}) {
   const battleItemSelections=new Map();
   let techniqueTestMenu=null;
   let skillFacade=null;
@@ -93,7 +93,7 @@ export function createMenuController({state, actions, $, canvas, ctx}) {
   function closePartyMenu(){
     if(!state.menuContext)return;const previous=state.menuContext;if(previous.combat)battleItemSelections.set(previous.commandActor,$('menuItem').value);state.menuContext=null;$('partyMenu').hidden=true;state.operationMenu.suspend();
     if(!previous.combat)state.scenes.setPhase(previous.phase);
-    if(state.menuFeedback)state.menuFeedback.closing();else state.audio?.playCue('menuCancel');if(previous.combat)actions.focusBattleMenu();else canvas.focus();
+    if(state.menuFeedback)state.menuFeedback.closing();else state.audio?.playCue('menuCancel');if(previous.combat)actions.focusBattleMenu();else focusTarget.focus();
     previous.preparation?.finish();
   }
   function beginTechniqueTestMenu({retainVisible=false}={}){

@@ -21,7 +21,7 @@ export class PhaserRuntime {
     const runtime=this;
     class RuntimeScene extends Phaser.Scene {
       constructor(){super({key:'runtime',active:true});}
-      update(now,delta){runtime.updateInterface(now,delta);}
+      update(now,delta){runtime.ui?.maintain();runtime.updateInterface(now,delta);}
     }
     this.ready=new Promise((resolve,reject)=>{
       this.game=new Phaser.Game({
@@ -45,16 +45,18 @@ export class PhaserRuntime {
               try{for(const snapshot of this.snapshots)snapshot.redraw();this.resume('webgl-main');}catch(error){this.fail(error);}
             });
             const options={signal:this.listeners.signal};
-            this.canvas.addEventListener('pointerdown',event=>{
-              focusTarget?.focus({preventScroll:true});
-              focusTarget?.dispatchEvent?.(new PointerEvent('pointerdown',{
-                clientX:event.clientX,clientY:event.clientY,button:event.button,
-                buttons:event.buttons,pointerType:event.pointerType,isPrimary:event.isPrimary,cancelable:true,
-              }));
-            },options);
-            this.canvas.addEventListener('wheel',event=>{
-              event.preventDefault();focusTarget?.dispatchEvent(new WheelEvent('wheel',{deltaY:event.deltaY,cancelable:true}));
-            },{...options,passive:false});
+            if(focusTarget&&!focusTarget.contains(this.canvas)){
+              this.canvas.addEventListener('pointerdown',event=>{
+                focusTarget.focus({preventScroll:true});
+                focusTarget.dispatchEvent(new PointerEvent('pointerdown',{
+                  clientX:event.clientX,clientY:event.clientY,button:event.button,
+                  buttons:event.buttons,pointerType:event.pointerType,isPrimary:event.isPrimary,cancelable:true,
+                }));
+              },options);
+              this.canvas.addEventListener('wheel',event=>{
+                event.preventDefault();focusTarget.dispatchEvent(new WheelEvent('wheel',{deltaY:event.deltaY,cancelable:true}));
+              },{...options,passive:false});
+            }
             document.addEventListener('visibilitychange',()=>{
               if(document.hidden)this.pause('visibility');else this.resume('visibility');
             },options);

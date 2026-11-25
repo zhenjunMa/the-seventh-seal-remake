@@ -54,7 +54,7 @@ function loadConfiguration(catalog,manifests,signal){
   });
 }
 
-export function createBootController({state, actions, $, canvas}) {
+export function createBootController({state, actions, $, canvas, focusTarget=canvas}) {
   let gameReady, gamePrepared=false;
   async function ensureGameReady(){
     if(gamePrepared)return;
@@ -248,7 +248,7 @@ export function createBootController({state, actions, $, canvas}) {
       try{
         fontSet=fontSet==='noto'?'windows':'noto';await selectFonts();
         localStorage.setItem('seventh-seal-font-set',fontSet);
-        actions.log({type:'font-set-changed',font_set:fontSet});canvas.focus();
+        actions.log({type:'font-set-changed',font_set:fontSet});focusTarget.focus();
       }finally{fontButton.disabled=false;}
     });
     state.menuSettings=createMenuSettings({storage:localStorage});

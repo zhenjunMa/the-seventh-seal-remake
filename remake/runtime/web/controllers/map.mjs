@@ -38,8 +38,8 @@ function roleImages(roleId, poses = []) {
     .map(([sheet, field]) => ({pose, path: pose[sheet], scope, field})));
 }
 
-export function createMapController({state, actions, $, canvas, ctx}) {
-  const presentation=createExplorationPresentation({state,actions,$,canvas});
+export function createMapController({state, actions, $, canvas, ctx, focusTarget=canvas}) {
+  const presentation=createExplorationPresentation({state,actions,$,canvas,focusTarget});
   const motionState=new MapLocomotion();let gaitScene=null,gaitRole=null;
   let retainedScene=null,retainedParty=null,retainedRevision=-1,previousMap=null;
   let preload=null,preloadSerial=0;
@@ -373,12 +373,22 @@ export function createMapController({state, actions, $, canvas, ctx}) {
   }
   async function changeMap(at,reason='exit',restoredWorld=null,nativeSortCode) {
     const from=state.world.location.map_id;
-    try { await state.scenes.loadLocation(at,{reason,restoredWorld,nativeSortCode});if(state.scenes.phase!=='map')return; buildHud(); updateNearest(); actions.log({type:'scene-enter',from,map_id:at.map_id,x:at.x,y:at.y,reason}); actions.status(reason==='restore'?'进度已载入，可以继续探索。':'已进入场景。'); canvas.focus({preventScroll:true}); }
+    try { await state.scenes.loadLocation(at,{reason,restoredWorld,nativeSortCode});if(state.scenes.phase!=='map')return; buildHud(); updateNearest(); actions.log({type:'scene-enter',from,map_id:at.map_id,x:at.x,y:at.y,reason}); actions.status(reason==='restore'?'进度已载入，可以继续探索。':'已进入场景。'); focusTarget.focus({preventScroll:true}); }
     catch(error){actions.log({type:'scene-failed',error:error.message,from,to:at.map_id});if(error.gameOverPolicy)await actions.presentGameOver(error.gameOverPolicy);else actions.status(`${error.message}，当前场景已保留。`,true);}
   }
   function follow() {const im=state.scenes.current.bitmap;Object.assign(state.view,openingCamera(state.world.location,im.width,im.height));}
   function fit(){if(!state.scenes?.current)return;const im=state.scenes.current.bitmap;state.view.zoom=Math.min(640/im.width,480/im.height)*.97;state.view.x=im.width/2;state.view.y=im.height/2;state.view.follow=false;}
-  function resize(){const rect=$('screen').getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);state.cssWidth=rect.width;state.cssHeight=rect.height;for(const target of [canvas,$('battleCanvas')]){target.width=Math.round(rect.width*dpr);target.height=Math.round(rect.height*dpr);}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;state.engine?.resize();}
+  function resize(){
+    const rect=$('screen').getBoundingClientRect();
+    state.cssWidth=rect.width;state.cssHeight=rect.height;
+    if(state.engine){state.engine.resize();return;}
+    if(!ctx)return;
+    const dpr=Math.min(devicePixelRatio||1,2);
+    for(const target of [canvas,$('battleCanvas')])if(target){
+      target.width=Math.round(rect.width*dpr);target.height=Math.round(rect.height*dpr);
+    }
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;
+  }
   function npcAvailable(npc) {
     return mapNpcVisible(npc,state.scenes.current.data,state.world.value);
   }
@@ -531,11 +541,11 @@ export function createMapController({state, actions, $, canvas, ctx}) {
       await state.worldMap.select(index,{onProgress,onReady});
       buildHud();updateNearest();presentLoadedMap();
     });
-    actions.log({type:'scene-enter',from,...state.world.location,reason:'world-map',destination:index});actions.status('已进入场景。');canvas.focus();
+    actions.log({type:'scene-enter',from,...state.world.location,reason:'world-map',destination:index});actions.status('已进入场景。');focusTarget.focus();
   })();}
   function closeWorldMap(){
     if(state.worldMap?.phase!=='open')return;
-    state.worldMap.close();actions.status('已返回当前地图。');canvas.focus();
+    state.worldMap.close();actions.status('已返回当前地图。');focusTarget.focus();
   }
   async function routeExit(exit){
     if(state.scenes.phase!=='map')return;
@@ -582,7 +592,7 @@ export function createMapController({state, actions, $, canvas, ctx}) {
   }
   function captureScene(kind='exploration'){
     const target=kind==='battle'?$('battleCanvas'):canvas;
-    if(state.engine){if(kind==='exploration')paint();state.engine.capture(kind,target);}
+    if(target&&state.engine){if(kind==='exploration')paint();state.engine.capture(kind,target);}
     return target;
   }
   function presentLoadedMap(){

@@ -305,7 +305,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
     const [uiManifest,resultManifest]=await playbackTask(Promise.all([battleResources.manifest('data/battle_ui.json'),showResultReport?battleResources.manifest('data/battle_result.json'):null]),signal);check();
     const bindingSource=newParty?effectiveBattleSkillRoles(host.partySkills,world.value):null;
     const hud=$('battleHud'),root=owner?hud.ownerDocument.createElement('div'):hud,view=current().battleView;
-    const menu=new BattleMenuView({root,manifest:uiManifest,battle,autoReturnOnDefeat:Boolean(owner)||!current().skillTestSession&&!current().battleSampleMode,
+    const menu=new BattleMenuView({root,manifest:uiManifest,battle,gpu:Boolean(host.engine?.battle.surface),autoReturnOnDefeat:Boolean(owner)||!current().skillTestSession&&!current().battleSampleMode,
       getCursorHeight:id=>view.actorCursorHeight(id),
       getSettings:()=>host.menu.settings(),getBindings:newParty?id=>techniqueSlots(world.value,bindingSource,id).map(slot=>({...slot,name:slot.type===1?battle.skills[battleTechniqueId(id,slot.index_one_based)]?.name:techniqueSlotName(bindingSource,id,slot)})):null,
       playCue:(...args)=>host.audio?.playCue(...args),onReturn:actions.guarded(returnFromBattle),onStage:stage=>{if(current().battle===battle)battle.setCommandStage?.(stage);},textRenderer:host.menu.textRenderer,memory:current().battleCursorMemory,resultManifest,onResultEvent:actions.log,
