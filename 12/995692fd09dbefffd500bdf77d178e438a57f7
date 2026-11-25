@@ -1,0 +1,46 @@
+remake/runtime/web/phaser/rendering/interface_compositor.mjs
+  s_c8bc41c553230d::t_a32fbc8ae40e12 90,116
+  s_c8bc41c553230d::t_a2ff2d72e6d788 5-24,26-28,30-37,40-47,50-58,60-62,65-66,68-69,71-81,83-85,87-89,91-99,102-115,117-125,127-130,132-138,141-155,158-167,169,171,176-177,179-180,183,188-193,195
+  s_c8bc41c553230d::t_87499b343f0f70 38,82,86,126,194
+  s_c8bc41c553230d::t_f422e801911526 67,100-101,131
+remake/runtime/web/phaser/runtime.mjs
+  s_c8bc41c553230d::t_a2ff2d72e6d788 4,24,35,64,165-166,176,191
+  s_c8bc41c553230d::t_85181318d59143 203-211
+remake/runtime/web/tests/menu_rendering_checks.mjs
+  s_c8bc41c553230d::t_7bcde9f8f0efc3 40-42,101,117
+remake/runtime/web/tests/webgl_rendering_checks.mjs
+  s_c8bc41c553230d::t_7bcde9f8f0efc3 180-182,184-185
+  s_c8bc41c553230d::t_44ef4358a3ab6b 20-40
+remake/runtime/web/operation_menu.css
+  s_c8bc41c553230d::t_a2ff2d72e6d788 65-67
+remake/runtime/web/tests/xbr_rendering_checks.mjs
+  s_c8bc41c553230d::t_7bcde9f8f0efc3 139-140,142,147-148,154-155,159,161
+remake/runtime/web/tests/phaser_lifecycle.html
+  s_c8bc41c553230d::t_b25143e07d2f13 34-42
+remake/runtime/web/phaser/rendering/battle_surface.mjs
+  s_c8bc41c553230d::t_930c6d47a322ea 16-26,42,45,47-48,54-58,62-68,70-74,82-110,150-151,158,186,188,225,271-272
+remake/runtime/web/style.css
+  s_c8bc41c553230d::t_a2ff2d72e6d788 22-24
+remake/runtime/web/core/battle/battle_lifecycle.mjs
+  s_c8bc41c553230d::t_61295a81fcd9b1 304-307,309
+remake/runtime/web/battle_view.mjs
+  s_c8bc41c553230d::t_d799c437d6b6e6 19,1210-1239,1247,1290-1302
+remake/runtime/web/battle_status_view.mjs
+  s_c8bc41c553230d::t_1927fdbce5e561 55,57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "12995692fd09dbefffd500bdf77d178e438a57f7",
+  "prompts": {},
+  "sessions": {
+    "s_c8bc41c553230d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21287-d950-7bb2-8903-4e719c20504a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
