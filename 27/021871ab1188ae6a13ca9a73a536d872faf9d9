@@ -1,0 +1,41 @@
+remake/runtime/web/controllers/input.mjs
+  s_98e930cfe1ac5e::t_acb1e49c63d7a6 69-70,74,76-77
+  s_98e930cfe1ac5e::t_c4cf1bfc35371a 160
+remake/runtime/web/controllers/boot.mjs
+  s_98e930cfe1ac5e::t_e65a97770a9136 270,276,282,300
+  s_98e930cfe1ac5e::t_606be49154597b 273
+remake/runtime/web/controllers/story.mjs
+  s_98e930cfe1ac5e::t_e65a97770a9136 13-16,181-187,198-203,455
+  s_98e930cfe1ac5e::t_c4cf1bfc35371a 188-197
+  s_98e930cfe1ac5e::t_606be49154597b 328-331
+remake/runtime/web/controllers/battle_host.mjs
+  s_98e930cfe1ac5e::t_606be49154597b 31,40,47
+remake/runtime/web/core/battle/battle_rewards.mjs
+  s_98e930cfe1ac5e::t_bc442ba7889740 195-197
+  s_98e930cfe1ac5e::t_e65a97770a9136 157,163,189-194,198-199
+  s_98e930cfe1ac5e::t_0559102b3a0ba7 200-201
+remake/runtime/web/controllers/session.mjs
+  s_98e930cfe1ac5e::t_4076005a50011f 41
+  s_98e930cfe1ac5e::t_606be49154597b 34-40,42-43,187
+remake/runtime/web/controllers/battle.mjs
+  s_98e930cfe1ac5e::t_606be49154597b 180,370-371,375,383-384,403,409,506,511-512,553-555,559-564
+remake/runtime/web/controllers/menu.mjs
+  s_98e930cfe1ac5e::t_acb1e49c63d7a6 16-17,23-30,32-33,35,41,43-44,51-57,62-63,65,67-68,70,72,74,76,78,97,128,130,159,193,196,205,209,214-215,220,226,230-231,234,236,238,241,249,254,258-259,263-264,266
+  s_98e930cfe1ac5e::t_c4cf1bfc35371a 15,48,64,66,69,71,73,75,77,146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "27021871ab1188ae6a13ca9a73a536d872faf9d9",
+  "prompts": {},
+  "sessions": {
+    "s_98e930cfe1ac5e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2101c-f7b0-7bf1-8f03-229d7a107987",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
