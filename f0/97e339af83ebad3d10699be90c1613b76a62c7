@@ -1,0 +1,19 @@
+remake/runtime/web/controllers/native_services.mjs
+  s_c8bc41c553230d::t_0970a20cbdd935 11,13-16,31,110,184,218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "f097e339af83ebad3d10699be90c1613b76a62c7",
+  "prompts": {},
+  "sessions": {
+    "s_c8bc41c553230d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21287-d950-7bb2-8903-4e719c20504a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
