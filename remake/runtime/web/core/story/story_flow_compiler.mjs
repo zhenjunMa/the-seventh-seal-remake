@@ -34,10 +34,12 @@ export function compileTlkFlow(table,{choices}){
       continue;
     }
     const type=record.mutation_type,bit=record.mutation_bit|0,index=record.mutation_index||table.map_flag_index;
+    // The original right-bank exit opens the world map only if record 60 survives branch resolution.
+    const deferWorldMapOpening=table.id==='M01060'&&record.id===60&&type===9&&record.mutation_index===0;
     if(type===0&&bit){
       if(!flagIndex(index)||bit<-32||bit>32)add('unsupported',{reason:'剧情旗标变更无效'});
       else add(bit>0?'set_flag_bit':'clear_flag_bit',{index,bit:Math.abs(bit)});
-    }else if(type!==0){
+    }else if(type!==0&&!deferWorldMapOpening){
       const op={1:'set_native_object',2:'restore_party',3:'change_native_money',4:'request_save',5:'give_item',7:'set_native_sequence',8:'append_native_sequence',9:'world_map_command',10:'restore_native_resources',11:'restore_native_resources',14:'learn_native_skill',16:'native_noop',17:'unlock_recipe',18:'native_special_service'}[type];
       add(op??'unsupported',op?{}:{reason:`剧情变更 ${type} 尚未接入`});
     }
@@ -59,6 +61,7 @@ export function compileTlkFlow(table,{choices}){
       if(!flagIndex(testIndex)||testBit<1||testBit>32)add('unsupported',{reason:'剧情旗标条件无效'});
       else add('test_flag_bit',{index:testIndex,bit:testBit,if_true:at(record.if_true),if_false:`${entry}:${sequence+1}`});
     }
+    if(deferWorldMapOpening)add('world_map_command');
     if(record.kind===0){
       const options=record.style===1?choices(record):[];
       const presentation={speaker:record.speaker,style:record.style,portrait_id:record.portrait_id,region_byte_raw:record.region_byte_raw};
