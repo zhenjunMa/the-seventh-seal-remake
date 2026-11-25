@@ -8,8 +8,12 @@ import {readNativeService,nativeEconomyCatalog,nativeServiceRows,nativeOwnedQuan
 import {readNativeSpecialService,applyNativeStatue,applyNativeCasinoCode,playNativeSmallLotto,playNativeRoulette,playNativeLotto,drawNativeLottoNumbers,nativeLottoTickets,revealNativeLottoCard} from '../core/items/native_special_services.mjs';
 import {operationItemCard} from '../core/ui/operation_menu.mjs';
 
-export function createNativeServicesController({state,actions,$,canvas}){
+export function createNativeServicesController({state,actions,$,focusTarget}){
   let view;
+  function restoreMapInput(){
+    state.keys.clear();
+    focusTarget.focus({preventScroll:true});
+  }
   async function openNativeService({mapId,table,record,draft,playback,signal}){
     if(record.mutation_type===18)return openSpecialService({mapId,record,draft,playback,signal});
     const service=readNativeService(record,table),catalog=nativeEconomyCatalog(state.itemData);
@@ -24,7 +28,7 @@ export function createNativeServicesController({state,actions,$,canvas}){
     if(playback?.paused)await playback.ready();signal?.throwIfAborted();
     const root=document.createElement('div');$('screen').append(root);
     return new Promise((resolve,reject)=>{
-      const finish=()=>{signal?.removeEventListener('abort',abort);view.dispose();root.remove();view=null;state.keys.clear();canvas.focus({preventScroll:true});};
+      const finish=()=>{signal?.removeEventListener('abort',abort);view.dispose();root.remove();view=null;restoreMapInput();};
       const abort=()=>{finish();reject(signal.reason);};
       const refresh=()=>{
         const rows=nativeServiceRows(service,draft,catalog,selection);
@@ -103,7 +107,7 @@ export function createNativeServicesController({state,actions,$,canvas}){
         // synchronizes both balances at4EDAFD..4EDB18, so its winnings persist.
         if(!error&&mode===3&&pendingPrize)draft.money=(draft.money-pendingPrize)>>>0;
         if(!error&&mode===4&&view?.phase==='choose')draft.money=(draft.money-bets.reduce((sum,n)=>sum+n,0)*50)>>>0;
-        view?.dispose();sounds.dispose();root.remove();view=null;state.keys.clear();canvas.focus({preventScroll:true});
+        view?.dispose();sounds.dispose();root.remove();view=null;restoreMapInput();
         if(error)reject(error);else resolve();
       };
       const abort=()=>finish(signal.reason);
@@ -177,7 +181,7 @@ export function createNativeServicesController({state,actions,$,canvas}){
     const options={definitions:state.itemData.definitions,sourceHashes:state.itemData.source_hashes,mapId,recordId:record.id};
     const art=manifest.special.code,sounds=serviceSounds(art);let closed=false,codeView;
     return new Promise((resolve,reject)=>{
-      const closeView=()=>{codeView?.dispose();sounds.dispose();root.remove();if(view===codeView)view=null;state.keys.clear();canvas.focus({preventScroll:true});};
+      const closeView=()=>{codeView?.dispose();sounds.dispose();root.remove();if(view===codeView)view=null;restoreMapInput();};
       const finish=error=>{if(closed)return;closed=true;signal?.removeEventListener('abort',abort);closeView();if(error)reject(error);else resolve();};
       const abort=()=>finish(signal.reason);signal?.addEventListener('abort',abort,{once:true});
       try{
@@ -211,7 +215,7 @@ export function createNativeServicesController({state,actions,$,canvas}){
     return new Promise((resolve,reject)=>{
       const closeView=()=>{
         statueView?.dispose();root.remove();if(view===statueView)view=null;
-        state.keys.clear();canvas.focus({preventScroll:true});
+        restoreMapInput();
       };
       const finish=error=>{
         if(closed)return;closed=true;signal?.removeEventListener('abort',abort);closeView();
