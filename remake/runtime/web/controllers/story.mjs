@@ -178,22 +178,25 @@ export function createStoryController({state, actions, $, canvas, ctx}) {
     if(definition)return definition.name;
     return (state.chapterResources?.npcs_by_map?.[mapId]??[]).find(npc=>npc.speaker_slot_one_based===record.speaker)?.name??'';
   }
+  function catchUpPartyMember(draft,id){
+    const index=draft.party.findIndex(role=>role.id===id),member=draft.party[index];
+    const allies=draft.party.filter(role=>role.id!==id);
+    if(!member||!allies.length)return null;
+    const target=Math.floor(allies.reduce((sum,role)=>sum+role.level,0)/allies.length);
+    if(member.level>=target)return null;
+    draft.encounters??=initialEncounterState(draft.party);
+    const rng=createNativeRng(draft.encounters.rng_state);
+    const role=raiseRoleToLevel(member,target,state.partyRewards,rng);
+    draft.party[index]=learnEligiblePartySkills({role,source_role:state.partySkills.roles[id]}).role;
+    draft.encounters.rng_state=rng.state;
+    return {before:member.level,after:role.level};
+  }
   async function chapterBattle({group,draft,playback,signal=playback?.signal}){
     // The altar's flag 23:1 skips Jute's return when Franco was recruited in Float City.
     if(group.map_id==='M17030-2'&&group.source.record_id===31&&!(draft.flags[23]&1)){
-      const index=draft.party.findIndex(role=>role.id==='005');
-      const allies=draft.party.filter(role=>role.id!=='005');
-      if(index<0||allies.length!==3)throw new Error('朱特分支的最终战阵容无效');
-      const target=Math.floor(allies.reduce((sum,role)=>sum+role.level,0)/allies.length);
-      const jute=draft.party[index];
-      if(jute.level<target){
-        draft.encounters??=initialEncounterState(draft.party);
-        const rng=createNativeRng(draft.encounters.rng_state);
-        const role=raiseRoleToLevel(jute,target,state.partyRewards,rng);
-        draft.party[index]=learnEligiblePartySkills({role,source_role:state.partySkills.roles['005']}).role;
-        draft.encounters.rng_state=rng.state;
-      }
-      const message=jute.level<target?`朱特已从 ${jute.level} 级升至 ${target} 级。`:'';
+      if(draft.party.length!==4||!draft.party.some(role=>role.id==='005'))throw new Error('朱特分支的最终战阵容无效');
+      const growth=catchUpPartyMember(draft,'005');
+      const message=growth?`朱特已从 ${growth.before} 级升至 ${growth.after} 级。`:'';
       const prepared=await actions.openBattlePreparation({draft,signal,message});
       if(playback?.paused)await playback.ready();
       signal?.throwIfAborted();
@@ -272,7 +275,12 @@ export function createStoryController({state, actions, $, canvas, ctx}) {
         captureActors();
         return result;
       };}
-      const animation=new ChapterAnimationRunner({program,hooks:{...hooks,...media?.hooks()},runTlk:nestedTlk,joinActor,leaveActor,flagCommand,objectCommand,initialActor,initialLocation:draft.location,playback,
+      const join=program.id==='m17010-6'?async args=>{
+        const result=await joinActor(args);
+        if(args.command.index===26&&result?.added&&result.id==='002')catchUpPartyMember(draft,result.id);
+        return result;
+      }:joinActor;
+      const animation=new ChapterAnimationRunner({program,hooks:{...hooks,...media?.hooks()},runTlk:nestedTlk,joinActor:join,leaveActor,flagCommand,objectCommand,initialActor,initialLocation:draft.location,playback,
         visualState:state.anmVisualState,
         content});
       const result=await animation.run();signal?.throwIfAborted();playback?.check();const hero=view.getActor(result.controlled_actor);
