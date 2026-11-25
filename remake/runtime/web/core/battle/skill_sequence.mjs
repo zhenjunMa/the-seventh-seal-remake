@@ -6,6 +6,14 @@ export const recordBytes=hex=>{fail(/^(?:[0-9a-f]{2}){176}$/i.test(hex),'原动�
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
 const VISIBILITY_STEPS_PER_SECOND=60;
+export function nativeSpriteEffects(bytes){
+ const record=view(bytes),effects=[];
+ for(const [offset,trigger,slot]of [[9,5,'actor'],[0x4e,0x49,'target']]){
+  const token=new TextDecoder().decode(bytes.slice(offset,offset+20)).split('\0')[0];
+  if(token)effects.push({asset_id:token.replace(/\.dgp$/i,''),frame:record.getUint32(trigger,true),slot});
+ }
+ return effects;
+}
 // Native 505990 uses the original 640x480 viewport, including the DGP
 // half-size fullscreen flag. It does not use the preview canvas dimensions.
 export function nativeEffectIsFullScreen(asset){
@@ -15,17 +23,20 @@ export function nativeEffectIsFullScreen(asset){
 export function composeNativeSequence(skills,indices){
  fail(Array.isArray(indices)&&indices.length>0&&indices.length<=7,'原技能组合数量未支持');
  const selected=indices.map(i=>{const s=skills.find(s=>(s.index??s.original_skill_index)===i);fail(s&&Array.isArray(s.actions)&&s.actions.length,'组合源技能缺失');return s;});
+ const isBody=action=>recordBytes(action.raw_hex)[0x2e]!==0;
+ // 占满七孔的单招可能没有拼接标记，直接沿用它的完整原动作。
+ if(selected.length===1&&!selected[0].actions.some(isBody))return directSequence(selected[0]);
  const records=[];let movement=false,bodies=0;
  const add=(skill,action,rebind)=>{const b=recordBytes(action.raw_hex);if(rebind)b[0x92]=skill.index??skill.original_skill_index;records.push({raw_hex:hex(b),source:clone(skill.source),source_skill_index:skill.index??skill.original_skill_index,source_action_index:action.index,source_offset:action.offset,source_raw_hex:action.raw_hex});};
- const prefix=s=>{const stop=s.actions.findIndex(a=>recordBytes(a.raw_hex)[0x2e]!==0);fail(stop>=0,'原组合缺少攻击主体');return s.actions.slice(0,stop);};
+ const prefix=s=>{const stop=s.actions.findIndex(isBody);fail(stop>=0,'原组合缺少攻击主体');return s.actions.slice(0,stop);};
  for(const action of prefix(selected[0])){add(selected[0],action,false);if(view(recordBytes(action.raw_hex)).getInt32(0x1e,true)!==0)movement=true;}
  for(const skill of selected){
   const before=prefix(skill);
   if(!movement&&before.some(a=>view(recordBytes(a.raw_hex)).getInt32(0x1e,true)!==0)){for(const a of before)add(skill,a,true);movement=true;}
-  for(const a of skill.actions)if(recordBytes(a.raw_hex)[0x2e]){add(skill,a,true);bodies++;}
+  for(const a of skill.actions)if(isBody(a)){add(skill,a,true);bodies++;}
  }
  fail(bodies>0,'原组合未生成攻击主体');
- const last=selected.at(-1),bodyLast=last.actions.findLastIndex(a=>recordBytes(a.raw_hex)[0x2e]);
+ const last=selected.at(-1),bodyLast=last.actions.findLastIndex(isBody);
  for(const a of last.actions.slice(bodyLast+1))add(last,a,true);
  let bodyRun=false;
  records.forEach((r,i)=>{
@@ -141,9 +152,7 @@ export function compileNativeSequence(meta,roleId,plan,layers=[]){
   // 50E980 reads the CHR cursor from +16 even past the declared +12 count.
   if(!(d[0x0d]&15))fail(end<=0x5c,'原DGP逻辑帧表越界');
   fail(frames.every(f=>Number.isInteger(f)&&f<action.frame_count),'原组合物理帧越界');if(b[0x1d])frames.reverse();
-  const effectList=[];for(const [field,trigger,slot]of [[9,5,'actor'],[0x4e,0x49,'target']]){
-   const token=new TextDecoder().decode(b.slice(field,field+20)).split('\0')[0];if(token)effectList.push({asset_id:token.replace(/\.dgp$/i,''),frame:v.getUint32(trigger,true),slot});
-  }
+  const effectList=nativeSpriteEffects(b);
   const si=segments.length,segment={chr_record_index:record.source_action_index,action_index:group,start,end_exclusive:end,frames,movement_step_raw:v.getInt32(0x1e,true),movement_source_field:'0x1e',source:clone(record),effects:effectList};segments.push(segment);
   frames.forEach((frame,i)=>{
    const logical=b[0x1d]?end-1-i:start+i,contact=v.getUint32(0x49,true),source_frame=action.first_frame+frame;

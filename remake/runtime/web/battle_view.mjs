@@ -3,7 +3,7 @@
  * Existing attack choreography and the 65 ms attack clock remain adapters.
  */
 
-import {compileNativeSequence,directSequence} from './core/battle/skill_sequence.mjs';
+import {compileNativeSequence,directSequence,nativeSpriteEffects,recordBytes} from './core/battle/skill_sequence.mjs';
 import {nativeSkillSelectionFields} from './core/content/native_skill_loading.mjs';
 import {nativeEntryOffset} from './core/battle/battle_entry.mjs';
 import {battleDefinitions} from './core/battle/battle_definition_cache.mjs';
@@ -515,6 +515,17 @@ export class BattleView {
       }
       for(const effect of lifecycleMeta.effects)if(!meta.effects.some(e=>e.id===effect.id))meta.effects.push(clone(effect));
       meta.missing_effects=[...new Map([...(meta.missing_effects??[]),...(lifecycleMeta.missing_effects??[])].map(row=>[row.id,clone(row)])).values()];
+      // 受击时也会直接播放生命周期动作。旧导出只保留了动作原记录，
+      // 要在收集入场资源前补齐其中已经登记的逐帧特效。
+      const registeredEffects=new Set(meta.effects.map(effect=>effect.id));
+      for(const role of lifecycleMeta.roles)for(const skill of role.skills)for(const segment of skill.segments??[]){
+        if(!segment.raw_hex)continue;
+        for(const effect of nativeSpriteEffects(recordBytes(segment.raw_hex))){
+          if(!registeredEffects.has(effect.asset_id)||effect.frame<segment.start||effect.frame>=segment.end_exclusive)continue;
+          segment.effects??=[];
+          if(!segment.effects.some(row=>row.asset_id===effect.asset_id&&row.frame===effect.frame&&row.slot===effect.slot))segment.effects.push(effect);
+        }
+      }
     }
     validateBattleViewMetadata(meta,this.content);
     await yieldForRender();
