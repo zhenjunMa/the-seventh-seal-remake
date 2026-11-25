@@ -301,8 +301,12 @@ export class BattleLifecyclePlayback {
       ?{mode:appearance.mode,min_x:appearance.min_x,render_calls:appearance.render_calls}:null;
     return pose?{...pose,alpha:this.alpha(actorId),...(scan?{appearance_scan:scan}:{}),...(path?{offset_x:nativeEntryOffset(path,this.lastNow)}:{})}:null;}
   hidden(actorId){return this.hiddenActors.has(actorId);}
+  particleEffect(actorId){
+    const channel=this.channels.get(actorId);
+    return channel?.particles?.effect??channel?.appearance?.particles?.effect;
+  }
   drawParticles(actorId,context,x,y){
-    const channel=this.channels.get(actorId),effect=channel?.particles?.effect??channel?.appearance?.particles?.effect;
+    const effect=this.particleEffect(actorId);
     if(!effect?.draw)return false;effect.draw(context,x,y);return true;
   }
   drainCompleted(){const rows=this.completed;this.completed=[];return rows.map(copy);}

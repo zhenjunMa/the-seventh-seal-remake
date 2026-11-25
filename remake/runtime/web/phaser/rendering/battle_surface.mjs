@@ -13,6 +13,17 @@ const rgba=value=>{
 };
 const intersect=(a,b)=>{const x=Math.max(a.x,b.x),y=Math.max(a.y,b.y);
   return {x,y,width:Math.max(0,Math.min(a.x+a.width,b.x+b.width)-x),height:Math.max(0,Math.min(a.y+a.height,b.y+b.height)-y)};};
+const objectPools=()=>({sprite:[],graphics:[],text:[],particle:[]});
+const resetCursor=()=>({sprite:0,graphics:0,text:0,particle:0});
+const sameState=(a,b)=>Boolean(a&&b&&a.length===b.length&&a.every((value,index)=>Object.is(value,b[index])));
+function hideUnused({pools,cursor}){
+  for(const [kind,pool] of Object.entries(pools)){
+    for(let i=cursor[kind];i<pool.length&&pool[i].visible;i++)pool[i].setVisible(false);
+  }
+}
+function destroyObjects(pools){
+  for(const pool of Object.values(pools))for(const object of pool)object.destroy();
+}
 function imageSources(images){
   const sources=new Set();
   for(const image of images.values()){
@@ -28,41 +39,74 @@ function imageSources(images){
 export class BattleSurface {
   constructor(scene){
     this.scene=scene;this.textures=new TextureCache(scene);
-    this.pools={sprite:[],graphics:[],text:[],particle:[]};this.gradients=new Map();
+    this.pools=objectPools();this.gradients=new Map();this.actors=new Map();
     this.canvas={width:640,height:480,getContext:()=>this};this.supportsNativeAppearance=true;this.beginFrame();
   }
-  beginFrame({stage=false}={}){
+  beginFrame({stage=false,actorOwner=null}={}){
     if(!stage)this.stageLayer=null;
-    this.cursor={sprite:0,graphics:0,text:0,particle:0};this.order=0;this.stack=[];this.matrix=[1,0,0,1,0,0];
+    if(this.actorOwner!==actorOwner){this.clearActors();this.actorOwner=actorOwner;}
+    this.cursor=resetCursor();this.order=0;this.stack=[];this.matrix=[1,0,0,1,0,0];
     this.clipRect={x:0,y:0,width:640,height:480};this.path=[];
     Object.assign(this,{globalAlpha:1,globalCompositeOperation:'source-over',nativeColorSubtract:0,nativeAppearance:null,fillStyle:'#000000',strokeStyle:'#000000',lineWidth:1,font:'12px sans-serif',textAlign:'left',textBaseline:'alphabetic',lineJoin:'miter'});
     this.textures.begin();
   }
   endFrame(){
-    for(const [kind,pool] of Object.entries(this.pools)){
-      for(let i=this.cursor[kind];i<pool.length&&pool[i].visible;i++)pool[i].setVisible(false);
+    hideUnused(this);
+    for(const actor of this.actors.values()){
+      if(actor.used!==this.textures.frame){
+        for(const object of actor.drawn)if(object.visible)object.setVisible(false);
+      }
     }
     this.textures.prune();
   }
+  keepSpriteFrames(sprites,from,to){
+    for(let index=from;index<to;index++){
+      const sprite=sprites[index];
+      if(!this.textures.touchFrame(sprite.texture,sprite.frame?.name))return false;
+    }
+    return true;
+  }
   retainStage(state,paint){
-    const previous=this.stageLayer,sprites=this.pools.sprite;
-    if(previous&&state.length===previous.state.length&&state.every((value,index)=>value===previous.state[index])){
-      let index=this.cursor.sprite;
-      for(;index<previous.cursor.sprite;index++){
-        const sprite=sprites[index];
-        if(!this.textures.touchFrame(sprite.texture,sprite.frame?.name))break;
-      }
-      if(index===previous.cursor.sprite){
-        Object.assign(this.cursor,previous.cursor);
-        this.order=previous.order;
-        return;
-      }
+    const previous=this.stageLayer;
+    if(sameState(state,previous?.state)&&this.keepSpriteFrames(this.pools.sprite,this.cursor.sprite,previous.cursor.sprite)){
+      Object.assign(this.cursor,previous.cursor);
+      this.order=previous.order;
+      return;
     }
     this.stageLayer=null;
     paint();
     // The background is a prefix of the frame, so the actor and effect order
     // picks up exactly where it would have after replaying the background.
     this.stageLayer={state,cursor:{...this.cursor},order:this.order};
+  }
+  retainActor(id,state,paint){
+    let actor=this.actors.get(id);
+    if(!actor){
+      actor={pools:objectPools(),cursor:resetCursor(),drawn:[],state:null};
+      this.actors.set(id,actor);
+    }
+    actor.used=this.textures.frame;
+    const key=state&&[...this.matrix,...Object.values(this.clipRect),...state];
+    if(sameState(key,actor.state)&&this.keepSpriteFrames(actor.pools.sprite,0,actor.cursor.sprite)){
+      // The pose can be reused when an actor crosses another actor's ground Y.
+      // Effects and the HUD keep their place after the last actor.
+      for(const object of actor.drawn){
+        if(!object.visible)object.setVisible(true);
+        const depth=this.order++;
+        if(object.depth!==depth)object.setDepth(depth);
+      }
+      return;
+    }
+    actor.state=null;
+    actor.cursor=resetCursor();
+    actor.drawn.length=0;
+    this.actorLayer=actor;
+    try{paint();actor.state=key;}
+    finally{this.actorLayer=null;hideUnused(actor);}
+  }
+  clearActors(){
+    for(const actor of this.actors.values())destroyObjects(actor.pools);
+    this.actors.clear();
   }
   clearFrame(textureBudget,keepTexture){
     this.beginFrame();
@@ -103,13 +147,15 @@ export class BattleSurface {
     }
   }
   take(kind){
-    const index=this.cursor[kind]++,pool=this.pools[kind];let object=pool[index];
+    const {cursor,pools}=this.actorLayer??this;
+    const index=cursor[kind]++,pool=pools[kind];let object=pool[index];
     if(!object){
       object=kind==='particle'?pixelSprite(this.scene):kind==='sprite'?this.scene.add.sprite(0,0,'__WHITE').setOrigin(0)
         :kind==='graphics'?this.scene.add.graphics():this.scene.add.text(0,0,'');
       pool.push(object);
     }
     const depth=this.order++;
+    this.actorLayer?.drawn.push(object);
     if(!object.visible)object.setVisible(true);
     if(object.depth!==depth)object.setDepth(depth);
     object.setAlpha(this.globalAlpha).setBlendMode(this.globalCompositeOperation==='lighter'?'ADD':'NORMAL');
@@ -137,11 +183,9 @@ export class BattleSurface {
       drawImageRegion(this,source,sx,sy,sw,sh,dx,dy,dw,dh);return;
     }
     const frame=this.textures.actorFrame(source,sx,sy,sw,sh,patches);if(!frame)return;
-    const before=this.cursor.sprite;
-    this.drawImage(frame.bitmap,frame.sx,frame.sy,frame.width,frame.height,
+    const sprite=this.drawImage(frame.bitmap,frame.sx,frame.sy,frame.width,frame.height,
       dx+frame.x*dw/sw,dy+frame.y*dh/sh,frame.width*dw/sw,frame.height*dh/sh,frame.bounds);
-    if(this.cursor.sprite>before){const sprite=this.pools.sprite[before];sprite.smoothActor=true;
-      sprite.xbrBounds=frame.bounds;}
+    if(sprite)sprite.smoothActor=true;
   }
   drawImage(source,...args){
     if(source.packed){drawImageRegion(this,source,...args);return;}
@@ -178,6 +222,7 @@ export class BattleSurface {
       const to=scan.mode===5?from+area.height*scan.native_height/rect.height:from+area.width*scan.native_width/rect.width;
       sprite.nativeAppearance=scan.mode===5?[base-from,base-to,base-to,base-from]:[base-from,base-from,base-to,base-to];
     }
+    return sprite;
   }
   strokeRect(x,y,width,height){const r=this.rectangle(x,y,width,height),style=rgba(this.strokeStyle);
     this.take('graphics').lineStyle(this.lineWidth*this.matrix[0],style.color,style.alpha).strokeRect(r.x,r.y,r.width,r.height);}
@@ -223,7 +268,7 @@ export class BattleSurface {
   strokeText(value,x,y){this.text(value,x,y,true);}
   fillText(value,x,y){this.text(value,x,y,false);}
   destroy(){
-    for(const pool of Object.values(this.pools))for(const object of pool)object.destroy();
-    this.pools={sprite:[],graphics:[],text:[]};this.textures.destroy();this.gradients.clear();
+    this.clearActors();destroyObjects(this.pools);
+    this.pools=objectPools();this.textures.destroy();this.gradients.clear();
   }
 }

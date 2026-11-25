@@ -16,7 +16,7 @@ import {createDeathParticleSurface} from './death_particles.mjs';
 import {battleViewport,battleActorPositions,battleActorCategory} from './core/battle/battle_layout.mjs';
 import {battleResources,drawBattleImage} from './core/battle/battle_resources.mjs';
 import {runtimeContent,requireRegisteredRoles} from './core/content/content_registry.mjs';
-import {validateBattleStatusView,battleStatusAssets,drawBattleStatuses} from './battle_status_view.mjs';
+import {validateBattleStatusView,battleStatusAssets,drawBattleStatuses,visibleBattleStatuses} from './battle_status_view.mjs';
 import {validateForestStage,forestStageAssets,forestStageFrameIndices,drawForestStageBackground,battleStageCameraOffset} from './forest_stage.mjs';
 const clone = value => structuredClone(value);
 const DAMAGE_TEXT_TICK_MS = 20;
@@ -1207,6 +1207,36 @@ export class BattleView {
     return {roots,slots,groundSlots,entries};
   }
 
+  _drawActor({id,role,slot,nativeZ,segment,frame,pair,alpha,appearanceScan,geometry},statuses) {
+    const ctx=this.context;
+    const {scaleX,scaleY,anchorX,anchorY}=geometry;
+    const altitude=Number.isFinite(nativeZ)?nativeZ*(this.stageMeta?1.125:scaleY):0;
+    ctx.save();
+    if(role.shadow){
+      const s=role.shadow,sourceFrame=role.actions.find(a=>a.index===segment.action_index).first_frame+frame;
+      ctx.globalAlpha=alpha;
+      drawBattleImage(ctx,this.images.get(s.sheet),(sourceFrame%s.columns)*s.frame_width,Math.floor(sourceFrame/s.columns)*s.frame_height,s.frame_width,s.frame_height,
+        slot[0]-anchorX+s.x*scaleX,slot[1]-altitude-anchorY+s.y*scaleY,s.frame_width*scaleX,s.frame_height*scaleY);
+    }else if(!('shadow' in role)){
+      ctx.globalAlpha=alpha*.4;ctx.fillStyle='#071315';ctx.beginPath();
+      if(this.stageMeta){
+        const foot=this._groundFootprint(role),scale=this.meta.policy.sprite_scale;
+        const x=slot[0]-anchorX+(role.anchor.x+foot.x/scale)*scaleX;
+        const y=slot[1]-altitude-anchorY+(role.anchor.y+foot.y/scale)*scaleY;
+        ctx.ellipse(x,y,foot.radius_x*scaleX/scale,foot.radius_y*scaleY/scale,0,0,Math.PI*2);
+      }else ctx.ellipse(slot[0],slot[1]+24,82,15,0,0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+    if(!this.lifecycle?.drawParticles(id,ctx,slot[0],slot[1]))this._sprite(role,segment.action_index,frame,slot[0],slot[1],alpha,pair,appearanceScan,geometry);
+    if(statuses.length){
+      // 509330 draws statuses at source size using the projected actor slot.
+      const statusScale=this.stageMeta?1.125:this.meta.policy.sprite_scale;
+      const headOffset=this.stageMeta?(this.statusMeta.native_display?.head_offset??32):0;
+      drawBattleStatuses(ctx,this.images,this.statusMeta,[{role,slot,alpha,statuses}],statusScale,headOffset);
+    }
+  }
+
   draw(snapshot, now = performance.now(), {entryPreview=false} = {}) {
     if (this.destroyed) return;
     if (!Number.isFinite(now)) throw new Error('战斗表现时钟无效');
@@ -1214,7 +1244,7 @@ export class BattleView {
     try{
     const run=entryPreview?null:this.playbackRuntime.currentRun;
     const ctx = this.context, width = this.canvas.width, height = this.canvas.height;
-    ctx.beginFrame?.({stage:Boolean(this.stageMeta)});
+    ctx.beginFrame?.({stage:Boolean(this.stageMeta),actorOwner:snapshot?.id??this});
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,width,height);ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);
     const viewport=battleViewport(width,height);
     ctx.save();ctx.beginPath();ctx.rect(viewport.x,viewport.y,viewport.width,viewport.height);ctx.clip();
@@ -1257,33 +1287,19 @@ export class BattleView {
     // The HUD consumes this frame's positions, including reaction-channel
     // movement and native altitude, rather than reconstructing formation slots.
     this.drawnSlots=slots;
-    for (const {id,role,actor,slot,nativeZ,segment,frame,pair,alpha,acting,appearanceScan,geometry} of entries) {
-      const {scaleX,scaleY,anchorX,anchorY}=geometry;
-      const altitude=Number.isFinite(nativeZ)?nativeZ*(this.stageMeta?1.125:scaleY):0;
-      ctx.save();
-      if(role.shadow){
-        const s=role.shadow,sourceFrame=role.actions.find(a=>a.index===segment.action_index).first_frame+frame;
-        ctx.globalAlpha=alpha;
-        drawBattleImage(ctx,this.images.get(s.sheet),(sourceFrame%s.columns)*s.frame_width,Math.floor(sourceFrame/s.columns)*s.frame_height,s.frame_width,s.frame_height,
-          slot[0]-anchorX+s.x*scaleX,slot[1]-altitude-anchorY+s.y*scaleY,s.frame_width*scaleX,s.frame_height*scaleY);
-      }else if(!('shadow' in role)){
-        ctx.globalAlpha=alpha*.4;ctx.fillStyle='#071315';ctx.beginPath();
-        if(this.stageMeta){
-          const foot=this._groundFootprint(role),scale=this.meta.policy.sprite_scale;
-          const x=slot[0]-anchorX+(role.anchor.x+foot.x/scale)*scaleX;
-          const y=slot[1]-altitude-anchorY+(role.anchor.y+foot.y/scale)*scaleY;
-          ctx.ellipse(x,y,foot.radius_x*scaleX/scale,foot.radius_y*scaleY/scale,0,0,Math.PI*2);
-        }else ctx.ellipse(slot[0],slot[1]+24,82,15,0,0,Math.PI*2);
-        ctx.fill();
-      }
-      ctx.restore();
-      if(!this.lifecycle?.drawParticles(id,ctx,slot[0],slot[1]))this._sprite(role,segment.action_index,frame,slot[0],slot[1],alpha,pair,appearanceScan,geometry);
-      if(!entryPreview&&this.statusMeta){
-        // 509330 draws statuses at source size using the projected actor slot.
-        const statusScale=this.stageMeta?1.125:this.meta.policy.sprite_scale;
-        const headOffset=this.stageMeta?(this.statusMeta.native_display?.head_offset??32):0;
-        drawBattleStatuses(ctx,this.images,this.statusMeta,[{actor,role,slot,alpha}],statusScale,headOffset);
-      }
+    for(const entry of entries){
+      const {id,role,actor,slot,nativeZ,segment,frame,pair,alpha,acting,appearanceScan,geometry}=entry;
+      const statuses=!entryPreview&&alpha>0&&this.statusMeta?visibleBattleStatuses(actor,this.statusMeta):[];
+      if(ctx.retainActor){
+        const {scaleX,scaleY,anchorX,anchorY,rasterWidth,rasterHeight}=geometry;
+        const scan=appearanceScan;
+        const state=this.lifecycle?.particleEffect(id)?.draw?null:[
+          this.images,this.stageMeta,role,segment.action_index,frame,pair?.main.path,pair?.intrinsic.active,pair?.intrinsic.path,
+          slot[0],slot[1],nativeZ,alpha,scaleX,scaleY,anchorX,anchorY,rasterWidth,rasterHeight,
+          scan?.mode,scan?.min_x,scan?.render_calls,...statuses.flatMap(({effect,frame})=>[effect,frame]),
+        ];
+        ctx.retainActor(id,state,()=>this._drawActor(entry,statuses));
+      }else this._drawActor(entry,statuses);
       if(acting&&pair?.intrinsic.active&&!run.observations.intrinsic_source_frames.includes(pair.source_frame))run.observations.intrinsic_source_frames.push(pair.source_frame);
     }
     if (run) {

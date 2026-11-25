@@ -37,8 +37,9 @@ export async function checkMenuRendering(runtime,record){
     return value;
   };
   const root=new DOMParser().parseFromString(html,'text/html').querySelector('#partyMenu');
-  root.style.cssText='position:relative;width:640px;height:480px;z-index:20';runtime.parent.after(root);
-  const label=document.createElement('p');label.textContent='菜单示意素材检查：实际视图、事务与 WebGL；非原版像素。';root.before(label);
+  const host=runtime.parent,previousPosition=host.style.position;host.style.position='relative';
+  root.style.cssText='position:absolute;inset:0;width:640px;height:480px;z-index:20';host.append(root);
+  const label=document.createElement('p');label.textContent='菜单示意素材检查：实际视图、事务与 WebGL；非原版像素。';host.before(label);
   const $=id=>id==='partyMenu'?root:root.querySelector('#'+id);
   for(const id of ['mapName','menuVitals'])if(!$(id)){const node=document.createElement('span');node.id=id;node.hidden=true;root.append(node);}
   $('mapName').textContent='菜单检查';
@@ -97,7 +98,7 @@ export async function checkMenuRendering(runtime,record){
     assert(tech.paintRevision===revision&&tech.listBackground===panel,'技能移动重建了面板');
     assert(rows.every((row,index)=>row===tech.listButtons[index]&&row._labelNode.querySelector('canvas')===canvases[index]),'技能移动替换了列表或文字');
     tech.key('PageDown');await frame();assert(tech.paintRevision===revision,'技能翻页重建了其他区域');
-    assert(runtime.ui.game.renderer.gl.getError()===0,'菜单合成产生 WebGL 错误');
+    assert(runtime.game.renderer.gl.getError()===0,'菜单合成产生 WebGL 错误');
     record('技能列表：键盘／翻页保留六行、文字画布和其他面板；实际 WebGL 无错误');
     tech.stage='name-editor';tech.nameCodes=[1,2];tech.nameCursor=1;tech.paint();const character=tech.element.querySelector('[data-technique-key="char-0"]'),nameRevision=tech.paintRevision;
     character.click();assert(tech.paintRevision===nameRevision&&character.isConnected,'输入名称重建了字符面板');
@@ -113,6 +114,6 @@ export async function checkMenuRendering(runtime,record){
     const median=values=>[...values].sort((a,b)=>a-b)[Math.floor(values.length/2)].toFixed(3);
     record(`浏览器同步处理耗时中位数：重开 ${median(reopen)}ms，物品移动 ${median(itemTimes)}ms，技能移动 ${median(skillTimes)}ms；不含帧呈现延迟。栅格绘制累计 ${paints} 次。`);
   }finally{
-    controller.closePartyMenu();view.messageObserver.disconnect();view.resize.disconnect();view.equipmentView.picker.remove();view.techniques.destroy();root.remove();label.remove();
+    controller.closePartyMenu();view.messageObserver.disconnect();view.resize.disconnect();view.equipmentView.picker.remove();view.techniques.destroy();root.remove();host.style.position=previousPosition;label.remove();
   }
 }

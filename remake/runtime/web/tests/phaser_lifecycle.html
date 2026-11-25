@@ -31,7 +31,15 @@ async function check(){
   const record=message=>{checks.push(message);output.textContent=checks.join('\n');};
   try{
     for(let round=0;round<2;round++){
-      runtime=await PhaserRuntime.create({parent:stage,focusTarget:stage,renderScale:1,actorSmoothing:false,onError:error=>{throw error;}});
+      const getContext=HTMLCanvasElement.prototype.getContext,contexts=new Set();
+      HTMLCanvasElement.prototype.getContext=function(kind,...args){
+        const context=getContext.call(this,kind,...args);
+        if(context&&/webgl/i.test(kind))contexts.add(context);
+        return context;
+      };
+      try{runtime=await PhaserRuntime.create({parent:stage,focusTarget:stage,renderScale:1,actorSmoothing:false,onError:error=>{throw error;}});}
+      finally{HTMLCanvasElement.prototype.getContext=getContext;}
+      assert(contexts.size===1&&runtime.ui.scene.game===runtime.game,'界面和游戏未共用唯一的 WebGL 上下文');
       runtime.start({phase:'map',exploration(){},battle(){}});
       await until(()=>runtime.exploration.clock.time>runtime.battle.clock.time,'探索时钟没有推进');
       assert(runtime.game.renderer.type===Phaser.WEBGL,'没有使用正式 WebGL 渲染器');

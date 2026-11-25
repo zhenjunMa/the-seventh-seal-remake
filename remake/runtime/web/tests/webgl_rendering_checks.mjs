@@ -17,6 +17,27 @@ export async function checkWebglRendering(runtime,record){
   runtime.setPhase('battle-active');const surface=runtime.battle.surface;
   const paint=(top=[50,90,140],bottom=top)=>{surface.beginFrame();surface.fillStyle=`rgb(${top})`;surface.fillRect(0,0,640,240);surface.fillStyle=`rgb(${bottom})`;surface.fillRect(0,240,640,240);surface.endFrame();};
   paint();runtime.flush();assert(near(pixel(runtime.game.renderer,20,20),[50,90,140,255]),'WebGL 基础颜色错误');
+  const actorInk=Object.fromEntries([['first','#f00'],['second','#0f0']].map(([id,color])=>{
+    const source=document.createElement('canvas');source.width=source.height=4;
+    const ctx=source.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,4,4);
+    return [id,source];
+  }));
+  let actorDraws=0;
+  const paintActors=ids=>{
+    surface.beginFrame({actorOwner:'retained-fixture'});
+    for(const id of ids)surface.retainActor(id,[actorInk[id]],()=>{actorDraws++;surface.drawImage(actorInk[id],20,20,12,12);});
+    surface.endFrame();runtime.flush();
+  };
+  paintActors(['first','second']);
+  const firstActor=surface.actors.get('first').drawn[0];
+  assert(near(pixel(runtime.game.renderer,23,23),[0,255,0,255]),'角色初始遮挡顺序错误');
+  paintActors(['second','first']);
+  assert(actorDraws===2&&surface.actors.get('first').drawn[0]===firstActor&&
+    near(pixel(runtime.game.renderer,23,23),[255,0,0,255]),'角色改变顺序时没有复用对象或保持遮挡');
+  paintActors(['second']);assert(!firstActor.visible,'本帧缺席的角色仍在绘制');
+  paintActors(['second','first']);assert(firstActor.visible&&actorDraws===2,'重新显现的角色没有复用');
+  surface.beginFrame();surface.endFrame();assert(!surface.actors.size&&!firstActor.scene,'退出战斗后仍持有角色对象');
+  record('战斗角色：按 ID 复用、深度换序、隐藏复现和退出清理通过');
   //034 CHR12/action3:5130D0 case0, mask7, default step2.52B2FD
   // subtracts each RGB565 channel separately, without darkening the foreground.
   const dim=document.createElement('canvas');dim.width=4;dim.height=4;
@@ -156,12 +177,12 @@ export async function checkWebglRendering(runtime,record){
   const context=drawingContext(plane);context.fillStyle='#123456';context.fillRect(0,0,640,480);
   const glyph=document.createElement('canvas');glyph.width=4;glyph.height=4;glyph.style.cssText='position:absolute;left:100px;top:80px;width:4px;height:4px';
   glyph.getContext('2d').fillStyle='#00ff00';glyph.getContext('2d').fillRect(0,0,4,4);registerGlyph(glyph);panel.append(glyph);
-  await until(()=>runtime.ui.visible?.length===2,'共享界面合成器没有收集可见平面');await frame();flush(runtime.ui.game);
-  assert(near(pixel(runtime.ui.game.renderer,20,20),[18,52,86,255]),'界面主平面位置／颜色错误');
-  assert(near(pixel(runtime.ui.game.renderer,101,81),[0,255,0,255]),'字形纹理没有对齐 DOM 位置');
+  await until(()=>runtime.ui.visible?.length===2,'共享界面合成器没有收集可见平面');await frame();flush(runtime.game);
+  assert(near(pixel(runtime.game.renderer,20,20),[18,52,86,255]),'界面主平面位置／颜色错误');
+  assert(near(pixel(runtime.game.renderer,101,81),[0,255,0,255]),'字形纹理没有对齐 DOM 位置');
   assert(rasterRequests===0,'正式界面平面意外取得 Canvas 2D 上下文');
-  panel.hidden=true;await until(()=>runtime.ui.canvas.style.display==='none','关闭界面后 GPU 输出没有隐藏');panel.remove();stage.style.position=oldPosition;
-  record('共享界面：主平面／缓存字形定位、显隐与独立 WebGL 输出通过');
+  panel.hidden=true;await until(()=>runtime.ui.visible.length===0,'关闭界面后 GPU 输出没有隐藏');panel.remove();stage.style.position=oldPosition;
+  record('共享界面：主平面／缓存字形定位、显隐与主 WebGL 输出通过');
   const ext=runtime.game.renderer.gl.getExtension('WEBGL_lose_context');
   if(ext){ext.loseContext();await until(()=>runtime.pauseReasons.has('webgl-main'),'上下文丢失没有暂停游戏');const held=runtime.battle.clock.time;
     await frame();await frame();assert(runtime.battle.clock.time===held,'上下文丢失期间战斗仍在推进');ext.restoreContext();

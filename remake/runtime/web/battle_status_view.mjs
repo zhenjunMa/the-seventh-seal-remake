@@ -52,9 +52,9 @@ export function visibleBattleStatuses(actor, data) {
 }
 
 export function drawBattleStatuses(ctx, images, data, entries, scale, headOffset = 0) {
-  for (const {actor, role, slot, alpha} of entries) {
+  for (const {actor, role, slot, alpha, statuses} of entries) {
     if (alpha <= 0) continue;
-    for (const {effect, frame} of visibleBattleStatuses(actor, data)) {
+    for (const {effect, frame} of statuses??visibleBattleStatuses(actor, data)) {
       const width = effect.frame_width, height = effect.frame_height;
       const x = slot[0] - effect.anchor.x * scale;
       const headHeight = effect.above_head ? (role.cursor_height_raw ?? 0) + headOffset : 0;

@@ -19,3 +19,6 @@
 .fullscreen-controls button{flex:none;padding:5px 9px;font-size:11px}
 
 .game-controls>div{flex-wrap:wrap}.game-controls #fontToggle{white-space:nowrap}
+
+/* Phaser draws the fitted pixel plane. DOM controls and video stay above it. */
+[data-phaser-ui] :is(.party-menu,.save-menu,.scene-loading,.startup-screen,.startup-viewport,.world-map-panel,#openingShade){background:transparent}

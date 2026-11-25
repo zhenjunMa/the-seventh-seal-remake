@@ -136,26 +136,27 @@ export async function checkTextSmoothing(runtime,record){
   surface.beginFrame();surface.drawImage(raw,40,30);surface.endFrame();assert(!surface.pools.sprite[0].smoothText,'对象池把字体平滑传给了普通图片');
   record('位图文字：正式统一绘字入口、主画面开关、缓存复用与对象池分类通过');
 
-  const panel=document.createElement('div');panel.className='operation-frame';panel.style.cssText='position:relative;width:640px;height:480px;z-index:80';
+  const host=runtime.parent,previousPosition=host.style.position;host.style.position='relative';
+  const panel=document.createElement('div');panel.className='operation-frame';panel.style.cssText='position:absolute;left:0;top:0;width:640px;height:480px;transform:none;z-index:80';
   const plane=bitmap(640,480),future=document.createElement('canvas');
-  panel.append(plane,future);runtime.parent.parentElement.append(panel);
+  panel.append(plane,future);host.append(panel);
   try{
     const context=drawingContext(plane);context.fillStyle='#243539';context.fillRect(0,0,640,480);
     text.paint(future,'文文',{...options,font:'futureFont'});Object.assign(future.style,{position:'absolute',left:'40px',top:'30px'});
     runtime.ui.invalidate(true);runtime.ui.update();
-    assert(runtime.ui.canvas.width===1920&&runtime.ui.canvas.height===1440,'界面文字仍画在低分辨率画布上');
-    const drawUi=enabled=>{runtime.setActorSmoothing(enabled);runtime.ui.update();return flush(runtime.ui.game);};
+    assert(runtime.canvas.width===1920&&runtime.canvas.height===1440,'界面文字仍画在低分辨率画布上');
+    const drawUi=enabled=>{runtime.setActorSmoothing(enabled);runtime.ui.update();return flush(runtime.game);};
     const uiPlain=drawUi(false),uiSmooth=drawUi(true),uiUploads=runtime.ui.surface.textures.snapshot().uploads;
     assert(!same(uiPlain,uiSmooth),'共享界面文字没有随同一个平滑开关改变');
     assert(same(uiPlain,drawUi(false)),'缓存界面文字关闭平滑后没有恢复');
     assert(runtime.ui.surface.textures.snapshot().uploads===uiUploads,'界面开关重新上传了字形');
     for(const scale of [2,1,3]){
-      runtime.fixedRenderScale=scale;runtime.resize();runtime.ui.update();flush(runtime.ui.game);
-      assert(runtime.ui.canvas.width===640*scale&&runtime.ui.canvas.height===480*scale,'界面分辨率没有跟随主画面');
+      runtime.fixedRenderScale=scale;runtime.resize();runtime.ui.update();flush(runtime.game);
+      assert(runtime.canvas.width===640*scale&&runtime.canvas.height===480*scale,'界面分辨率没有跟随主画面');
       const point=runtime.ui.scene.cameras.main.getWorldPoint(320*scale,240*scale);
       assert(Math.abs(point.x-320)<.01&&Math.abs(point.y-240)<.01,'字体分辨率切换改变了逻辑坐标');
     }
-    assert(runtime.ui.game.renderer.gl.getError()===0,'字体平滑污染了界面 WebGL 状态');
+    assert(runtime.game.renderer.gl.getError()===0,'字体平滑污染了界面 WebGL 状态');
     record('共享界面：新增字库自动平滑、同一开关即时切换、缓存零上传与 1～3 倍分辨率通过');
-  }finally{panel.remove();runtime.ui.invalidate(true);runtime.ui.update();runtime.setActorSmoothing(false);}
+  }finally{panel.remove();host.style.position=previousPosition;runtime.ui.invalidate(true);runtime.ui.update();runtime.setActorSmoothing(false);}
 }

@@ -1,7 +1,7 @@
 import {explorationScene} from './scenes/exploration_scene.mjs';
 import {battleScene} from './scenes/battle_scene.mjs';
 import {ActionClock} from './components/action_clock.mjs';
-import {InterfaceCompositor} from './rendering/interface_compositor.mjs';
+import {interfaceScene} from './rendering/interface_compositor.mjs';
 import {transitionScene} from './rendering/battle_transition.mjs';
 import {preparePixelPipeline} from './rendering/pixel_sprite.mjs';
 import {characterPipeline,XBR_PIPELINE} from './rendering/xbr_pipeline.mjs';
@@ -21,7 +21,7 @@ export class PhaserRuntime {
     const runtime=this;
     class RuntimeScene extends Phaser.Scene {
       constructor(){super({key:'runtime',active:true});}
-      update(now,delta){runtime.ui?.maintain();runtime.updateInterface(now,delta);}
+      update(now,delta){runtime.updateInterface(now,delta);}
     }
     this.ready=new Promise((resolve,reject)=>{
       this.game=new Phaser.Game({
@@ -32,7 +32,7 @@ export class PhaserRuntime {
         // native cue selection. Do not install competing keyboard/audio systems.
         input:{keyboard:false,mouse:false,touch:false,gamepad:false},
         scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},
-        scene:[RuntimeScene,explorationScene(Phaser,this),battleScene(Phaser,this),transitionScene(Phaser,this)],
+        scene:[RuntimeScene,explorationScene(Phaser,this),battleScene(Phaser,this),interfaceScene(Phaser,this),transitionScene(Phaser,this)],
         callbacks:{postBoot:game=>game.events.once(Phaser.Core.Events.POST_STEP,()=>{
           try{
             this.exploration=game.scene.getScene('exploration');this.battle=game.scene.getScene('battle');
@@ -61,7 +61,7 @@ export class PhaserRuntime {
               if(document.hidden)this.pause('visibility');else this.resume('visibility');
             },options);
             if(document.hidden)this.pause('visibility');
-            this.ui=new InterfaceCompositor(this);this.syncScenes();this.ui.ready.then(()=>resolve(this),reject);
+            this.syncScenes();resolve(this);
           }catch(error){reject(error);}
         })}
       });
@@ -162,11 +162,8 @@ export class PhaserRuntime {
   }
   setActorSmoothing(enabled,{persist=false}={}){
     this.actorSmoothing=Boolean(enabled);
-    for(const game of [this.game,this.ui?.game]){
-      const pipeline=game?.renderer?.pipelines?.get(XBR_PIPELINE);
-      if(pipeline){pipeline.flush();pipeline.enabled=this.actorSmoothing;}
-    }
-    this.ui?.invalidate();
+    const pipeline=this.game?.renderer?.pipelines?.get(XBR_PIPELINE);
+    if(pipeline){pipeline.flush();pipeline.enabled=this.actorSmoothing;}
     if(persist)try{localStorage.setItem('seal:actor-smoothing',enabled?'on':'off');}catch{/* Session toggle still works. */}
     return this.actorSmoothing;
   }
@@ -176,7 +173,7 @@ export class PhaserRuntime {
       this.renderScale=scale;this.game.scale.setGameSize(640*scale,480*scale);
       for(const [camera,view]of this.cameraViews)this.configureCamera(camera,view);
     }
-    this.game?.scale?.refresh();this.ui?.resize();this.ui?.invalidate(true);
+    this.game?.scale?.refresh();this.ui?.invalidate(true);
   }
   captureInterface(root){return this.ui.capture(root);}
   captureTexture(source='exploration',{objects=null,onDestroy=null}={}){
@@ -191,7 +188,7 @@ export class PhaserRuntime {
   }
   // Render current display lists without advancing the game clock or world.
   // Used for synchronous transition captures; normal frames render in Phaser.
-  flush(){const renderer=this.game.renderer;renderer.preRender();this.game.scene.render(renderer);renderer.postRender();}
+  flush(){this.ui?.update();const renderer=this.game.renderer;renderer.preRender();this.game.scene.render(renderer);renderer.postRender();}
   capture(source,target){
     const previous=this.mode;
     try{
@@ -203,10 +200,15 @@ export class PhaserRuntime {
       return target;
     }finally{this.setMode(previous);}
   }
-  snapshot(){return {version:this.game.config.gameVersion,phaser:globalThis.Phaser.VERSION,renderer:'WEBGL',scene:this.mode,interface:this.ui?.snapshot(),
-    phase:this.phase,paused:this.paused,renderScale:this.renderScale,actorSmoothing:this.actorSmoothing,
-    scenes:Object.fromEntries(['exploration','battle'].map(key=>[key,{active:this[key].sys.isActive(),visible:this[key].sys.isVisible(),sleeping:this[key].sys.isSleeping(),paused:this[key].sys.isPaused(),time:this[key].clock.time}])),
-    mapActors:this.exploration.actors.size,battleObjects:Object.fromEntries(Object.entries(this.battle.surface.pools).map(([key,pool])=>[key,pool.length]))};}
+  snapshot(){
+    const {pools,actors}=this.battle.surface;
+    const battleObjects=Object.fromEntries(Object.entries(pools).map(([key,pool])=>[key,pool.length]));
+    for(const actor of actors.values())for(const [key,pool] of Object.entries(actor.pools))battleObjects[key]+=pool.length;
+    return {version:this.game.config.gameVersion,phaser:globalThis.Phaser.VERSION,renderer:'WEBGL',scene:this.mode,interface:this.ui?.snapshot(),
+      phase:this.phase,paused:this.paused,renderScale:this.renderScale,actorSmoothing:this.actorSmoothing,
+      scenes:Object.fromEntries(['exploration','battle'].map(key=>[key,{active:this[key].sys.isActive(),visible:this[key].sys.isVisible(),sleeping:this[key].sys.isSleeping(),paused:this[key].sys.isPaused(),time:this[key].clock.time}])),
+      mapActors:this.exploration.actors.size,battleActors:actors.size,battleObjects};
+  }
   destroy(){
     if(this.destroyed)return;
     this.destroyed=true;this.started=false;this.listeners.abort();
