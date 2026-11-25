@@ -83,7 +83,7 @@ function weaponForgeTarget(world,item){
   // Original 0x4397F0 spends the materials and overwrites the weapon slot.
   // Guard completed stages before spending, using the equipped weapon in old saves too.
   const blockedReason=currentId===item.id||stage>0&&weaponForgeStage(currentId)>=stage?
-    '当前武器已达到此锻造阶段。':null;
+    '当前武器已完成此锻造阶段。':null;
   return {roleId:role.id,blockedReason};
 }
 
