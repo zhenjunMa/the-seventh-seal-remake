@@ -10,7 +10,10 @@ import {nativeChestAnimation} from '../core/exploration/native_map_chests.mjs';
 import {captureMapNpcState} from '../core/exploration/map_npc_state.mjs';
 import {mapInteractionDirection} from '../core/exploration/map_interaction.mjs';
 import {mapActorPosition} from '../core/exploration/movement.mjs';
-import {loadEncounterMap} from '../core/exploration/encounters.mjs';
+import {initialEncounterState,loadEncounterMap} from '../core/exploration/encounters.mjs';
+import {createNativeRng} from '../core/battle/combat_rules.mjs';
+import {raiseRoleToLevel} from '../core/battle/battle_rewards.mjs';
+import {learnEligiblePartySkills} from '../core/battle/battle_skill_growth.mjs';
 import {nativeScriptedBattle} from '../core/battle/scripted_battle.mjs';
 import {initializeMapSequence} from '../core/exploration/map_stage.mjs';
 
@@ -175,6 +178,29 @@ export function createStoryController({state, actions, $, canvas, ctx}) {
     if(definition)return definition.name;
     return (state.chapterResources?.npcs_by_map?.[mapId]??[]).find(npc=>npc.speaker_slot_one_based===record.speaker)?.name??'';
   }
+  async function chapterBattle({group,draft,playback,signal=playback?.signal}){
+    // The altar's flag 23:1 skips Jute's return when Franco was recruited in Float City.
+    if(group.map_id==='M17030-2'&&group.source.record_id===31&&!(draft.flags[23]&1)){
+      const index=draft.party.findIndex(role=>role.id==='005');
+      const allies=draft.party.filter(role=>role.id!=='005');
+      if(index<0||allies.length!==3)throw new Error('朱特分支的最终战阵容无效');
+      const target=Math.floor(allies.reduce((sum,role)=>sum+role.level,0)/allies.length);
+      const jute=draft.party[index];
+      if(jute.level<target){
+        draft.encounters??=initialEncounterState(draft.party);
+        const rng=createNativeRng(draft.encounters.rng_state);
+        const role=raiseRoleToLevel(jute,target,state.partyRewards,rng);
+        draft.party[index]=learnEligiblePartySkills({role,source_role:state.partySkills.roles['005']}).role;
+        draft.encounters.rng_state=rng.state;
+      }
+      const message=jute.level<target?`朱特已从 ${jute.level} 级升至 ${target} 级。`:'';
+      const prepared=await actions.openBattlePreparation({draft,signal,message});
+      if(playback?.paused)await playback.ready();
+      signal?.throwIfAborted();
+      Object.assign(draft,prepared);
+    }
+    return actions.startScriptedBattle({group,draft,playback,signal});
+  }
   async function animateChapter({program,mapId,draft,runTlk,joinActor,leaveActor,flagCommand,objectCommand,playback,signal}){
     signal??=playback?.signal;
     const previous={scene:state.scenes.current,view:state.scenes.captureView?.(),shadeHidden:$('openingShade').hidden,shadeOpacity:$('openingShade').style.opacity,
@@ -299,7 +325,10 @@ export function createStoryController({state, actions, $, canvas, ctx}) {
           ?'机关已启动。':'宝箱已打开。'):'可以继续探索。');
       if(result.save_requested)await actions.openSaveCrystal();
       if(result.world_map_requested)state.worldMap.open(result.world_map_requested.area);
-    }catch(error){if(error.gameOverPolicy)await actions.presentGameOver(error.gameOverPolicy);else actions.status(error.message,true);}
+    }catch(error){
+      if(error.name==='AbortError')return;
+      if(error.gameOverPolicy)await actions.presentGameOver(error.gameOverPolicy);else actions.status(error.message,true);
+    }
     finally{
       if((conversation||args.objectIndex!==undefined)&&state.scenes.phase==='event')state.scenes.setPhase('map');
       canvas.focus({preventScroll:true});
@@ -423,5 +452,5 @@ export function createStoryController({state, actions, $, canvas, ctx}) {
       // complete event releases it in playStory, after the world/view commit.
     }finally{if(!completed)state.objectPreview=null;}
   }
-  return {storyPresentation:presentation,playStory,cancelStoryPlayback,say, clearDialogue, chooseChapter, chooseDialogue, advanceDialogue, dialogueKey, dialogueKeyUp, releaseDialogueKeys, interact, chapterSpeaker, animateChapter, transferChapter, runChapter, enterMap, animateObjectInteraction, animateChapterObject};
+  return {storyPresentation:presentation,playStory,cancelStoryPlayback,say, clearDialogue, chooseChapter, chooseDialogue, advanceDialogue, dialogueKey, dialogueKeyUp, releaseDialogueKeys, interact, chapterSpeaker, chapterBattle, animateChapter, transferChapter, runChapter, enterMap, animateObjectInteraction, animateChapterObject};
 }

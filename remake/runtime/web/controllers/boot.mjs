@@ -267,19 +267,19 @@ export function createBootController({state, actions, $, canvas}) {
       onWeaponSelect:instanceId=>{if(state.menuContext)state.menuContext.crystalInstanceId=instanceId;},
       onWeaponConfirm:(instanceId,index)=>actions.changeWeaponSocket(index,instanceId),
       onWeaponUnequip:index=>actions.changeWeaponSocket(index,null),
-      onWeaponActorChange:direction=>{if(!state.menuContext)return;const roles=state.world.value.party,index=roles.findIndex(role=>role.id===$('menuActor').value);$('menuActor').value=roles[(index+direction+roles.length)%roles.length].id;state.menuContext.socketIndex=0;state.menuContext.crystalInstanceId=null;actions.refreshPartyMenu();state.operationMenu.weaponView.focused=true;state.operationMenu.weaponView.paintSockets();state.operationMenu.weaponView.infoSocket();state.operationMenu.focusGroup('content');},
+      onWeaponActorChange:direction=>{if(!state.menuContext)return;const roles=actions.menuWorld().value.party,index=roles.findIndex(role=>role.id===$('menuActor').value);$('menuActor').value=roles[(index+direction+roles.length)%roles.length].id;state.menuContext.socketIndex=0;state.menuContext.crystalInstanceId=null;actions.refreshPartyMenu();state.operationMenu.weaponView.focused=true;state.operationMenu.weaponView.paintSockets();state.operationMenu.weaponView.infoSocket();state.operationMenu.focusGroup('content');},
       onFormationExchange:(first,second)=>menuTransaction(()=>actions.changePartyFormation(first,second)),
       onSystemSetting:(kind,channel,value)=>{if(kind==='cursor')state.menuSettings.setBattleCursor(value);else if(kind==='volume')state.audio.setChannelVolume(channel,value);else state.audio.setChannelMuted(channel,value);$('audioMuted').checked=state.audio.snapshot().muted;$('audioVolume').value=String(Math.round(state.audio.snapshot().volume*100));state.operationMenu.system.render(state.audio.snapshot().channels,state.menuSettings.snapshot().battleCursor);},
-      onSystemExit:()=>{actions.closePartyMenu();actions.showTitle({allowResume:true});actions.log({type:'operation-exit-to-title'});},
+      onSystemExit:actions.guarded(actions.exitOperationMenu),
       onActor:(roleId,confirm)=>{if(!state.menuContext)return;$('menuActor').value=roleId;state.operationMenu.mainCommitted=true;state.operationMenu.subCommitted=true;if(!confirm&&state.menuContext.page==='roster'&&!state.menuContext.selectionPage)actions.showOperationPage('choose-status');else if(!confirm&&state.menuContext.page!=='roster')actions.refreshPartyMenu();if(confirm){const page=state.menuContext.selectionPage??'status';actions.showOperationPage(page);state.operationMenu.frame.focus();state.operationMenu.mode='content';if(['equipment','weapon'].includes(page))state.operationMenu.focusGroup('content');}},
       onItemSelect:instanceId=>actions.selectMenuItem(instanceId,{showInfo:true}),
-      onItemConfirm:()=>{if(!state.menuContext)return;if($('menuUseItem').disabled){$('menuMessage').textContent='此物品当前无法使用。';state.menuFeedback?.reject();return;}const actors=state.menuContext.combat?actions.battleMenuState().actors:createPartyActors(state.world.snapshot(),state.partyCombat,{},state.itemData);state.operationMenu.itemTargets(actors,$('menuActor').value);},
+      onItemConfirm:()=>{if(!state.menuContext)return;if($('menuUseItem').disabled){$('menuMessage').textContent='此物品当前无法使用。';state.menuFeedback?.reject();return;}const actors=state.menuContext.combat?actions.battleMenuState().actors:createPartyActors(actions.menuWorld().value,state.partyCombat,{},state.itemData);state.operationMenu.itemTargets(actors,$('menuActor').value);},
       onItemTarget:async roleId=>{
         if(!state.menuContext)return;const context=state.menuContext;
         $('menuActor').value=roleId;actions.refreshPartyMenu();await $('menuUseItem').onclick();
         if(state.menuContext!==context)return;
         if(!context.combat&&!$('menuUseItem').disabled){
-          state.operationMenu.itemTargets(createPartyActors(state.world.snapshot(),state.partyCombat,{},state.itemData),roleId);
+          state.operationMenu.itemTargets(createPartyActors(actions.menuWorld().value,state.partyCombat,{},state.itemData),roleId);
         }else{$('menuItemTargets').hidden=true;state.operationMenu.focusGroup('content');}
       },
       onSlot:actions.selectEquipmentSlot,
@@ -297,7 +297,7 @@ export function createBootController({state, actions, $, canvas}) {
       choose:actions.chooseChapter,service:actions.openNativeService,
       sound:({token,signal})=>{signal?.throwIfAborted();return state.audio.playClip(audioManifest.native_sound_tokens[token]);},
       say:({mapId,record,signal})=>actions.say(actions.chapterSpeaker(mapId,record),record.text_raw,record.style,{mapId,record,signal}),
-      animate:actions.animateChapter,transfer:actions.transferChapter,battle:actions.startScriptedBattle,objectInteraction:actions.animateObjectInteraction,objectAnimation:actions.animateChapterObject,log: actions.log,setPhase:phase=>state.scenes.setPhase(phase)});
+      animate:actions.animateChapter,transfer:actions.transferChapter,battle:actions.chapterBattle,objectInteraction:actions.animateObjectInteraction,objectAnimation:actions.animateChapterObject,log: actions.log,setPhase:phase=>state.scenes.setPhase(phase)});
     state.worldMap=new WorldMapController({world: state.world,data:worldMapData,
       prepare:async (destination,{onProgress}={})=>{const draft=state.world.snapshot();delete draft.map_npc_state;const scene=await actions.prepareMap(destination.map_id,{world:draft,onProgress}),location=worldMapEntry(scene,destination,state.chapterStory);
         actions.validateEntry(scene,location);await actions.prepareMapView(scene,{...draft,location});return {scene,location};},

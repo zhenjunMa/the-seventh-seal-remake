@@ -31,6 +31,16 @@ export function createSessionController({state, actions, $, canvas, ctx,completi
     state.startupView.showMenu({allowResume});
     actions.status(allowResume?'左右选择，空格确认；离开选项可继续当前游戏。':'左右选择，空格确认，Esc返回上一层。');
   }
+  async function exitOperationMenu(){
+    const context=state.menuContext;
+    if(!context)return;
+    if(context.preparation){
+      if(state.storyPlayback?.signal.aborted)return;
+      await actions.cancelStoryPlayback();
+    }else actions.closePartyMenu();
+    showTitle({allowResume:!context.preparation});
+    actions.log({type:'operation-exit-to-title'});
+  }
   function finishStoryCompletion(){
     const ticket=state.pendingStoryCompletion;if(!ticket)return false;
     if(state.world!==ticket.world||state.scenes.request!==ticket.sceneRequest){state.pendingStoryCompletion=null;return false;}
@@ -174,5 +184,5 @@ export function createSessionController({state, actions, $, canvas, ctx,completi
     $('gameOver').hidden=true;showTitle();actions.status('全队倒下。请载入已保存的进度，或开始新游戏。');
     actions.log({type:'game-over',policy,movie,playback_error:playbackError});
   }
-  return {showTitle, finishStoryCompletion,resumeExploration, beginOpening, restore, openSaveCrystal,openSaveMenu,closeSaveMenu,selectSaveSlot, presentGameOver,gameOverKey};
+  return {showTitle, exitOperationMenu, finishStoryCompletion,resumeExploration, beginOpening, restore, openSaveCrystal,openSaveMenu,closeSaveMenu,selectSaveSlot, presentGameOver,gameOverKey};
 }

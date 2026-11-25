@@ -154,13 +154,13 @@ export function nativeExperienceEligibility(actor) {
   return actor.immune_raw===0 && actor.state_raw!==11 && !blocked && actor.hp.current>0;
 }
 
-export function applyExperience(role, amount, data, rng, trace) {
+export function applyExperience(role, amount, data, rng, trace, {levelLimit=99} = {}) {
   const next = copy(role), b = progressHeaderForRole(role, data), oldLevel = get(b,0x24);
   const beforeTotal=get(b,0x28),beforeNext=get(b,0x2c),levels=[],notifications=[];
   integer(amount, '发放经验');
   put(b,0x28,get(b,0x28)+amount);
   // 0x50E070 consumes the row's pending amount, so applying it again adds zero.
-  while (get(b,0x24) < 99 && get(b,0x28) >= get(b,0x2c) && amount !== 0) {
+  while (get(b,0x24) < levelLimit && get(b,0x28) >= get(b,0x2c) && amount !== 0) {
     const gainedAt=Math.max(1,get(b,0x2c)-beforeTotal),before={level:get(b,0x24),hp_maximum:get(b,0x34),mp_maximum:get(b,0x3c),attack:get(b,0x44),defense:get(b,0x4c),speed:get(b,0x5c)};
     const level = get(b,0x24)+1, row = data.tables.growth_rows[get(b,0x60)]; requireValue(row, '角色成长行未支持');
     put(b,0x24,level);
@@ -184,6 +184,19 @@ export function applyExperience(role, amount, data, rng, trace) {
   return {role:next,notifications,summary:{role_id:role.id,experience:amount,level_before:oldLevel,level_after:next.level,
     before_total_experience:beforeTotal,before_next_level_experience:beforeNext,levels,
     total_experience:get(b,0x28),next_level_experience:get(b,0x2c),experience_remaining_raw:get(b,0x64)}};
+}
+
+export function raiseRoleToLevel(role, targetLevel, data, rng) {
+  integer(targetLevel, '目标等级', 99);
+  const trace = [];
+  while (role.level < targetLevel) {
+    const header = progressHeaderForRole(role, data);
+    const amount = Math.max(1, get(header, 0x2c) - get(header, 0x28));
+    const next = applyExperience(role, amount, data, rng, trace, {levelLimit: targetLevel}).role;
+    requireValue(next.level > role.level, '角色成长未达到下一等级');
+    role = next;
+  }
+  return role;
 }
 
 function addItem(inventory, item, battleId, sequence) {

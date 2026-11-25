@@ -66,15 +66,15 @@ export function createInputController({state, actions, $, canvas, ctx}) {
     $('menuSkill').onchange=actions.refreshMenuSkill;$('menuSkillTarget').onchange=actions.refreshMenuSkill;
     $('menuEditShortcut').textContent='快捷设置（前三槽）';$('menuEditShortcut').onclick=actions.editSkillShortcuts;
     $('menuShortcutCancel').onclick=()=>{$('menuShortcutEditor').hidden=true;};
-    $('menuShortcutSave').onclick=actions.menuOperation(()=>{const roleId=$('menuActor').value,indices=[1,2,3].map(n=>Number($('menuShortcut'+n).value));changeSkillShortcuts(state.world,effectiveSkillSource(state.partySkills,state.world.value),{roleId,indices});$('menuShortcutEditor').hidden=true;actions.log({type:'skill-shortcuts-changed',role_id:roleId,indices});return '快捷技能已设置，下一场战斗按此顺序显示。';});
-    $('menuFieldSkill').onclick=actions.menuOperation(()=>{const casterId=$('menuActor').value,targetId=$('menuSkillTarget').value,index=Number($('menuSkill').value),skill=availableFieldSkills(state.world.value,state.menuContext.configured.party_skills,casterId).find(s=>s.original_skill_index===index);if(!skill)throw new Error('此技能不能在战斗外使用');return actions.useFieldTechnique({casterId,targetId,skillId:skill.id}).message;});
+    $('menuShortcutSave').onclick=actions.menuOperation(()=>{const roleId=$('menuActor').value,indices=[1,2,3].map(n=>Number($('menuShortcut'+n).value));changeSkillShortcuts(actions.menuWorld(),effectiveSkillSource(state.partySkills,actions.menuWorld().value),{roleId,indices});$('menuShortcutEditor').hidden=true;actions.log({type:'skill-shortcuts-changed',role_id:roleId,indices});return '快捷技能已设置，下一场战斗按此顺序显示。';});
+    $('menuFieldSkill').onclick=actions.menuOperation(()=>{const casterId=$('menuActor').value,targetId=$('menuSkillTarget').value,index=Number($('menuSkill').value),skill=availableFieldSkills(actions.menuWorld().value,state.menuContext.configured.party_skills,casterId).find(s=>s.original_skill_index===index);if(!skill)throw new Error('此技能不能在战斗外使用');return actions.useFieldTechnique({casterId,targetId,skillId:skill.id}).message;});
     $('menuUseItem').onclick=actions.menuOperation(async()=>{
       const instanceId=$('menuItem').value,targetId=$('menuActor').value;
       if(state.menuContext.combat){actions.closePartyMenu();await actions.chooseBattleItem(instanceId,targetId);return;}
-      const result=useWorldItem(state.world,state.partyCombat,state.itemData,{instanceId,targetId,playTimeMs:actions.currentPlayTime()});actions.buildHud();actions.log({type:'world-item-used',target_id:targetId,name:result.name,changes:result.changes});return `${result.name}已使用。`;
+      const result=useWorldItem(actions.menuWorld(),state.partyCombat,state.itemData,{instanceId,targetId,playTimeMs:actions.currentPlayTime()});actions.refreshMenuHud();actions.log({type:'world-item-used',target_id:targetId,name:result.name,changes:result.changes});return `${result.name}已使用。`;
     });
-    $('menuEquip').onclick=actions.menuOperation(()=>{changeEquipment(state.world,state.partyCombat,state.itemData,{roleId:$('menuActor').value,slotId:$('menuSlot').value,instanceId:$('menuEquipment').value});actions.buildHud();actions.log({type:'equipment-changed',role_id:$('menuActor').value,slot_id:$('menuSlot').value});return '装备已更换。';});
-    $('menuUnequip').onclick=actions.menuOperation(()=>{changeEquipment(state.world,state.partyCombat,state.itemData,{roleId:$('menuActor').value,slotId:$('menuSlot').value});actions.buildHud();return '装备已卸下。';});
+    $('menuEquip').onclick=actions.menuOperation(()=>{changeEquipment(actions.menuWorld(),state.partyCombat,state.itemData,{roleId:$('menuActor').value,slotId:$('menuSlot').value,instanceId:$('menuEquipment').value});actions.refreshMenuHud();actions.log({type:'equipment-changed',role_id:$('menuActor').value,slot_id:$('menuSlot').value});return '装备已更换。';});
+    $('menuUnequip').onclick=actions.menuOperation(()=>{changeEquipment(actions.menuWorld(),state.partyCombat,state.itemData,{roleId:$('menuActor').value,slotId:$('menuSlot').value});actions.refreshMenuHud();return '装备已卸下。';});
     $('newGame').onclick=actions.guarded(()=>actions.beginOpening());
     $('menuResume').onclick=actions.resumeExploration;
     $('battleOpen').onclick=actions.guarded(()=>actions.startBattle());
@@ -157,7 +157,7 @@ export function createInputController({state, actions, $, canvas, ctx}) {
       if(state.saveMenu?.key(key,event.repeat)){event.preventDefault();return;}
       if(['event','opening'].includes(state.scenes?.phase)&&actions.dialogueKey(key,event.repeat)){event.preventDefault();return;}
       if(state.worldMapView?.key(key,event.repeat)){event.preventDefault();return;}
-      if(state.menuContext){const kind=key==='Escape'?'cancel':key===' '?'confirm':key==='Tab'?'ignore':'select';const handle=()=>{if(key==='Escape'){if(!event.repeat&&($('partyMenu').hidden||state.operationMenu.escape()))actions.closePartyMenu();return true;}return state.operationMenu.key(key,event.repeat);};const handled=state.menuFeedback?state.menuFeedback.run(kind,handle,{repeat:event.repeat}):handle();if(handled)event.preventDefault();return;}
+      if(state.menuContext){const kind=key==='Escape'?'cancel':key===' '?'confirm':key==='Tab'?'ignore':'select';const handle=()=>{if(key==='Escape'){if(!event.repeat&&($('partyMenu').hidden?!state.menuContext.preparation:state.operationMenu.escape()))actions.closePartyMenu();return true;}return state.operationMenu.key(key,event.repeat);};const handled=state.menuFeedback?state.menuFeedback.run(kind,handle,{repeat:event.repeat}):handle();if(handled)event.preventDefault();return;}
       if(state.scenes?.phase.startsWith('battle-')){if(actions.battleKey(key,event.repeat))event.preventDefault();return;}
       if(state.scenes?.phase!=='map')return;
       if (key === 'Escape') {

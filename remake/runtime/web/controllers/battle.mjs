@@ -177,7 +177,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
     fieldEnemyWarm?.warm.release();fieldEnemyWarm=null;
   }
   function warmBattleEntry({pool=null,poolId=null,testing=false}={}){
-    const roles=host.world.value.party.map(role=>role.id);
+    const roles=(testing?host.menu.world():host.world).value.party.map(role=>role.id);
     if(!testing){
       if(!pool)releaseFieldEnemyWarm();
       else if(!fieldEnemyWarm||fieldEnemyWarm.poolId!==poolId||fieldEnemyWarm.world!==host.world){
@@ -367,11 +367,12 @@ export function createBattleController({host, sessions = createBattleSessions()}
   // Field encounters and technique tests share resource preparation, transition,
   // HUD creation and entry. Only sample rules and the owning world differ.
   async function enterBattle({before,startedAt,group=null,encounterState=null,sampleMode=false,testSession=null}){
-    const frame=current(),testing=Boolean(testSession),mapWorld=host.world,revision=mapWorld.value.revision;
+    const frame=current(),testing=Boolean(testSession),mapWorld=host.world;
+    const sourceWorld=testSession?.menuWorld??mapWorld,revision=sourceWorld.value.revision;
     const isCurrent=()=>current()===frame&&host.world===mapWorld&&(!testing||current().skillTestSession===testSession);
     current().battlePresentationError=null;host.setPhase('battle-loading');
     await revealBattle(before,async signal=>{
-      let sample,rules,world=mapWorld;
+      let sample,rules,world=sourceWorld;
       if(host.engine?.clock)void warmBattleShared();
       const newParty=!sampleMode;
       await prepareBattleResources(testing?'skill-test':'battle',async(progress,measure)=>{
@@ -379,8 +380,8 @@ export function createBattleController({host, sessions = createBattleSessions()}
         const [configured,loadedRules]=await measure('configuration',()=>playbackTask(Promise.all([
           actions.readConfiguredData({sample:sampleMode,shared:true}),testing?rulesForTest():null]),signal));
         signal?.throwIfAborted();rules=loadedRules;current().itemData=configured.items;
-        if(!isCurrent()||mapWorld.value.revision!==revision)throw new Error('资源加载期间世界状态已变化');
-        if(testing)world=new WorldStore(mapWorld.snapshot(),mapWorld.mapIds);
+        if(!isCurrent()||sourceWorld.value.revision!==revision)throw new Error('资源加载期间世界状态已变化');
+        if(testing)world=new WorldStore(sourceWorld.snapshot(),sourceWorld.mapIds);
         else{current().battleSampleMode=sampleMode;if(newParty&&!group)throw new Error('请在野外行走遇敌。');}
         progress({completed:10,total:100});
         const scheduler={...configured.scheduler,policy:{...configured.scheduler.policy,commands:'Frame-driven charging with per-player buffered commands; input continues during charging and hit reactions, confirmation locks until action completion, and dispatch waits for execution readiness.'}};
@@ -399,13 +400,13 @@ export function createBattleController({host, sessions = createBattleSessions()}
         if(!testing&&group&&enemyWarm?.poolId===group.pool_source_map_id)view.preloadedEnemyImage=path=>enemyWarm.warm.image(path);
         view.setRoster(sample.actors,sample.skills);current().battle=createCombat(world,newParty,view);
         if(testing)testSession.battle=current().battle;
-        host.audio?.setScene({mapId:mapWorld.location.map_id,battle:true,stageId:testing?rules.stage.music_stage_id??'stage13.scn':group?.stage??null});
+        host.audio?.setScene({mapId:sourceWorld.location.map_id,battle:true,stageId:testing?rules.stage.music_stage_id??'stage13.scn':group?.stage??null});
         await measure('hud_assets',()=>prepareHud(newParty,{world,signal,showResultReport:!testing,
           onProgress:p=>progress({completed:(p.stage==='result'?95:85)+5*p.completed/p.total,total:100})}));
         signal?.throwIfAborted();progress({completed:100,total:100});
       });
       signal?.throwIfAborted();
-      if(!isCurrent()||mapWorld.value.revision!==revision)throw new Error('资源加载期间世界状态已变化');
+      if(!isCurrent()||sourceWorld.value.revision!==revision)throw new Error('资源加载期间世界状态已变化');
       if(!testing&&group)mapWorld.setEncounterState(encounterState);
       const rngSeed=testing?world.value.encounters?.rng_state??0x20261020:group?encounterState.rng_state:0x20261011;
       current().battleRng=createNativeRng(rngSeed);current().battleNatural=!testing&&Boolean(group);
@@ -502,13 +503,13 @@ export function createBattleController({host, sessions = createBattleSessions()}
   }
   async function startTechniqueTest(){
     if(current().skillTestSession||!host.menu.canTest())return;
-    const startedAt=performance.now();
+    const startedAt=performance.now(),mapWorld=host.world,menuWorld=host.menu.world();
     const before=host.battleTransition?(host.presentation.captureMenu()??captureTransition()):null;
     let ticket;
     try{ticket=host.menu.begin();}catch(error){before?.destroy?.();throw error;}
     const session=sessions.enter('skill-test',{
-      ticket,mapWorld:host.world,revision:host.world.value.revision,
-      returnView:host.presentation.captureReturn(),view:null,battle:null,returnPending:false,
+      ticket,mapWorld,menuWorld,revision:menuWorld.value.revision,
+      returnView:host.presentation.captureReturn({mapId:menuWorld.location.map_id}),view:null,battle:null,returnPending:false,
     });
     try{
       await enterBattle({before,startedAt,testSession:session});
@@ -549,13 +550,18 @@ export function createBattleController({host, sessions = createBattleSessions()}
       const session=current().skillTestSession;
       if(current().battle.state?.phase==='interrupted'){restoreTechniqueTest(session,'测试已中止');actions.status('测试已中止，未提交测试中的变化。');return;}
       try{
-        if(host.world!==session.mapWorld||host.world.value.revision!==session.revision)throw new Error('测试期间地图进度已变化，测试结果未覆盖新进度');
-        const result=current().battle.finish(),snapshot=current().battle.state,commit=commitSkillTestResources(host.world,snapshot,result,session.revision);
+        const world=session.menuWorld??session.mapWorld;
+        if(host.world!==session.mapWorld||world.value.revision!==session.revision)throw new Error('测试期间队伍进度已变化，测试结果未覆盖新进度');
+        const result=current().battle.finish(),snapshot=current().battle.state,commit=commitSkillTestResources(world,snapshot,result,session.revision);
         host.lastBattle={result,battle:snapshot};
         actions.log({type:'technique-test-returned',battle_id:result.battle_id,outcome:result.outcome,...commit});
         restoreTechniqueTest(session,'已返回技巧测试');
-        if(commit.changed){host.presentation.refreshExploration();actions.refreshPartyMenu();}
-        actions.status(commit.changed?'已返回技巧测试，道具消耗和恢复效果已保存。':'已返回技巧测试，地图进度保持原样。');return;
+        if(commit.changed){
+          if(world===session.mapWorld)host.presentation.refreshExploration();
+          actions.refreshPartyMenu();
+        }
+        actions.status(world!==session.mapWorld?'已返回战前整备。按 Esc 退出队伍菜单后进入最终战。':
+          commit.changed?'已返回技巧测试，道具消耗和恢复效果已保存。':'已返回技巧测试，地图进度保持原样。');return;
       }catch(error){restoreTechniqueTest(session,'测试已结束');throw error;}
     }
     const result=current().battle.finish(),snapshot=current().battle.state;

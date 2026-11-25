@@ -28,6 +28,7 @@ export function createBattleHost({state, actions, $, canvas, exploration, story}
     },
     menu: {
       canTest: () => state.menuContext && !state.menuContext.combat && state.scenes.phase === 'party-menu',
+      world: () => actions.menuWorld?.() ?? state.world,
       get nameCharset() { return state.operationMenu?.techniques?.supplement?.name_charset; },
       get textRenderer() { return state.operationMenu?.textRenderer; },
       settings: () => state.menuSettings?.snapshot() ?? {},
@@ -36,14 +37,14 @@ export function createBattleHost({state, actions, $, canvas, exploration, story}
       resume: ticket => actions.resumeTechniqueTestMenu(ticket),
     },
     presentation: {
-      captureReturn({phase = state.scenes.phase} = {}) {
+      captureReturn({phase = state.scenes.phase, mapId} = {}) {
         const map = exploration.capture(), dialogue = story.capture();
         return {
           restore({refresh = false} = {}) {
             map.restore();
             dialogue.restore();
             state.scenes.setPhase(phase);
-            state.audio?.setScene({mapId: state.world.location.map_id, battle: false});
+            state.audio?.setScene({mapId: mapId ?? state.world.location.map_id, battle: false});
             exploration.resize();
             if (refresh) exploration.resume();
           },
