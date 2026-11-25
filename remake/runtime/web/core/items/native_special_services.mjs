@@ -229,5 +229,5 @@ export function applyNativeStatue(draft,service,symbols,{definitions,sourceHashe
     initializationSource:'native-statue-41A785-47B3C0-47BDC0'});
   if(!result.changed)return {...result,matched:true,message:result.full?'背包已满。':'同种物品已经达到持有上限。'};
   draft.flags[1997]=(draft.flags[1997]|(1<<(statue.flagBit-1)))>>>0;
-  return {...result,matched:true,message:`取得宝器【${definitions[statue.itemId].name}】一个`};
+  return {...result,matched:true,message:`取得宝器【${definitions[statue.itemId].name}】`};
 }
