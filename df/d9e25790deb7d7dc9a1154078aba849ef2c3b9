@@ -1,0 +1,39 @@
+remake/runtime/web/controllers/services.mjs
+  s_c8bc41c553230d::t_9498ab937c4cca 124-138,149
+remake/runtime/web/phaser/runtime.mjs
+  s_c8bc41c553230d::t_28a131ce968423 18,31,138,142-148
+  s_c8bc41c553230d::t_c28f09d97b1b1d 149
+remake/runtime/web/style.css
+  s_c8bc41c553230d::t_f3d178bce3d739 24
+  s_c8bc41c553230d::t_b809638ebf9e7d 25,28-29
+  s_c8bc41c553230d::t_fa4cf81d3480cc 26-27
+remake/runtime/web/controllers/input.mjs
+  s_c8bc41c553230d::t_329d107e0b4733 58
+remake/runtime/web/phaser/rendering/interface_compositor.mjs
+  s_c8bc41c553230d::t_9d684cb2693fca 6-7,67,77-79,81-82,86,89,119-121,143-154,158-159,169,173,183
+remake/runtime/web/operation_menu.css
+  s_c8bc41c553230d::t_fe9c066653a8fc 4-5,68
+remake/runtime/web/tests/menu_rendering_checks.mjs
+  s_c8bc41c553230d::t_58981449f13bd9 41-42,51-53,70-74
+remake/runtime/web/tests/phaser_lifecycle.html
+  s_c8bc41c553230d::t_b32e8b9c3898f1 15
+  s_c8bc41c553230d::t_20b7be198a4aca 9
+remake/runtime/web/controllers/session.mjs
+  s_c8bc41c553230d::t_329d107e0b4733 155-157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "dfd9e25790deb7d7dc9a1154078aba849ef2c3b9",
+  "prompts": {},
+  "sessions": {
+    "s_c8bc41c553230d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21287-d950-7bb2-8903-4e719c20504a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
