@@ -4,7 +4,7 @@ import {drawImageRegion} from './core/resources/image_regions.mjs';
 import {nearestMapDirection} from './core/exploration/movement.mjs';
 import {nativeConversationDirection} from './core/exploration/map_interaction.mjs';
 import {linkPlaybackAbort,playbackFrame,playbackTask} from './core/story/story_playback.mjs';
-import {openingCamera,approachPoint,directArrivalMoves,nativeActorPixelEffects} from './core/ui/opening_presentation.mjs';
+import {openingCamera,openingCameraFromOrigin,approachPoint,directArrivalMoves,nativeActorPixelEffects} from './core/ui/opening_presentation.mjs';
 import {ActorEffectView} from './actor_effect_view.mjs';
 import {drawMapSprite} from './map_sprite.mjs';
 import {runtimeContent} from './core/content/content_registry.mjs';
@@ -342,7 +342,9 @@ export class OpeningView {
         const movement=this.scene.data.movement,shift=movement.native_camera_step_shift;
         if(!Number.isInteger(shift)||shift<0||shift>30)throw new Error('地图缺少原镜头步长');
         const quantum=2**shift*(movement.native_to_pixel_scale??2),round=value=>Math.floor(value/quantum)*quantum;
-        const target=openingCamera({x:round(x)+16,y:round(y)+16},this.scene.bitmap.width,this.scene.bitmap.height);
+        // ANM opcode 11 sets the viewport origin at 518C7F8/518C7FC.
+        // The browser renderer expects the center of its 640x480 viewport.
+        const target=openingCameraFromOrigin(round(x),round(y),this.scene.bitmap.width,this.scene.bitmap.height);
         if(modeRaw===1){this.setCamera(target.x,target.y);return;}
         const from=this.cameraAt??target,dx=target.x-from.x,dy=target.y-from.y;
         const steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/quantum);

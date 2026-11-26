@@ -1,11 +1,20 @@
+const halfWidth=320,halfHeight=240;
+
+function clampCameraCenter(x,y,width,height){
+  const clamp=(value,low,high)=>Math.max(low,Math.min(Math.max(low,high),value));
+  return {x:clamp(x,halfWidth,width-32-halfWidth),y:clamp(y,halfHeight,height-32-halfHeight)};
+}
+
 // Keep the recovered map border and focus offset, but follow continuous actor
 // coordinates. Quantizing this moving camera to terrain cells produces a 16px
 // sawtooth in the actor's screen position. A static native crop cannot establish
 // that the camera scrolls in whole cells during motion.
 export function openingCamera(actor, width, height) {
-  const clamp=(value,low,high)=>Math.max(low,Math.min(Math.max(low,high),value));
-  return {x:clamp(actor.x-16,320,width-32-320),
-    y:clamp(actor.y-16,240,height-32-240)};
+  return clampCameraCenter(actor.x-16,actor.y-16,width,height);
+}
+
+export function openingCameraFromOrigin(x,y,width,height){
+  return clampCameraCenter(x+halfWidth,y+halfHeight,width,height);
 }
 
 export function approachPoint(from,to,t,axisApproach=false) {
