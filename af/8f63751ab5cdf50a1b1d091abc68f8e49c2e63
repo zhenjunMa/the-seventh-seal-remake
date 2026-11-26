@@ -1,0 +1,23 @@
+remake/runtime/web/core/ui/opening_presentation.mjs
+  s_a2d7f1c78698d7::t_c550c270c49e50 1-7,13-17
+remake/runtime/web/opening_view.mjs
+  s_a2d7f1c78698d7::t_c550c270c49e50 7,345-347
+remake/runtime/tests/test_native_anm_extended.mjs
+  s_a2d7f1c78698d7::t_c550c270c49e50 168-169,172-173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "af8f63751ab5cdf50a1b1d091abc68f8e49c2e63",
+  "prompts": {},
+  "sessions": {
+    "s_a2d7f1c78698d7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21529-0dd6-7782-a636-26fb459e0e54",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
