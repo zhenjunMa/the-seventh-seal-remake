@@ -1,0 +1,19 @@
+remake/runtime/web/controllers/story.mjs
+  s_7abad984521507::t_90c2e4879cb61d 267-272
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "4544c3096fd66e81d8f43fdf271aaab7c2e11faf",
+  "prompts": {},
+  "sessions": {
+    "s_7abad984521507": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2164b-9a22-7c90-afb0-60acfe515e5f",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
