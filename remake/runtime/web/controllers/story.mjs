@@ -264,6 +264,12 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
         return runTlk(args);
       };
       const hooks=view.hooks();
+      if(program.id==='m72040-7'){
+        const camera=hooks.camera;
+        // The screen is black during this scroll. Keep its destination and skip the motion.
+        hooks.camera=payload=>camera(payload.kind==='position'&&payload.command.index===7
+          ?{...payload,modeRaw:1}:payload);
+      }
       if(media){
         const {waitForSound,...mediaHooks}=media.hooks();
         Object.assign(hooks,mediaHooks,{waitForSound:({signal})=>view.waitWithIdleActors(waitForSound(),signal)});
