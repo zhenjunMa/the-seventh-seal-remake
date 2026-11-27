@@ -469,6 +469,9 @@ export function createMapController({state, actions, $, canvas, ctx, focusTarget
     hint.hidden=!target||state.scenes.phase!=='map';
     if(!target)return;
     if(target.kind==='rest')hint.textContent='空格 · 休息';
+    else if(target.handler==='scripted-switch'
+        &&chapterObjectState(state.world.value,at.map_id,target.index,state.chapterStory)===3)
+      hint.textContent='机关已启动';
     else if(target.kind==='object'&&target.handler!=='tlk-object')hint.textContent=`空格 · 查看${target.name}`;
     else hint.textContent='空格 · 与目标交谈';
   }
