@@ -30,7 +30,7 @@ export function resolveContentDefinition(definition,{seed,forest,story,maps}){
   }));
   const resolvedMaps={};
   for(const [id,row]of Object.entries(definition.maps)){
-    keys(row,['triggers','objects','rests','routes','entry','setup','npcs','export'],`地图 ${id}`);
+    keys(row,['triggers','objects','rests','routes','exit_requirements','entry','setup','npcs','export'],`地图 ${id}`);
     if(row.export){
       keys(row.export,['assets','story'],`地图导出 ${id}`);
       need(row.export.assets===undefined||['chapter','existing'].includes(row.export.assets),`地图 ${id} 素材导出器无效`);
@@ -62,8 +62,16 @@ export function resolveContentDefinition(definition,{seed,forest,story,maps}){
       need(route.record_id===undefined||route.record_id===descriptor.field_26_raw,`地图 ${id} 出口记录与原描述不同`);
       return {...copy(route),record_id:descriptor.field_26_raw};
     });
+    const exitRequirements=(row.exit_requirements??[]).map(requirement=>{
+      keys(requirement,['descriptor_id','open_destination_object_index'],`出口条件 ${id}`);
+      const exit=map.exits?.find(row=>row.id===requirement.descriptor_id);
+      const object=story.maps[exit?.target_map]?.objects.find(row=>row.index===requirement.open_destination_object_index);
+      need(exit?.state==='ready'&&definition.maps[exit.target_map]&&object?.behavior_raw_cf===2,`地图 ${id} 出口或目标机关缺少原始来源`);
+      return copy(requirement);
+    });
     const flag_index=table?.map_flag_index??map.map_flag_index??map.flag_index;
     resolvedMaps[id]={path:`data/maps/${id.toLowerCase()}.json`,triggers:copy(row.triggers??[]),objects:copy(row.objects??[]),rests,routes,
+      ...(exitRequirements.length?{exit_requirements:exitRequirements}:{}),
       ...(row.entry?{entry_record:table.header_entry_tlk_raw}:{}),
       ...(row.setup?{setup_record:table.header_setup_tlk_raw}:{}),
       ...(row.npcs===undefined?{}:{npcs:copy(row.npcs)}),

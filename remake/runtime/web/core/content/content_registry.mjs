@@ -54,6 +54,12 @@ export function validateContentRegistration(content){
     if(row.setup_record!==undefined)need(Number.isInteger(row.setup_record)&&row.setup_record>0,'加载布置记录无效');
     if(row.npcs!==undefined)need(Array.isArray(row.npcs)&&new Set(row.npcs).size===row.npcs.length&&row.npcs.every(n=>Number.isInteger(n)&&n>=0&&n<499),'NPC 槽登记无效');
     need(row.routes.every(r=>Number.isInteger(r.record_id)&&r.record_id>0&&(r.descriptor_id===undefined||Number.isInteger(r.descriptor_id)&&r.descriptor_id>=0)),'出口记录无效');
+    if(row.exit_requirements!==undefined){
+      const rows=row.exit_requirements;
+      need(Array.isArray(rows)&&rows.every(r=>Number.isInteger(r.descriptor_id)&&r.descriptor_id>0
+        &&Number.isInteger(r.open_destination_object_index)&&r.open_destination_object_index>=0)
+        &&new Set(rows.map(r=>r.descriptor_id)).size===rows.length,`地图 ${id} 出口条件重复或无效`);
+    }
     need(row.routes.every(r=>r.requires_flag===undefined||Number.isInteger(r.requires_flag?.index)&&r.requires_flag.index>=0&&r.requires_flag.index<2000&&Number.isInteger(r.requires_flag.bit)&&r.requires_flag.bit>=1&&r.requires_flag.bit<=32),'出口前置旗标无效');
     need(row.routes.every(r=>r.animation===undefined||typeof r.animation==='string'&&Number.isInteger(r.denial_record_id)&&r.denial_record_id>0&&content.roles[r.speaker_role_id]?.side==='player'),'出口拒绝分支无效');
   }

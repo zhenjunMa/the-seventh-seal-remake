@@ -4,6 +4,12 @@ import {nativeMapIdFromFilename} from './native_map_identity.mjs';
 import {bytes,view} from '../content/native_bytes.mjs';
 const need=(ok,message)=>{if(!ok)throw new Error(`地图接入：${message}`);};
 
+export function mapExitRequirementsMet(mapId,exit,world,content=runtimeContent){
+  const requirement=storyBindings(mapId,content).exit_requirements?.find(row=>row.descriptor_id===exit.id);
+  if(!requirement)return true;
+  const flagIndex=content.maps[exit.target_map]?.flag_index;
+  return world.event_records[flagIndex]?.[requirement.open_destination_object_index]?.slice(0,2)==='03';
+}
 
 // 4A80E0/4A81D0 ignore state0 with an empty filename, or state2 target zero.
 // Only the verified 0x42 descriptor format qualifies; terrain is never changed.

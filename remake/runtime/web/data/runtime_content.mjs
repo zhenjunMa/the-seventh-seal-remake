@@ -3068,6 +3068,12 @@ export const definition = {
       ],
       "triggers": [
         3
+      ],
+      "exit_requirements": [
+        {
+          "descriptor_id": 2,
+          "open_destination_object_index": 0
+        }
       ]
     },
     "M72050-1": {
@@ -12826,6 +12832,12 @@ export default {
       "objects": [],
       "rests": [],
       "routes": [],
+      "exit_requirements": [
+        {
+          "descriptor_id": 2,
+          "open_destination_object_index": 0
+        }
+      ],
       "npcs": [
         10
       ],

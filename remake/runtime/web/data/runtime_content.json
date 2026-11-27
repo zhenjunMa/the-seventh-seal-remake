@@ -3067,6 +3067,12 @@
       ],
       "triggers": [
         3
+      ],
+      "exit_requirements": [
+        {
+          "descriptor_id": 2,
+          "open_destination_object_index": 0
+        }
       ]
     },
     "M72050-1": {

@@ -13,7 +13,7 @@ import {MapObjectRuntime} from "../core/exploration/map_objects.mjs";
 import {chapterObjectState} from '../core/story/object_state.mjs';
 import {storyBindings,runtimeContent} from "../core/content/content_registry.mjs";
 import {anmActorSlots} from "../core/story/anm_runtime.mjs";
-import {chapterRouteExits,nativeEmptyEventCells} from "../core/exploration/map_connections.mjs";
+import {chapterRouteExits,mapExitRequirementsMet,nativeEmptyEventCells} from "../core/exploration/map_connections.mjs";
 import {DistanceGait,MapLocomotion,mapTravelDistance,playerMapMotionProfile,nativeMapMovement} from "../core/exploration/map_locomotion.mjs";
 
 import {mapPresentation,mapViewport,mapPoseBounds,mapNpcVisible,playerMapDrawAnchor,npcMapDrawAnchor} from '../core/ui/map_presentation.mjs';
@@ -82,7 +82,8 @@ export function createMapController({state, actions, $, canvas, ctx, focusTarget
     const size=scene.movement.cellSize;
     let target=null,nearest=exitPreloadDistance;
     for(const exit of scene.data.exits??[]){
-      if(exit.kind==='world-map-event'||exit.state!=='ready'||!exit.entry||!exit.target_map||exit.target_map===at.map_id)continue;
+      if(exit.kind==='world-map-event'||exit.state!=='ready'||!exit.entry||!exit.target_map||exit.target_map===at.map_id
+        ||!mapExitRequirementsMet(at.map_id,exit,state.world.value))continue;
       for(const cell of exit.cells){
         const x=(cell.x+.5)*size-at.x,y=(cell.y+.5)*size-at.y;
         if(x*dx+y*dy<=0)continue;
@@ -689,7 +690,7 @@ export function createMapController({state, actions, $, canvas, ctx, focusTarget
           const exit=transitionFor(cell);
           if(exit&&state.lastExit===`${at.map_id}:${exit.id}`)return null;
           state.lastExit='';
-          return exit;
+          return exit&&mapExitRequirementsMet(at.map_id,exit,state.world.value)?exit:null;
         }
         let encounter=null,encounterState=state.world.value.encounters??initialEncounterState(state.world.value.party),encounterAdvanced=false;
         const moved=motionState.movement.advance(movement,at,{dx,dy,profile:motion,elapsedMs:delta*1000,
