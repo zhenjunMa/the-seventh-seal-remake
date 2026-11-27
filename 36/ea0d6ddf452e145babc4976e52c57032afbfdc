@@ -1,0 +1,19 @@
+remake/runtime/web/controllers/map.mjs
+  s_605b7ce150504f::t_7094f3b5dabfa3 472-474
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "36ea0d6ddf452e145babc4976e52c57032afbfdc",
+  "prompts": {},
+  "sessions": {
+    "s_605b7ce150504f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21805-46f1-75f0-b41f-870cec705ab6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
