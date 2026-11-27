@@ -1,0 +1,29 @@
+remake/runtime/web/controllers/map.mjs
+  s_605b7ce150504f::t_74367aa916d2c3 16,85-86,693
+remake/runtime/web/data/runtime_content.json
+  s_605b7ce150504f::t_74367aa916d2c3 3070-3075
+remake/runtime/web/core/exploration/map_connections.mjs
+  s_605b7ce150504f::t_165cbd9ad70399 7-12
+remake/runtime/web/core/content/content_definition.mjs
+  s_605b7ce150504f::t_165cbd9ad70399 33,65-71,74
+remake/runtime/web/core/content/content_registry.mjs
+  s_605b7ce150504f::t_165cbd9ad70399 57-62
+remake/runtime/web/data/runtime_content.mjs
+  s_605b7ce150504f::t_b79d23c7daa442 3071-3076,12835-12840
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "31f4b3109d69b56ed21e83ac56a04b47c176cfa7",
+  "prompts": {},
+  "sessions": {
+    "s_605b7ce150504f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21805-46f1-75f0-b41f-870cec705ab6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
