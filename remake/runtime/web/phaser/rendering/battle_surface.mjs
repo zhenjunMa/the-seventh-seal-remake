@@ -62,7 +62,7 @@ export class BattleSurface {
   keepSpriteFrames(sprites,from,to){
     for(let index=from;index<to;index++){
       const sprite=sprites[index];
-      if(!this.textures.touchFrame(sprite.texture,sprite.frame?.name))return false;
+      if(!this.textures.touchFrame(sprite.texture,sprite.frame))return false;
     }
     return true;
   }
@@ -209,7 +209,8 @@ export class BattleSurface {
     const frame=this.textures.region(source,sx+(area.x-target.x)*sw/target.width,sy+(area.y-target.y)*sh/target.height,
       area.width*sw/target.width,area.height*sh/target.height);
     const sprite=this.take('sprite');
-    if(sprite.texture?.key!==frame.key||sprite.frame?.name!==frame.frame)sprite.setTexture(frame.key,frame.frame);
+    // Phaser leaves the name on destroyed frames, even after the cache recreates that name.
+    if(sprite.frame?.texture?.key!==frame.key||sprite.frame.name!==frame.frame)sprite.setTexture(frame.key,frame.frame);
     if(sprite.x!==area.x||sprite.y!==area.y)sprite.setPosition(area.x,area.y);
     if(sprite.displayWidth!==area.width||sprite.displayHeight!==area.height)sprite.setDisplaySize(area.width,area.height);
     sprite.smoothText=Boolean(source.gpuGlyph&&(source.gpuPixelScale??1)===1);

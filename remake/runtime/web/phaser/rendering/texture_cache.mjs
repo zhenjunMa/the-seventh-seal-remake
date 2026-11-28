@@ -68,9 +68,9 @@ export class TextureCache {
   }
   touchFrame(texture,frame){
     const entry=this.byTexture.get(texture);
-    if(!entry?.frames.has(frame))return false;
+    if(!entry||!frame||texture.frames[frame.name]!==frame||!entry.frames.has(frame.name))return false;
     entry.used=this.frame;
-    entry.frames.set(frame,this.frame);
+    entry.frames.set(frame.name,this.frame);
     return true;
   }
   region(source,x=0,y=0,width=source.width,height=source.height,name=`${x},${y},${width},${height}`){
