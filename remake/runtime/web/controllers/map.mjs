@@ -665,8 +665,7 @@ export function createMapController({state, actions, $, canvas, ctx, focusTarget
       if(gaitScene!==state.scenes.current||gaitRole!==state.selectedRole||state.view.action!==motionState.action){
         motionState.reset();gaitScene=state.scenes.current;gaitRole=state.selectedRole;
       }
-      const active=state.world.value.party.find(actor=>actor.id===state.selectedRole),effectivePlayer=state.mapVitals.get(state.selectedRole)??active;
-      if((dx||dy)&&effectivePlayer.hp.current>0){const running=state.running;
+      if(dx||dy){const running=state.running;
         const headerRawHex=state.chapterStory.maps[at.map_id]?.header_raw_hex;
         const motion=playerMapMotionProfile(sheetAction(running?2:1),state.scenes.current.data.movement,headerRawHex,state.playerRunSpeed);
         const {movement,data}=state.scenes.current;
