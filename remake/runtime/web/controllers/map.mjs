@@ -9,7 +9,7 @@ import {openingCamera} from "../core/ui/opening_presentation.mjs";
 import {SAVE_PREVIEW_WIDTH,SAVE_PREVIEW_HEIGHT} from "../core/world/save_preview.mjs";
 import {MapNpcRuntime} from "../core/exploration/map_npcs.mjs";
 import {projectMapStage} from "../core/exploration/map_stage.mjs";
-import {MapObjectRuntime} from "../core/exploration/map_objects.mjs";
+import {extendTempleGateExit,MapObjectRuntime} from "../core/exploration/map_objects.mjs";
 import {chapterObjectState} from '../core/story/object_state.mjs';
 import {storyBindings,runtimeContent} from "../core/content/content_registry.mjs";
 import {anmActorSlots} from "../core/story/anm_runtime.mjs";
@@ -145,6 +145,7 @@ export function createMapController({state, actions, $, canvas, ctx, focusTarget
     data.movement=nativeMapMovement(data.movement,state.chapterStory.maps[id],state.chapterStory.programs);
     const extraExits=[...(state.chapterResources.exits_by_map[id]??[]),...chapterRouteExits(id,state.chapterStory,state.chapterResources)];
     data.exits=[...(data.exits??[]).filter(exit=>!extraExits.some(extra=>extra.id===exit.id)),...extraExits];
+    if(id==='M72061')extendTempleGateExit(data);
     const nativeNpcs=state.chapterResources.npcs_by_map[id];
     data.opening_npcs=(nativeNpcs?.length?nativeNpcs:data.opening_npcs??[]).filter(npc=>!mapEvents.some(event=>event.npc
       &&(event.npc.id===npc.id||event.npc.slot_zero_based!==undefined&&event.npc.slot_zero_based===npc.slot_zero_based)));

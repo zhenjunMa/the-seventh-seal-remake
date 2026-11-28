@@ -87,6 +87,42 @@ function projectObjectVolume(object,frame,header){
   return cells;
 }
 
+// Walkable spans along the inner faces of the temple pillars, from the
+// entrance stairs to the courtyard. Each row uses an exclusive right edge.
+const TEMPLE_GATE_FLOOR = [
+  [21,21,39], [22,21,39], [23,21,40], [24,21,40], [25,20,40],
+  [26,20,41], [27,20,41], [28,20,41], [29,20,41], [30,20,41],
+  [31,20,41], [32,20,40], [33,20,39],
+];
+
+export function extendTempleGateExit(data){
+  const exit=data.exits.find(row=>row.id===2&&row.state==='ready'&&row.target_map==='M72062');
+  if(!exit)return;
+  const [y,left,right]=TEMPLE_GATE_FLOOR[0];
+  const added=[];
+  for(let x=left;x<right;x++){
+    if(!data.movement.triggers.some(cell=>cell.x===x&&cell.y===y))added.push({x,y});
+  }
+  data.exits=data.exits.map(row=>row===exit?{...row,cells:[...row.cells,...added]}:row);
+  data.movement={...data.movement,triggers:[...data.movement.triggers,
+    ...added.map(cell=>({...cell,id:exit.id,path_gate:true}))]};
+}
+
+function templeGateTerrain(object,movement){
+  const {cell_x:x,cell_y:y,width_cells:width,height_cells:height}=object;
+  // Keep the DGP volume under the animation's control throughout opening and closing.
+  const spans=TEMPLE_GATE_FLOOR.flatMap(([row,left,right])=>row>=y&&row<y+height
+    ?[[row,left,x],[row,x+width,right]]:[[row,left,right]]);
+  const changes=spans.map(([row,left,right])=>({row,left,right,
+    closed:movement.rows[row].slice(left,right),open:'0'.repeat(right-left)}));
+  return open=>{
+    for(const change of changes){
+      const {row,left,right}=change,current=movement.rows[row];
+      movement.rows[row]=current.slice(0,left)+(open?change.open:change.closed)+current.slice(right);
+    }
+  };
+}
+
 function researchSealTerrain(object,resource,movement,header,cells){
   const {terrain_frames:frames,terrain_width_cells:width,terrain_height_cells:height}=resource;
   const completed=resource.actions.find(action=>action.index===1);
@@ -133,6 +169,8 @@ export class MapObjectRuntime {
       }
       const source=behavior_raw_cf===1?cf1Source(row):behavior_raw_cf===7?cf7Source(row):[2,9].includes(behavior_raw_cf)?activeObjectSource(row):null;
       const actor={object,resource,behavior:behavior_raw_cf,state:null,frame:0,elapsed:0,loaded:false};
+      if(movement&&mapId==='M72061'&&index===0&&behavior_raw_cf===2)
+        actor.templeGateTerrain=templeGateTerrain(object,movement);
       if(behavior_raw_cf===4){
         const {raw}=sourceBytes(row.source_record_raw_hex,0x112,'CF4地图物件');
         if(raw[0xcf]!==4||raw[0xce]>3)throw new Error('CF4地图物件源类型或绘制层无效');
@@ -209,18 +247,7 @@ export class MapObjectRuntime {
           const x=actor.object.cell_x+dx,y=actor.object.cell_y+dy,row=this.movement.rows[y];
           this.movement.rows[y]=row.slice(0,x)+(raw===2?'0':'1')+row.slice(x+1);
         }
-        // Two DAT rows block the doorway across floor columns 23 through 36.
-        // The animation frame owns the middle of the upper row.
-        if(this.mapId==='M72061'&&actor.object.index===0&&actor.behavior===2){
-          const {cell_x:x,cell_y:y,width_cells:width,height_cells:height}=actor.object;
-          const threshold=y+height,rows=this.movement.rows;
-          const left=23,right=37,volumeEnd=x+width;
-          const terrain=(actor.commandState??state)===3?'0':'1';
-          const upper=rows[threshold-1],lower=rows[threshold];
-          rows[threshold-1]=upper.slice(0,left)+terrain.repeat(x-left)
-            +upper.slice(x,volumeEnd)+terrain.repeat(right-volumeEnd)+upper.slice(right);
-          rows[threshold]=lower.slice(0,left)+terrain.repeat(right-left)+lower.slice(right);
-        }
+        actor.templeGateTerrain?.((actor.commandState??state)===3);
       }
       return action;
     }
