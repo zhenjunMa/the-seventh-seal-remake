@@ -47,23 +47,24 @@ export class BattleResultView{
     const image=this.images.get(frameImage(source,inverseMask));if(image)drawBattleImage(ctx,image,x,y);
     if(source.indexed_image){const indexed=this.images.get(source.indexed_image);if(indexed){glow.save();glow.globalCompositeOperation='lighter';drawBattleImage(glow,indexed,x,y);glow.restore();}}
   }
-  text(ctx,value,x,y,{width=null,align='left',shadow=true}={}){
-    value=String(value);ctx.font='18px "全真特黑體", SimSun';ctx.textBaseline='top';ctx.textAlign=align;
+  text(ctx,value,x,y,{width=null,align='left',shadow=true,fontSize=null}={}){
+    value=String(value);ctx.font=`${fontSize??18}px "全真特黑體", SimSun`;ctx.textBaseline='top';ctx.textAlign=align;
     const renderer=this.textRenderer,labelFont='requested_black19_mnu';
     const font=renderer?.supports(value,'simsun18')?'simsun18':
       renderer?.hasHdFont?.(labelFont)&&renderer.supports(value,labelFont)?labelFont:null;
     if(font){
-      const key=JSON.stringify([renderer.revision,value,width,align,shadow]);let entry=this.textCache.get(key);
+      const scale=fontSize===null?1:fontSize/renderer.fonts[font].height;
+      const key=JSON.stringify([renderer.revision,value,width,align,shadow,fontSize]);let entry=this.textCache.get(key);
       if(!entry){
         const canvas=this.doc.createElement('canvas');
-        const layoutWidth=width===null?null:Math.max(width,renderer.measure(value,font));
+        const layoutWidth=width===null?null:Math.max(width/scale,renderer.measure(value,font));
         const placement=renderer.paint(canvas,value,{font,foreground:'#fff',shadow:shadow?'#000':null,maxWidth:layoutWidth,maxLines:1,align,embedded:true});
-        entry={canvas,...placement,scaleX:width===null?1:width/layoutWidth};
+        entry={canvas,...placement,scaleX:width===null?scale:width/layoutWidth};
         if(this.textCache.size>=128)this.textCache.clear();
         this.textCache.set(key,entry);
       }
-      if(entry.scaleX===1)drawImageRegion(ctx,entry.canvas,x+entry.offsetX,y+entry.offsetY);
-      else drawImageRegion(ctx,entry.canvas,x+entry.offsetX*entry.scaleX,y+entry.offsetY,entry.width*entry.scaleX,entry.height);
+      if(entry.scaleX===1&&scale===1)drawImageRegion(ctx,entry.canvas,x+entry.offsetX,y+entry.offsetY);
+      else drawImageRegion(ctx,entry.canvas,x+entry.offsetX*entry.scaleX,y+entry.offsetY*scale,entry.width*entry.scaleX,entry.height*scale);
       return;
     }
     // x is the source rectangle's left edge; Canvas expects the alignment
@@ -85,7 +86,11 @@ export class BattleResultView{
     const x=s.report_x;this.asset(ctx,glow,'fight_report_01',0,x,0,{inverseMask:true});
     for(let i=0;i<s.experience.length;i++){const row=s.experience[i],y=110+i*35;this.text(ctx,row.name,x+55,y);this.text(ctx,String(row.gain).padStart(5,' '),x+120,y);this.text(ctx,this.nextExperience(row),x+220,y);}
     this.text(ctx,String(s.money).padStart(9,'0').slice(-9),x+112,75);this.text(ctx,s.combo,x+112,251);this.text(ctx,s.practice,x+112,320);
-    for(let i=0;i<this.model.summary.drops.length;i+=4)this.text(ctx,this.model.summary.drops.slice(i,i+4).map(d=>`${d.name}x${d.quantity}  `).join(''),x+90,353+Math.floor(i/4)*33);
+    const {drops}=this.model.summary;
+    for(let i=0;i<drops.length;i+=4){
+      const row=drops.slice(i,i+4).map(d=>`${d.name}x${d.quantity}`).join(' ');
+      this.text(ctx,row,x+90,353+i/4*33,{fontSize:16});
+    }
     // Native 50BB50 groups by actor. Older active records remain behind the
     // new card at the same row; never replace the queue with a single toast.
     for(const notice of s.notifications)if(notice.active){
