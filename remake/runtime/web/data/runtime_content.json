@@ -4247,6 +4247,10 @@
           "handler": "mechanism"
         },
         {
+          "index": 89,
+          "handler": "mechanism"
+        },
+        {
           "index": 90,
           "handler": "scripted-object"
         },

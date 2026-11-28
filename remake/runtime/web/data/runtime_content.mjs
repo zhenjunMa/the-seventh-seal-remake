@@ -4248,6 +4248,10 @@ export const definition = {
           "handler": "mechanism"
         },
         {
+          "index": 89,
+          "handler": "mechanism"
+        },
+        {
           "index": 90,
           "handler": "scripted-object"
         },
@@ -14304,6 +14308,10 @@ export default {
         },
         {
           "index": 88,
+          "handler": "mechanism"
+        },
+        {
+          "index": 89,
           "handler": "mechanism"
         },
         {
