@@ -88,6 +88,10 @@ export function validateChapterSetupAnimation(program,mapId,content=runtimeConte
   }
   return program;
 }
+export function forestSealRetreatInPlace(program, mapId) {
+  return program.id === 'm72050-1' && mapId === 'M72050-1';
+}
+
 export class ChapterAnimationRunner {
   constructor({program,hooks,runTlk,joinActor,leaveActor,flagCommand,objectCommand,initialLocation,initialActor=0,playback=null,content=runtimeContent,visualState={}}) {
     validateChapterAnimation(program,content);
@@ -102,21 +106,31 @@ export class ChapterAnimationRunner {
     try {
       const {callerMaps}=chapterAnimationContext(this.program);
       need(callerMaps.length===0||callerMaps.includes(mapId),'剧情动画调用地图与当前场景不同');
+      const retreatInPlace = forestSealRetreatInPlace(this.program, mapId);
+      let commands = this.program.commands;
+      if (retreatInPlace) {
+        // 原地说完劝返对白，再沿既有落点退回触发区内侧。
+        const [load, wait, retreat, barrier, dialogue, ...finish] = commands;
+        commands = [load, wait, dialogue, retreat, barrier, ...finish];
+      }
       // Programs without opcode10 inherit the actual caller's actor table.
       // Bootstrap the presentation only; no native map-load event is invented.
-      if(this.program.commands[0].opcode!==10)await actions.call('map',this.program.commands[0],{mapId,initialLocation:this.initialLocation,bootstrap:true});
-      for (let cursor=0;cursor<this.program.commands.length;cursor++) {
+      if(commands[0].opcode!==10)await actions.call('map',commands[0],{mapId,initialLocation:this.initialLocation,bootstrap:true});
+      for (let cursor=0;cursor<commands.length;cursor++) {
         need(++steps<=10000,'剧情动画分支执行超过上限');
-        const c=this.program.commands[cursor];
+        const c=commands[cursor];
         if(this.playback?.paused)await this.playback.ready();
         actions.check();
-        if (COMMON_ANM_OPCODES.has(c.opcode)) { await actions.execute(c); continue; }
+        if (COMMON_ANM_OPCODES.has(c.opcode)) {
+          await actions.execute(c, retreatInPlace && c.opcode === 33 ? controlledActor : undefined);
+          continue;
+        }
         switch(c.opcode) {
           case 10:
             await actions.flush();
-            mapId=c.filename.slice(0,-4).toUpperCase();
+            if (!retreatInPlace) mapId=c.filename.slice(0,-4).toUpperCase();
             const initialLocation=this.initialLocation;
-            const loaded=await actions.call('map',c,{mapId,initialLocation});
+            const loaded=await actions.call('map',c,{mapId,initialLocation,bootstrap:retreatInPlace});
             positions.clear();
             positions.set(controlledActor,{...(loaded?.position??initialLocation),map_id:mapId});
             break;

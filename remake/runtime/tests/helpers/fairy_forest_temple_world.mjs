@@ -78,22 +78,23 @@ export async function forestSealComplete(source,{world,checkpoint=async()=>{}}={
   }
   routeTo(source,world,'M72010-1-D');await checkpoint('seal_six_before_variant',world,trace);
   await runner.runTrigger({mapId:'M72010-1-D',triggerId:4});assert.equal(world.location.map_id,'M72050-1');
-  // The original southward retreat plays its complete eight-command warning
-  // and returns to the sealed map, where all six conditions open the vine.
-  await runner.runTrigger({mapId:'M72050-1',triggerId:1});assert.equal(world.location.map_id,'M72050');
-  await checkpoint('vine_before',world,trace);
-  await runner.runTrigger({mapId:'M72050',triggerId:3});
-  assert.equal(bit(96,1),true);assert.equal(chapterObjectState(world.value,'M72050',11,source.story),3);
-  await restore(source,world);await checkpoint('vine_complete',world,trace);
-  routeTo(source,world,'M72010-1-D');await runner.runTrigger({mapId:'M72010-1-D',triggerId:4});
-  assert.equal(world.location.map_id,'M72050-1');await checkpoint('unseal_before',world,trace);
+  const retreatWorld = new WorldStore(world.snapshot(), source.mapIds);
+  const retreat = innerWhiteForestRunner(source, retreatWorld);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await retreat.runner.runTrigger({mapId:'M72050-1',triggerId:1});
+    assert.deepEqual(retreatWorld.location, {...world.location,x:414,y:986});
+  }
+  assert.deepEqual(retreat.trace.dialogues, [['M72050-1',12],['M72050-1',12]]);
+  assert.deepEqual(retreatWorld.value.flags, world.value.flags);
+  assert.deepEqual(retreatWorld.value.event_records, world.value.event_records);
+  await checkpoint('unseal_before',world,trace);
   await runner.runTrigger({mapId:'M72050-1',triggerId:30});assert.equal(bit(615,1),true);
   assert.equal(world.location.map_id,'M72050-1');
   const completed=world.snapshot(),count=trace.animations.length;
   await runner.runTrigger({mapId:'M72050-1',triggerId:30});assert.equal(trace.animations.length,count);
   assert.deepEqual(world.value.flags,completed.flags);assert.deepEqual(world.value.event_records,completed.event_records);
   assert.deepEqual(trace.animations,[...forestSwitches.map(({program:id,commands})=>({id,commands})),
-    {id:'m72050-1',commands:8},{id:'m72050-2',commands:30}]);
+    {id:'m72050-2',commands:30}]);
   for(const key of ['party','reserve_party','equipment','inventory','money','source'])assert.deepEqual(world.value[key],before[key]);
   assert.equal(bit(464,1)||bit(465,1),false);await restore(source,world);
   await checkpoint('ff01_end',world,trace);return {world,trace};

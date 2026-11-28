@@ -62,7 +62,7 @@ export async function prepareFairyForestHandoffs({phase,from,out,nearEvents=fals
     if(phase==='ff01'){
       const map=source.story.maps.M72050,descriptor=map.descriptors.find(row=>row.id===3),vine=map.objects.find(row=>row.index===11);
       const point={x:vine.x_native*2,y:(Math.max(...descriptor.cells.map(row=>row.y))+1)*16+8};
-      for(const name of ['seal_unfinished','seal_partial','vine_before']){
+      for(const name of ['seal_unfinished','seal_partial']){
         placeNear(checkpoints.find(row=>row.name===name),point,{source_descriptor:descriptor,source_object:vine.source});
       }
       const unseal=checkpoints.find(row=>row.name==='unseal_before'),warning={...structuredClone(unseal),name:'warning_before'};

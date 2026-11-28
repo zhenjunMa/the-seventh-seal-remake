@@ -1,6 +1,6 @@
 // story adapters. Persistent state belongs to the shared runtime context.
 import {OpeningView} from "../opening_view.mjs";
-import {ChapterAnimationRunner} from "../core/story/chapter_animation.mjs";
+import {ChapterAnimationRunner,forestSealRetreatInPlace} from "../core/story/chapter_animation.mjs";
 import {StoryMediaView} from '../story_media_view.mjs';
 import {StoryPlayback,storyCancelled,playbackTask,playbackFrame} from '../core/story/story_playback.mjs';
 import {runtimeContent,storyBindings} from "../core/content/content_registry.mjs";
@@ -236,7 +236,7 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
           group:nativeScriptedBattle(table,record,state.storyRepository?.content??runtimeContent),party:draft.party,
         });
       }
-      prepared.set(mapId,await prepare(mapId,signal));
+      prepared.set(mapId,forestSealRetreatInPlace(program,mapId)?previous.scene:await prepare(mapId,signal));
       const content=state.storyRepository?.content??runtimeContent;
       const initialActor=content.roles[draft.leader_id]?.native_slot;
       if(!Number.isInteger(initialActor))throw new Error('剧情控制角色来源缺失');
