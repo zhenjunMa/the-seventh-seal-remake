@@ -1,0 +1,21 @@
+remake/runtime/web/phaser/rendering/battle_surface.mjs
+  s_b570607aaea089::t_c5b5d9242377f9 65,212-213
+remake/runtime/web/phaser/rendering/texture_cache.mjs
+  s_b570607aaea089::t_c5b5d9242377f9 71,73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "25aa0d013bb4b0947867afb418ac7a092823e972",
+  "prompts": {},
+  "sessions": {
+    "s_b570607aaea089": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21fb1-d351-7d71-b288-32224593493b",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
