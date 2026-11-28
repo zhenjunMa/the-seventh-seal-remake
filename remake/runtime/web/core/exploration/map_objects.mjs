@@ -89,6 +89,13 @@ function projectObjectVolume(object,frame,header){
   }));
 }
 
+function writeTerrainFrame(rows,frame){
+  for(const {x,y,raw}of frame){
+    const row=rows[y];
+    rows[y]=row.slice(0,x)+(raw===2?'0':'1')+row.slice(x+1);
+  }
+}
+
 // Walkable spans along the inner faces of the temple pillars, from the
 // entrance stairs to the courtyard. Each row uses an exclusive right edge.
 const TEMPLE_GATE_FLOOR = [
@@ -147,6 +154,9 @@ export class MapObjectRuntime {
   constructor({objects,resources,mapFlagIndex,mapId=null,movement=null,headerRawHex,random=null,onSound=null}) {
     this.mapFlagIndex=mapFlagIndex;this.mapId=mapId;this.lastTime=null;
     this.onSound=onSound;this.movement=movement;
+    const researchPillars=mapId?.startsWith('M71077-');
+    const researchTerrain=researchPillars||mapId?.startsWith('M71078-')||mapId==='M71079';
+    this.researchBaseTerrain=movement&&researchTerrain?[...movement.rows]:null;
     // Scene-local visual CRT, like MapNpcRuntime. The original complete global
     // CRT stream has not been observed; never consume WorldStore/encounter RNG.
     this.rng=createNativeRng((Date.now()^Math.floor(Math.random()*0xffffffff))>>>0);
@@ -183,14 +193,19 @@ export class MapObjectRuntime {
         if(actor.restoredLayer===undefined)throw new Error('CF4恢复绘制层模式尚未接入');
       }
       const researchSeal=mapId==='M71075'&&index===9&&behavior_raw_cf===4;
-      const researchMechanism=behavior_raw_cf===2&&(
-        mapId?.startsWith('M71077-')||mapId?.startsWith('M71078-')||mapId==='M71079');
+      const researchMechanism=behavior_raw_cf===2&&researchTerrain;
       const header=movement&&(researchSeal||researchMechanism)?sourceBytes(headerRawHex,0x172,'地图头').raw:null;
       const projectVolume=frame=>projectObjectVolume(object,frame,header)
         .filter(({x,y})=>movement.rows[y]?.[x]!==undefined);
       if(movement&&resource.terrain_frames&&[2,7,9].includes(behavior_raw_cf)){
         actor.terrainFrames=resource.terrain_frames.map(projectVolume);
         actor.researchMechanism=researchMechanism;
+        if(researchPillars&&behavior_raw_cf===2){
+          const action=resource.actions[0],last=action.first_frame+action.logical_frames.at(-1);
+          // The lowered slab is flush with the floor. Keep its explicit
+          // openings and let the DAT determine which surrounding cells stay solid.
+          actor.loweredPillarTerrain=actor.terrainFrames[last].filter(cell=>cell.raw===2);
+        }
       }
       const largeVolume=resource.terrain_frames&&(object.width_cells>1||object.height_cells>1);
       if(movement&&(researchSeal||largeVolume)){
@@ -212,7 +227,7 @@ export class MapObjectRuntime {
         if(behavior_raw_cf===7){actor.actionIndex=0;actor.displayActionIndex=0;actor.displayFrame=0;actor.fixed=source.fixed;}
         if([2,9].includes(behavior_raw_cf)){actor.actionIndex=0;actor.displayActionIndex=0;actor.displayFrame=0;actor.sounds=source.sounds;}
       }
-      this.project(actor,0);this.actors.push(actor);
+      this.actors.push(actor);this.project(actor,0);
     }
     this.draw=draw;
   }
@@ -220,12 +235,8 @@ export class MapObjectRuntime {
     const movement=this.movement;
     if(!movement||movement.validEntry(location.x,location.y))return location;
     const hit=movement.at(location.x,location.y);
-    if(hit.reason!=='terrain'||!this.actors.some(actor=>{
-      if(!actor.researchMechanism)return false;
-      const action=actor.resource.actions[actor.displayActionIndex];
-      return actor.terrainFrames[action.first_frame+actor.displayFrame].some(
-        cell=>cell.raw===1&&cell.x===hit.x&&cell.y===hit.y);
-    }))return location;
+    if(hit.reason!=='terrain'||!this.actors.some(actor=>actor.researchMechanism&&
+      actor.terrainFrame.some(cell=>cell.raw===1&&cell.x===hit.x&&cell.y===hit.y)))return location;
 
     // A save made before the projection fix could place the party inside a mechanism.
     let nearest=location,distance=Infinity;
@@ -249,7 +260,7 @@ export class MapObjectRuntime {
     const before={commandState:actor.commandState,actionIndex:actor.actionIndex,displayActionIndex:actor.displayActionIndex,
       displayFrame:actor.displayFrame,frame:actor.frame,state:actor.state,elapsed:actor.elapsed,interval:actor.interval};
     const layerBefore=actor.object.layer;
-    const terrainBefore=actor.resource.terrain_frames&&this.movement?[...this.movement.rows]:null;
+    const terrainBefore=actor.terrainFrames&&!this.researchBaseTerrain?[...this.movement.rows]:null;
     const restore=()=>{
       Object.assign(actor,before);actor.object.layer=layerBefore;
       if(terrainBefore)this.movement.rows=terrainBefore;
@@ -276,9 +287,18 @@ export class MapObjectRuntime {
       // Raw2 clears a cell; raw0 leaves it untouched.
       if(actor.terrainFrames){
         const physical=action.first_frame+actor.displayFrame;
-        for(const {x,y,raw}of actor.terrainFrames[physical]){
-          const row=this.movement.rows[y];
-          this.movement.rows[y]=row.slice(0,x)+(raw===2?'0':'1')+row.slice(x+1);
+        const frame=(actor.commandState??state)===3
+          ?actor.loweredPillarTerrain??actor.terrainFrames[physical]:actor.terrainFrames[physical];
+        if(!this.researchBaseTerrain)writeTerrainFrame(this.movement.rows,frame);
+        else if(actor.terrainFrame!==frame){
+          // Rebuild cells from DAT and the current mechanisms in map order.
+          // Cells omitted by an animation frame must stop inheriting its old collision.
+          actor.terrainFrame=frame;
+          const rows=[...this.researchBaseTerrain];
+          for(const mechanism of this.actors){
+            if(mechanism.terrainFrame)writeTerrainFrame(rows,mechanism.terrainFrame);
+          }
+          this.movement.rows=rows;
         }
         actor.templeGateTerrain?.((actor.commandState??state)===3);
       }

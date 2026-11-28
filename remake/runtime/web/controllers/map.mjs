@@ -10,6 +10,7 @@ import {SAVE_PREVIEW_WIDTH,SAVE_PREVIEW_HEIGHT} from "../core/world/save_preview
 import {MapNpcRuntime} from "../core/exploration/map_npcs.mjs";
 import {projectMapStage} from "../core/exploration/map_stage.mjs";
 import {extendTempleGateExit,MapObjectRuntime} from "../core/exploration/map_objects.mjs";
+import {nativeMapMechanism,restingMapMechanismState} from '../core/exploration/native_map_mechanisms.mjs';
 import {chapterObjectState} from '../core/story/object_state.mjs';
 import {storyBindings,runtimeContent} from "../core/content/content_registry.mjs";
 import {anmActorSlots} from "../core/story/anm_runtime.mjs";
@@ -459,6 +460,12 @@ export function createMapController({state, actions, $, canvas, ctx, focusTarget
       }
       if(distance<64&&(!state.nearest||distance<state.nearest.distance)){
         const {handler}=binding;
+        if(handler==='scripted-object'&&
+            chapterObjectState(state.world.value,at.map_id,object.index,state.chapterStory)===3)continue;
+        if(handler==='mechanism'){
+          const status=chapterObjectState(state.world.value,at.map_id,object.index,state.chapterStory);
+          if(status!==2&&restingMapMechanismState(status)===3&&!nativeMapMechanism(object).reversible)continue;
+        }
         const name=handler==='keyed-chest'?'宝箱':['scripted-switch','toggle-object','mechanism'].includes(handler)?'机关':'物件';
         state.nearest={...object,kind:'object',handler,name,distance};
       }
