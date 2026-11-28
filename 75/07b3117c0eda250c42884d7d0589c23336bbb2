@@ -1,0 +1,19 @@
+remake/runtime/web/battle_result_view.mjs
+  s_b570607aaea089::t_185544df0705cf 50-51,56-57,60,62,66-67,89-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "7507b3117c0eda250c42884d7d0589c23336bbb2",
+  "prompts": {},
+  "sessions": {
+    "s_b570607aaea089": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21fb1-d351-7d71-b288-32224593493b",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
