@@ -1,0 +1,29 @@
+remake/runtime/web/core/exploration/scene_controller.mjs
+  s_0e2fa0c5bdfdf2::t_5ca956fd2b956e 24
+remake/runtime/web/core/exploration/map_objects.mjs
+  s_0e2fa0c5bdfdf2::t_2f29ec9f8de723 186
+  s_0e2fa0c5bdfdf2::t_e4b6e818b9fbe2 190,192-193,218-239
+  s_0e2fa0c5bdfdf2::t_07d36296abdc99 187-189,191,197-198,274-276,278-279
+  s_0e2fa0c5bdfdf2::t_3dd9464db32565 75,80,84-89
+  s_0e2fa0c5bdfdf2::t_f7e3ce3d683849 240
+remake/runtime/web/data/runtime_content.json
+  s_0e2fa0c5bdfdf2::t_b1cc8ad959b515 5476-5481
+remake/runtime/web/data/runtime_content.mjs
+  s_0e2fa0c5bdfdf2::t_44b2b82bd0ed7f 5477-5482,15648-15653
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "e5c3a0dbe8df50da7ea9d6edef101af8264e28d2",
+  "prompts": {},
+  "sessions": {
+    "s_0e2fa0c5bdfdf2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2213e-4ab3-7a13-bf2d-580f48f97501",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
