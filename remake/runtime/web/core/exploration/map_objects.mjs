@@ -183,7 +183,8 @@ export class MapObjectRuntime {
         if(actor.restoredLayer===undefined)throw new Error('CF4恢复绘制层模式尚未接入');
       }
       const researchSeal=mapId==='M71075'&&index===9&&behavior_raw_cf===4;
-      const researchMechanism=behavior_raw_cf===2&&(mapId?.startsWith('M71078-')||mapId==='M71079');
+      const researchMechanism=behavior_raw_cf===2&&(
+        mapId?.startsWith('M71077-')||mapId?.startsWith('M71078-')||mapId==='M71079');
       const header=movement&&(researchSeal||researchMechanism)?sourceBytes(headerRawHex,0x172,'地图头').raw:null;
       const projectVolume=frame=>projectObjectVolume(object,frame,header)
         .filter(({x,y})=>movement.rows[y]?.[x]!==undefined);
@@ -226,7 +227,7 @@ export class MapObjectRuntime {
         cell=>cell.raw===1&&cell.x===hit.x&&cell.y===hit.y);
     }))return location;
 
-    // A save made before the projection fix could place the party inside a rock.
+    // A save made before the projection fix could place the party inside a mechanism.
     let nearest=location,distance=Infinity;
     for(let y=0;y<movement.height;y++)for(let x=0;x<movement.width;x++){
       const cell=movement.cell(x,y);
