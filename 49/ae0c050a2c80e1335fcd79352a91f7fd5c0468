@@ -1,0 +1,32 @@
+remake/runtime/tests/helpers/fairy_forest_temple_world.mjs
+  s_80d50b91df21c0::t_2bca3f083a5796 68-72
+remake/runtime/tests/helpers/inner_white_forest_world.mjs
+  s_80d50b91df21c0::t_2bca3f083a5796 50,57
+remake/runtime/web/opening_view.mjs
+  s_80d50b91df21c0::t_683e83d85d66c3 7,340-341,348-349,355-360
+remake/runtime/web/controllers/story.mjs
+  s_80d50b91df21c0::t_2bca3f083a5796 214,301
+remake/runtime/web/core/story/chapter_animation.mjs
+  s_80d50b91df21c0::t_2bca3f083a5796 96,99,125-129,131-134
+  s_80d50b91df21c0::t_683e83d85d66c3 130
+remake/runtime/web/core/story/chapter_runner.mjs
+  s_80d50b91df21c0::t_2bca3f083a5796 551-570,685-687,695
+remake/runtime/web/core/ui/opening_presentation.mjs
+  s_80d50b91df21c0::t_683e83d85d66c3 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "49ae0c050a2c80e1335fcd79352a91f7fd5c0468",
+  "prompts": {},
+  "sessions": {
+    "s_80d50b91df21c0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21d27-17b6-7113-824f-96e0b80df054",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
