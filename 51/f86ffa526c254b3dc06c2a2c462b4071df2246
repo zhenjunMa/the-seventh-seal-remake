@@ -1,0 +1,27 @@
+remake/runtime/web/core/story/chapter_animation.mjs
+  s_80d50b91df21c0::t_9c88c4dc044ee6 91-94,109-115,118-119,121,124-127,131,133
+remake/runtime/web/core/story/anm_runtime.mjs
+  s_80d50b91df21c0::t_9c88c4dc044ee6 72,76
+remake/runtime/tests/helpers/fairy_forest_temple_world.mjs
+  s_80d50b91df21c0::t_9c88c4dc044ee6 81-90,97
+remake/runtime/tests/helpers/fairy_forest_handoffs.mjs
+  s_80d50b91df21c0::t_9c88c4dc044ee6 65
+remake/runtime/web/controllers/story.mjs
+  s_80d50b91df21c0::t_9c88c4dc044ee6 3,239
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "51f86ffa526c254b3dc06c2a2c462b4071df2246",
+  "prompts": {},
+  "sessions": {
+    "s_80d50b91df21c0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21d27-17b6-7113-824f-96e0b80df054",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
