@@ -1,0 +1,20 @@
+remake/runtime/web/core/ui/map_presentation.mjs
+  s_3a4f24dd2ebb49::t_e663559297b1c8 127-131
+  s_3a4f24dd2ebb49::t_f5c1073083fe38 118-126,132-138,170,180,186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "f3192c72a43421d078fa7c861865c29b8de36f9e",
+  "prompts": {},
+  "sessions": {
+    "s_3a4f24dd2ebb49": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22177-a6ee-77a2-a0f6-97c5ae3e19fc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
