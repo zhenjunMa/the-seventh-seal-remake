@@ -548,6 +548,26 @@ export class ChapterRunner {
       }
     }
   }
+  forestSealVine(draft, context) {
+    const mapId = 'M72050', table = this.data.maps[mapId];
+    const record = (id) => table.records.find((row) => row.id === id);
+    const markOpen = record(4), mask = 1 << (markOpen.mutation_bit - 1);
+    const flag = markOpen.mutation_index || table.map_flag_index;
+    if (draft.flags[flag] & mask ||
+        ![record(1), record(2)].every((row) => evaluateNativeStoryCombination(row, draft, table))) return null;
+
+    const openVine = record(3), object = table.objects.find((row) => row.index === openVine.mutation_bit - 1);
+    return {
+      x: object.x_native * 2,
+      y: object.y_native * 2,
+      open: async () => {
+        await this.applyFlowCommand('set_native_object', {record_id: openVine.id},
+          {mapId, flowId: nativeFlowId(mapId), draft, context});
+        context.playback?.check();
+        draft.flags[flag] = (draft.flags[flag] | mask) >>> 0;
+      },
+    };
+  }
   applyFlowCommand(op, command, {mapId, flowId, draft, context}) {
     const table = this.data.maps[mapId],
       native = flowId === nativeFlowId(mapId),
@@ -662,6 +682,9 @@ export class ChapterRunner {
     if (op === 'animation') {
       const program = this.data.programs?.[command.program_id];
       need(program && typeof this.animate === 'function', `剧情演出 ${command.program_id} 尚未接入`);
+      const forestSwitch = program.maps?.includes('M72050') && context.objectMapId === mapId &&
+        storyBindings(mapId, this.content).objects.some((row) =>
+          row.index === context.objectIndex && row.handler === 'scripted-switch');
       let pendingFinaleJoin;
       return this.animate({
         program,
@@ -669,6 +692,7 @@ export class ChapterRunner {
         draft,
         playback,
         signal: playback?.signal,
+        forestSealVine: forestSwitch ? () => this.forestSealVine(draft, context) : null,
         runTlk: (args) => this.runTlk({...args, draft, context}),
         joinActor: (args) => {
           const result = this.joinActor({...args, draft});

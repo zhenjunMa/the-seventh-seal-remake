@@ -93,10 +93,10 @@ export function forestSealRetreatInPlace(program, mapId) {
 }
 
 export class ChapterAnimationRunner {
-  constructor({program,hooks,runTlk,joinActor,leaveActor,flagCommand,objectCommand,initialLocation,initialActor=0,playback=null,content=runtimeContent,visualState={}}) {
+  constructor({program,hooks,runTlk,joinActor,leaveActor,flagCommand,objectCommand,forestSealVine,initialLocation,initialActor=0,playback=null,content=runtimeContent,visualState={}}) {
     validateChapterAnimation(program,content);
     for (const name of ['map','actor','move','camera','wait']) need(typeof hooks?.[name] === 'function', `剧情动画接口缺失：${name}`);
-    Object.assign(this,{program,hooks,runTlk,joinActor,leaveActor,flagCommand,objectCommand,initialLocation,initialActor,playback,visualState}); this.phase = 'idle';
+    Object.assign(this,{program,hooks,runTlk,joinActor,leaveActor,flagCommand,objectCommand,forestSealVine,initialLocation,initialActor,playback,visualState}); this.phase = 'idle';
   }
   async run() {
     need(this.phase === 'idle','剧情动画已执行'); this.phase = 'running';
@@ -122,6 +122,16 @@ export class ChapterAnimationRunner {
         if(this.playback?.paused)await this.playback.ready();
         actions.check();
         if (COMMON_ANM_OPCODES.has(c.opcode)) {
+          // 最后一处机关的亮起动作结束后，在封印处淡出前转向藤蔓。
+          if (this.forestSealVine && mapId === 'M72050' && c.opcode === 17 && c.byte_plus29 === 1) {
+            await actions.flush();
+            const vine = this.forestSealVine();
+            if (vine) {
+              await actions.call('camera', c, {kind:'center',x:vine.x,y:vine.y,modeRaw:0});
+              await vine.open();
+              await actions.frame(c, 32);
+            }
+          }
           await actions.execute(c, retreatInPlace && c.opcode === 33 ? controlledActor : undefined);
           continue;
         }

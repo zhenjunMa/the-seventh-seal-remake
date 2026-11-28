@@ -4,7 +4,7 @@ import {drawImageRegion} from './core/resources/image_regions.mjs';
 import {nearestMapDirection} from './core/exploration/movement.mjs';
 import {nativeConversationDirection} from './core/exploration/map_interaction.mjs';
 import {linkPlaybackAbort,playbackFrame,playbackTask} from './core/story/story_playback.mjs';
-import {openingCamera,openingCameraFromOrigin,approachPoint,directArrivalMoves,nativeActorPixelEffects} from './core/ui/opening_presentation.mjs';
+import {clampCameraCenter,openingCamera,openingCameraFromOrigin,approachPoint,directArrivalMoves,nativeActorPixelEffects} from './core/ui/opening_presentation.mjs';
 import {ActorEffectView} from './actor_effect_view.mjs';
 import {drawMapSprite} from './map_sprite.mjs';
 import {runtimeContent} from './core/content/content_registry.mjs';
@@ -337,21 +337,27 @@ export class OpeningView {
           }
           return;
         }
-        if(kind!=='position'){this.focus=actor;this.updateCamera();return;}
+        const centerTarget=kind==='center';
+        if(kind!=='position'&&!centerTarget){this.focus=actor;this.updateCamera();return;}
         this.focus=null;
         const movement=this.scene.data.movement,shift=movement.native_camera_step_shift;
         if(!Number.isInteger(shift)||shift<0||shift>30)throw new Error('地图缺少原镜头步长');
         const quantum=2**shift*(movement.native_to_pixel_scale??2),round=value=>Math.floor(value/quantum)*quantum;
         // ANM opcode 11 sets the viewport origin at 518C7F8/518C7FC.
         // The browser renderer expects the center of its 640x480 viewport.
-        const target=openingCameraFromOrigin(round(x),round(y),this.scene.bitmap.width,this.scene.bitmap.height);
+        const {width,height}=this.scene.bitmap;
+        const target=centerTarget?clampCameraCenter(x,y,width,height):openingCameraFromOrigin(round(x),round(y),width,height);
         if(modeRaw===1){this.setCamera(target.x,target.y);return;}
         const from=this.cameraAt??target,dx=target.x-from.x,dy=target.y-from.y;
         const steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/quantum);
         if(!steps){this.setCamera(target.x,target.y);return;}
         await this.tween(steps*(modeRaw===0?16:40),progress=>{
-          const distance=Math.floor(progress*steps+1e-9)*quantum;
-          this.setCamera(from.x+Math.sign(dx)*Math.min(Math.abs(dx),distance),from.y+Math.sign(dy)*Math.min(Math.abs(dy),distance));
+          if(centerTarget){
+            this.setCamera(from.x+dx*progress,from.y+dy*progress);
+          }else{
+            const distance=Math.floor(progress*steps+1e-9)*quantum;
+            this.setCamera(from.x+Math.sign(dx)*Math.min(Math.abs(dx),distance),from.y+Math.sign(dy)*Math.min(Math.abs(dy),distance));
+          }
         },signal);
       },
       fade: async ({kind, signal}) => this.tween(450, t => this.shade(kind === 'out' ? t : 1 - t), signal),

@@ -65,6 +65,11 @@ export async function forestSealComplete(source,{world,checkpoint=async()=>{}}={
     assert.equal(chapterObjectState(world.value,row.mapId,row.objectIndex,source.story),3);
     assert.equal(chapterObjectState(world.value,'M72050',row.remoteIndex,source.story),3);
     assert.equal(world.value.event_records[96].filter((record,slot)=>slot>=5&&slot<=10&&record.startsWith('03')).length,index+1);
+    const allSwitchesOpen = index + 1 === forestSwitches.length;
+    assert.equal(bit(96,1), allSwitchesOpen);
+    assert.equal(chapterObjectState(world.value,'M72050',11,source.story), allSwitchesOpen ? 3 : 0);
+    assert.equal(trace.objects.filter(([mapId, objectIndex]) => mapId === 'M72050' && objectIndex === 11).length,
+      Number(allSwitchesOpen));
     const animations=trace.animations.length,events=structuredClone(world.value.event_records);
     assert.equal((await runner.runObject(row)).already_done,true);
     assert.equal(trace.animations.length,animations);assert.deepEqual(world.value.event_records,events);

@@ -1,6 +1,6 @@
 const halfWidth=320,halfHeight=240;
 
-function clampCameraCenter(x,y,width,height){
+export function clampCameraCenter(x,y,width,height){
   const clamp=(value,low,high)=>Math.max(low,Math.min(Math.max(low,high),value));
   return {x:clamp(x,halfWidth,width-32-halfWidth),y:clamp(y,halfHeight,height-32-halfHeight)};
 }

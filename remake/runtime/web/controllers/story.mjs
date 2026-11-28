@@ -211,7 +211,7 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
     }
     return actions.startScriptedBattle({group,draft,playback,signal});
   }
-  async function animateChapter({program,mapId,draft,runTlk,joinActor,leaveActor,flagCommand,objectCommand,playback,signal}){
+  async function animateChapter({program,mapId,draft,runTlk,joinActor,leaveActor,flagCommand,objectCommand,forestSealVine,playback,signal}){
     signal??=playback?.signal;
     const previous={scene:state.scenes.current,view:state.scenes.captureView?.(),shadeHidden:$('openingShade').hidden,shadeOpacity:$('openingShade').style.opacity,
       hasNpcState:Object.hasOwn(draft,'map_npc_state'),npcState:draft.map_npc_state,entryDraft:state.sceneEntryDraft},prepared=new Map();
@@ -298,7 +298,7 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
         if(args.command.index===26&&result?.added&&result.id==='002')catchUpPartyMember(draft,result.id);
         return result;
       }:joinActor;
-      const animation=new ChapterAnimationRunner({program,hooks,runTlk:nestedTlk,joinActor:join,leaveActor,flagCommand,objectCommand,initialActor,initialLocation:draft.location,playback,
+      const animation=new ChapterAnimationRunner({program,hooks,runTlk:nestedTlk,joinActor:join,leaveActor,flagCommand,objectCommand,forestSealVine,initialActor,initialLocation:draft.location,playback,
         visualState:state.anmVisualState,
         content});
       const result=await animation.run();signal?.throwIfAborted();playback?.check();const hero=view.getActor(result.controlled_actor);
