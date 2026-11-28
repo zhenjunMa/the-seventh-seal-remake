@@ -5474,6 +5474,12 @@ export const definition = {
       "npcs": [],
       "triggers": [
         3
+      ],
+      "objects": [
+        {
+          "index": 1,
+          "handler": "mechanism"
+        }
       ]
     },
     "M71080": {
@@ -15639,7 +15645,12 @@ export default {
       "triggers": [
         3
       ],
-      "objects": [],
+      "objects": [
+        {
+          "index": 1,
+          "handler": "mechanism"
+        }
+      ],
       "rests": [],
       "routes": [],
       "npcs": [],

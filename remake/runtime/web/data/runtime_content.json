@@ -5473,6 +5473,12 @@
       "npcs": [],
       "triggers": [
         3
+      ],
+      "objects": [
+        {
+          "index": 1,
+          "handler": "mechanism"
+        }
       ]
     },
     "M71080": {

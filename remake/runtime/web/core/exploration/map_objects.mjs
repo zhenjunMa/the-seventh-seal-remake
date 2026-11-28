@@ -69,22 +69,24 @@ function activeObjectSource(row){
 }
 
 function projectObjectVolume(object,frame,header){
-  // Active mechanisms already place their volume in the exported DAT grid.
   if(!header?.[0x88])return frame.map(([dx,dy,raw])=>({x:object.cell_x+dx,y:object.cell_y+dy,raw}));
 
   const scale=2**header[0x145],cellSize=2**header[0x142];
-  const cells=[];
+  const samples=[];
   // 411420 projects DGP volume samples onto the isometric DAT grid.
   for(const [dx,dy,raw] of frame){
     for(let row=dy*scale;row<(dy+1)*scale;row++){
       for(let col=dx*scale;col<(dx+1)*scale;col++){
-        const x=Math.floor((object.x_native+8*(col-row))/cellSize);
-        const y=Math.floor((object.y_native+4*(col+row))/cellSize);
-        cells.push({x,y,raw});
+        samples.push({col,row,raw});
       }
     }
   }
-  return cells;
+  // Adjacent samples can hit the same cell. Keep the original write order.
+  return samples.sort((a,b)=>a.row-b.row||a.col-b.col).map(({col,row,raw})=>({
+    x:Math.floor((object.x_native+8*(col-row))/cellSize),
+    y:Math.floor((object.y_native+4*(col+row))/cellSize),
+    raw,
+  }));
 }
 
 // Walkable spans along the inner faces of the temple pillars, from the
@@ -181,12 +183,19 @@ export class MapObjectRuntime {
         if(actor.restoredLayer===undefined)throw new Error('CF4恢复绘制层模式尚未接入');
       }
       const researchSeal=mapId==='M71075'&&index===9&&behavior_raw_cf===4;
+      const researchMechanism=behavior_raw_cf===2&&(mapId?.startsWith('M71078-')||mapId==='M71079');
+      const header=movement&&(researchSeal||researchMechanism)?sourceBytes(headerRawHex,0x172,'地图头').raw:null;
+      const projectVolume=frame=>projectObjectVolume(object,frame,header)
+        .filter(({x,y})=>movement.rows[y]?.[x]!==undefined);
+      if(movement&&resource.terrain_frames&&[2,7,9].includes(behavior_raw_cf)){
+        actor.terrainFrames=resource.terrain_frames.map(projectVolume);
+        actor.researchMechanism=researchMechanism;
+      }
       const largeVolume=resource.terrain_frames&&(object.width_cells>1||object.height_cells>1);
       if(movement&&(researchSeal||largeVolume)){
         const idle=resource.actions.find(action=>action.index===0);
-        const frame=resource.terrain_frames?.[idle.first_frame+idle.logical_frames[0]]??[];
-        const header=behavior_raw_cf===4?sourceBytes(headerRawHex,0x172,'地图头').raw:null;
-        const cells=projectObjectVolume(object,frame,header).filter(({x,y})=>movement.rows[y]?.[x]!==undefined);
+        const physical=idle.first_frame+idle.logical_frames[0];
+        const cells=actor.terrainFrames?.[physical]??projectVolume(resource.terrain_frames?.[physical]??[]);
         // The idle footprint stays targetable when an open mechanism clears its collision.
         const footprint=cells.filter(cell=>cell.raw===1);
         if(footprint.length)object.interactionCells=footprint;
@@ -205,6 +214,29 @@ export class MapObjectRuntime {
       this.project(actor,0);this.actors.push(actor);
     }
     this.draw=draw;
+  }
+  restoreLocation(location){
+    const movement=this.movement;
+    if(!movement||movement.validEntry(location.x,location.y))return location;
+    const hit=movement.at(location.x,location.y);
+    if(hit.reason!=='terrain'||!this.actors.some(actor=>{
+      if(!actor.researchMechanism)return false;
+      const action=actor.resource.actions[actor.displayActionIndex];
+      return actor.terrainFrames[action.first_frame+actor.displayFrame].some(
+        cell=>cell.raw===1&&cell.x===hit.x&&cell.y===hit.y);
+    }))return location;
+
+    // A save made before the projection fix could place the party inside a rock.
+    let nearest=location,distance=Infinity;
+    for(let y=0;y<movement.height;y++)for(let x=0;x<movement.width;x++){
+      const cell=movement.cell(x,y);
+      if(cell.blocked||cell.trigger)continue;
+      const centerX=(x+.5)*movement.cellSize,centerY=(y+.5)*movement.cellSize;
+      const offset=(centerX-location.x)**2+(centerY-location.y)**2;
+      if(offset>=distance)continue;
+      distance=offset;nearest={...location,x:centerX,y:centerY};
+    }
+    return nearest;
   }
   animate({objectIndex,state,signal}){
     const actor=this.actors.find(actor=>actor.object.index===objectIndex);
@@ -239,12 +271,12 @@ export class MapObjectRuntime {
       const action=actor.resource.actions[actor.displayActionIndex];actor.state=state;
       actor.object.motion={main:action.main_bitmap,intrinsic:action.intrinsic_bitmap,shadow:action.shadow_bitmap,
         width:actor.resource.frame_width,height:actor.resource.frame_height,frame:actor.displayFrame};
-      // 411420 writes nonzero DGP volume cells into DAT terrain. Raw2 clears
-      // a cell; raw0 leaves it untouched. Positions are the exported DAT grid.
-      if(this.movement&&actor.resource.terrain_frames){
+      // 411420 writes nonzero volume samples into the projected terrain cells.
+      // Raw2 clears a cell; raw0 leaves it untouched.
+      if(actor.terrainFrames){
         const physical=action.first_frame+actor.displayFrame;
-        for(const [dx,dy,raw]of actor.resource.terrain_frames[physical]){
-          const x=actor.object.cell_x+dx,y=actor.object.cell_y+dy,row=this.movement.rows[y];
+        for(const {x,y,raw}of actor.terrainFrames[physical]){
+          const row=this.movement.rows[y];
           this.movement.rows[y]=row.slice(0,x)+(raw===2?'0':'1')+row.slice(x+1);
         }
         actor.templeGateTerrain?.((actor.commandState??state)===3);

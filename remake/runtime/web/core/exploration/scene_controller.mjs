@@ -21,6 +21,7 @@ export class SceneController {
       prepared = await this.prepare(location.map_id,{world:restoredWorld??before,onProgress,
         entry:reason==='exit'&&!restoredWorld?location:undefined});
       checkCurrent();
+      if(restoredWorld)location=prepared.objectRuntime?.restoreLocation?.(location)??location;
       this.validateEntry(prepared, location);
       const next = structuredClone(restoredWorld ?? before);
       next.location = {...location};
