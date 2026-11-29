@@ -709,13 +709,9 @@ export class ChapterRunner {
         },
         leaveActor: (args) => {
           const result = this.leaveActor({...args, draft});
-          if (program.id === 'm17030-1' && args.command?.index === 10 && result.removed) {
+          if (pendingFinaleJoin && program.id === 'm17030-1' && args.command?.index === 10 && result.removed) {
             // The original marks Franco active before Wati vacates a formation slot.
-            if (pendingFinaleJoin) this.joinActor({...pendingFinaleJoin, draft});
-            if (draft.leader_id === result.id) {
-              const leader = draft.party.find(({id}) => id === '001') ?? draft.party[0];
-              controlPartyActor(draft, leader.id, {content: this.content});
-            }
+            this.joinActor({...pendingFinaleJoin, draft});
           }
           return result;
         },
@@ -930,6 +926,9 @@ export class ChapterRunner {
     need(id && draft, '剧情离队角色尚未接入');
     const result = deactivatePartyMember(draft, id, {content: this.content});
     this.log({type: 'chapter-departure', actorSlot, ...result, native_handler: '0x4B6660 / 0x45E560'});
-    return result;
+    if (!result.removed || draft.leader_id !== id) return result;
+    const nextLeaderId = draft.party.some((role) => role.id === '003') ? '003' : '001';
+    controlPartyActor(draft, nextLeaderId, {content: this.content});
+    return {...result, next_actor_slot: this.content.roles[nextLeaderId].native_slot};
   }
 }

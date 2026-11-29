@@ -177,7 +177,8 @@ export class OpeningView {
           const previous=this.getActor(payload.previousActor),next=this.getActor(payload.actor);
           // 4B6720 mode3 copies +6F/+73 position only. The destination's
           // initialized direction and pose are not copied from the old actor.
-          Object.assign(next,{x:previous.x,y:previous.y,visible:true});
+          if(!payload.keepPosition)Object.assign(next,{x:previous.x,y:previous.y});
+          next.visible=true;
           if(previous!==next)previous.visible=false;
           this.controlledActor=payload.actor;if(this.focus===payload.previousActor)this.focus=payload.actor;
           this.updateCamera();return;

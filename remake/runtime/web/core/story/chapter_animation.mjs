@@ -103,6 +103,15 @@ export class ChapterAnimationRunner {
     const positions = new Map([[this.initialActor,{...this.initialLocation}]]);
     let mapId = this.initialLocation.map_id,controlledActor=this.initialActor,steps=0;
     const actions = new AnmActions({hooks:this.hooks, context:() => ({mapId,controlledActor}), positions,playback:this.playback,visualState:this.visualState});
+    const switchControl = async (command, actor, useStagedPosition = false) => {
+      await actions.flush();
+      const staged = useStagedPosition ? positions.get(actor) : undefined;
+      const at = staged ?? positions.get(controlledActor) ?? this.initialLocation;
+      await actions.call('actor',command,{kind:'control',actor,previousActor:controlledActor,
+        ...(staged ? {keepPosition:true} : {})});
+      controlledActor=actor;
+      positions.set(actor,{...at,map_id:mapId});
+    };
     try {
       const {callerMaps}=chapterAnimationContext(this.program);
       need(callerMaps.length===0||callerMaps.includes(mapId),'剧情动画调用地图与当前场景不同');
@@ -163,17 +172,15 @@ export class ChapterAnimationRunner {
           }
           case 36:
             await this.joinActor({actorSlot:c.u32_plus5,modeRaw:c.byte_plus29,command:c});
-            if(c.byte_plus29===3){
-              await actions.flush();
-              const at=positions.get(controlledActor)??this.initialLocation;
-              await actions.call('actor',c,{kind:'control',actor:c.u32_plus5,previousActor:controlledActor});
-              controlledActor=c.u32_plus5;positions.set(controlledActor,{...at,map_id:mapId});
-            }
+            if(c.byte_plus29===3) await switchControl(c,c.u32_plus5);
             break;
-          case 37:
+          case 37: {
             need(typeof this.leaveActor==='function','剧情动画离队接口缺失');
-            await this.leaveActor({actorSlot:c.u32_plus5,command:c});
-            await actions.call('actor',c,{kind:'hide',actor:c.u32_plus5});break;
+            const departure=await this.leaveActor({actorSlot:c.u32_plus5,command:c});
+            if(departure?.next_actor_slot!==undefined) await switchControl(c,departure.next_actor_slot,true);
+            await actions.call('actor',c,{kind:'hide',actor:c.u32_plus5});
+            break;
+          }
           default: throw new Error(`剧情动画指令${c.opcode}尚未支持`);
         }
       }
