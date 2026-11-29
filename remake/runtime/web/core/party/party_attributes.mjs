@@ -106,19 +106,24 @@ export function createPartyActors(world, data, selectedSkills = {}, itemData = n
   });
 }
 
-/** Persistent raw DWORDs retain lethal -equipment-HP values on reload. */
-export function partyResourcesForWorld(actor,options={}) {
-  const content=options.content??runtimeContent;
+function validatePartyResources(actor, content) {
   need(actor?.side === 'player', '持久资源适配需要玩家角色');
   requireRegisteredRoles([actor.resource_id??actor.id],{side:'player'},content);
   const bonus = actor.resource_bonuses;
-  need(bonus && actor.status_by_address?.[addr(0x521f551)] === 0 && actor.status_by_address?.[addr(0x521f559)] === 0,
-    '状态资源调整尚未纳入持久化');
+  need(bonus, '缺少角色资源加成');
   const hp = i32(actor.raw_hp, '原始HP'), mp = i32(actor.raw_mp, '原始MP');
   need(actor.hp.current===Math.max(0,hp+bonus.hp_current) && actor.raw_by_address?.[addr(0x524a701)] === hp, 'HP显示与原始提交字段不一致');
   need(actor.mp.current===Math.max(0,mp+bonus.mp_current) && actor.raw_by_address?.[addr(0x524a709)] === mp, 'MP显示与原始提交字段不一致');
   need(actor.hp.maximum === actor.raw_hp_maximum + bonus.hp_maximum && actor.mp.maximum === actor.raw_mp_maximum + bonus.mp_maximum,
     '当前资源上限发生未支持的变化');
+  return {hp,mp};
+}
+
+/** Persistent raw DWORDs retain lethal -equipment-HP values on reload. */
+export function partyResourcesForWorld(actor,options={}) {
+  const {hp,mp} = validatePartyResources(actor, options.content??runtimeContent);
+  need(actor.status_by_address?.[addr(0x521f551)] === 0 && actor.status_by_address?.[addr(0x521f559)] === 0,
+    '状态资源调整尚未纳入持久化');
   const stored=bytes(actor.permanent_item_header_raw_hex??actor.header_raw_hex,0x30b,'提交角色头'),header=dataView(stored);
   //4FE0C0 clears status slots, then4FE7E0 copies the complete battle header.
   // Periodic recovery writes raw maxima directly, so those gains survive it.
@@ -132,9 +137,9 @@ export function partyResourcesForWorld(actor,options={}) {
 
 export function consumePartyMp(actor, cost,content=runtimeContent) {
   need(Number.isInteger(cost) && cost >= 0 && cost <= 0x7fffffff, 'MP成本无效');
-  partyResourcesForWorld(actor,{content});
+  const {mp} = validatePartyResources(actor, content);
   need(actor.mp.current >= cost, 'MP不足');
-  const raw = i32(actor.raw_mp - cost, '扣费后原始MP');
+  const raw = i32(mp - cost, '扣费后原始MP');
   return {...copy(actor), raw_mp:raw, effective_mp_raw:raw+actor.resource_bonuses.mp_current, raw_by_address:{...actor.raw_by_address,[addr(0x524a709)]:raw},
     mp:{...actor.mp,current:actor.mp.current - cost}};
 }

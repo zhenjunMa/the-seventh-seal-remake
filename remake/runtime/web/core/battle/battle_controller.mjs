@@ -2428,8 +2428,8 @@ export class BattleController {
     );
     const candidate = this.world.snapshot();
     if (this.state.inventory) candidate.inventory = copy(this.state.inventory);
-    const resources = Object.fromEntries(
-      this.players().map((player) => [player.id, this.resourcesForWorld(copy(player))]),
+    const resources = captureBattleResources(
+      this.players(), (actor) => this.resourcesForWorld(actor), this.statusData,
     );
     writeBattleResources(candidate, resources);
     this.rewardPlan = planVictoryRewards({
@@ -2465,7 +2465,9 @@ export class BattleController {
     );
     this.checkWorld();
     // 原 HP 可保留负数的 DWORD 位模式，显示值由资源适配器解释。
-    const resourcesByActor = captureBattleResources(this.players(), (actor) => this.resourcesForWorld(actor));
+    const resourcesByActor = captureBattleResources(
+      this.players(), (actor) => this.resourcesForWorld(actor), this.statusData,
+    );
     const resources = resourcesByActor[this.state.player_id];
     const before = this.world.snapshot();
     const rewards = this.rewardData && this.state.outcome === 'victory' ? this.prepareRewards() : null;

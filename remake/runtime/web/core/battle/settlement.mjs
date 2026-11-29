@@ -1,3 +1,5 @@
+import {clearNativeStatuses} from './battle_status.mjs';
+
 const copy = (value) => structuredClone(value);
 
 /** 将本场人物投影回世界结构；不自行提交 WorldStore。 */
@@ -15,9 +17,12 @@ export function writeBattleResources(world, resourcesByActor) {
   }
 }
 
-/** 保留原 DWORD 资源位模式；只验证回写值，不改变战斗人物。 */
-export function captureBattleResources(players, resourcesForWorld) {
-  const resources = Object.fromEntries(players.map((player) => [player.id, resourcesForWorld(copy(player))]));
+/** 在副本上清理战斗状态，再读取要回写的原 DWORD 资源值。 */
+export function captureBattleResources(players, resourcesForWorld, statusData) {
+  const resources = Object.fromEntries(players.map((player) => {
+    const cleared = statusData ? clearNativeStatuses(player, statusData) : copy(player);
+    return [player.id, resourcesForWorld(cleared)];
+  }));
   for (const row of Object.values(resources)) {
     for (const key of ['hp', 'mp']) {
       if (!Number.isInteger(row[key]) || row[key] < 0 || row[key] > 0xffffffff) {
