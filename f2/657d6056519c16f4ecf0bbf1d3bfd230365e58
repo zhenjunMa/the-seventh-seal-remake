@@ -1,0 +1,29 @@
+remake/runtime/web/core/config/skill_registry.mjs
+  s_a05c4c67ba166e::t_771460d1f6b351 25-35,158,212
+remake/runtime/web/data/config/skills.json
+  s_a05c4c67ba166e::t_771460d1f6b351 839-840
+remake/runtime/tests/test_runtime_config.mjs
+  s_a05c4c67ba166e::t_771460d1f6b351 131,139
+  s_a05c4c67ba166e::t_e1355a3c58a427 140-143
+remake/runtime/web/core/battle/skill_sequence.mjs
+  s_a05c4c67ba166e::t_e1355a3c58a427 177
+  s_a05c4c67ba166e::t_771460d1f6b351 51-56,170-176,178-179
+remake/runtime/web/core/config/runtime_config.mjs
+  s_a05c4c67ba166e::t_771460d1f6b351 2,58,78-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "f2657d6056519c16f4ecf0bbf1d3bfd230365e58",
+  "prompts": {},
+  "sessions": {
+    "s_a05c4c67ba166e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22759-d394-7d83-af75-d23513a959ac",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
