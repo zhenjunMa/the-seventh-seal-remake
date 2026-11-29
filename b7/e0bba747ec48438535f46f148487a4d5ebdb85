@@ -1,0 +1,19 @@
+remake/runtime/web/core/story/chapter_runner.mjs
+  s_99db624a5857f9::t_bcb74dde6b9cf7 633-636
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "b7e0bba747ec48438535f46f148487a4d5ebdb85",
+  "prompts": {},
+  "sessions": {
+    "s_99db624a5857f9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a224f8-18d1-7ce1-b0c6-1be02ad5f1f7",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
