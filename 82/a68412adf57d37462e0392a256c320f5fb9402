@@ -1,0 +1,24 @@
+remake/runtime/web/controllers/map.mjs
+  s_79b4744fc3718f::t_1d96894b92e4bf 12,149
+remake/runtime/web/data/config/movement.json
+  s_79b4744fc3718f::t_f6a6d38643b1ad 188-190
+remake/runtime/web/core/exploration/map_objects.mjs
+  s_79b4744fc3718f::t_413d59fa588c04 107-110,113-116
+  s_79b4744fc3718f::t_b77d54959ac2ec 205-211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "82a68412adf57d37462e0392a256c320f5fb9402",
+  "prompts": {},
+  "sessions": {
+    "s_79b4744fc3718f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a226a7-2c83-7a40-99dd-bf51ef761b56",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
