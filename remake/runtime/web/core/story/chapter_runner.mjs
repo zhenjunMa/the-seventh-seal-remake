@@ -628,6 +628,8 @@ export class ChapterRunner {
     }
     if (op === 'test_native_condition') {
       need(native && record, '条件缺少原剧情来源');
+      // 神殿阶梯警告后，飘城空塔的登舟员出现，售票服务对所有操控角色开放。
+      if (mapId === 'M03023' && record.id === 25 && (draft.flags[464] & 1)) return true;
       return evaluateNativeStoryCondition(record, draft, table);
     }
     if (op === 'test_native_combination') {
