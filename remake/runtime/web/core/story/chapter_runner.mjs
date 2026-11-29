@@ -630,6 +630,10 @@ export class ChapterRunner {
       need(native && record, '条件缺少原剧情来源');
       // 神殿阶梯警告后，飘城空塔的登舟员出现，售票服务对所有操控角色开放。
       if (mapId === 'M03023' && record.id === 25 && (draft.flags[464] & 1)) return true;
+      // 魔王复活后，队伍可以从飘城大广场离城。
+      if (mapId === 'M03060' && record.id === 17 && (draft.flags[465] & 1)) return true;
+      // 烈焰级会员可以向阿雷斯继续办理工会晋级。
+      if (mapId === 'M03032' && record.id === 107 && (draft.flags[386] & (1 << 8))) return true;
       return evaluateNativeStoryCondition(record, draft, table);
     }
     if (op === 'test_native_combination') {
