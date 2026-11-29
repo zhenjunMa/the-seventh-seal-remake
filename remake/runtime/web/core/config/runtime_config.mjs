@@ -1,5 +1,5 @@
 // Editable overlays over retained extraction data. No source/world mutation.
-import {createSkillRegistry,deriveSkillConfiguration,applyRegisteredSkillParameters,skillOwnerKey,validateSourceOnlySkillParameters} from './skill_registry.mjs';
+import {createSkillRegistry,deriveSkillConfiguration,applyRegisteredSkillParameters,skillOwnerKey,validateSourceOnlySkillParameters,withSkillPlaybackDefaults} from './skill_registry.mjs';
 import {deriveItemConfiguration,compileItemConfiguration} from '../items/item_registry.mjs';
 import {expandParameterOverrides,compactParameterConfiguration} from './config_overrides.mjs';
 import {freezeDefinition} from '../content/immutable_definition.mjs';
@@ -55,7 +55,7 @@ function validateRange(v,label,min=0,{ordered=false}={}){
 function expandBundle(baseline,bundle){
   fields(bundle,['manifest',...Object.keys(CONFIG_FILES)],'配置文件集合');
   return {...bundle,...Object.fromEntries(Object.keys(CONFIG_FILES).map(section=>
-    [section,expandParameterOverrides(baseline[section],bundle[section])]))};
+    [section,expandParameterOverrides(baseline[section],section==='skills'?withSkillPlaybackDefaults(bundle.skills):bundle[section])]))};
 }
 
 export function expandRuntimeConfiguration(data,bundle){
@@ -75,6 +75,8 @@ function validateParameters(section,id,p,baseline,data,owner){
     // The established skill compiler validates all existing numeric fields.
     integer(p.preparation_delay_raw,`${id}.preparation_delay_raw`,0,1000000);
     integer(p.required_role_level,`${id}.required_role_level`,0,99);
+    if(Object.hasOwn(baseline,'mid_combo_playback_speed'))
+      fail(Number.isFinite(p.mid_combo_playback_speed)&&p.mid_combo_playback_speed>=1,`${id}.mid_combo_playback_speed须为不小于1的有限数值`);
     fail(owner.side!=='enemy'||p.mp_cost===0,`${id}敌方非零耗蓝及后备规则尚未接入`);
   }else if(section==='battle'){
     if(id==='scheduler'){integer(p.average_speed_factor,'average_speed_factor',1,10000);integer(p.default_preparation_delay,'default_preparation_delay',1,1000000);}

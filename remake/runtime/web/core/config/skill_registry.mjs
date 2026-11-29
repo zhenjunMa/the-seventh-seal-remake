@@ -22,7 +22,17 @@ export function skillOwner(skill,side){
   return {role_id,skill_index,side};
 }
 export const skillOwnerKey=skill=>`${skillOwner(skill,'player').role_id}:${skill.original_skill_index}`;
-export const runtimeSkillParameters=skill=>({...sourceSkillParameters(skill),preparation_delay_raw:view(skill).getInt32(0x2e,true),required_role_level:view(skill).getInt32(0x143,true)});
+export const runtimeSkillParameters=skill=>({...sourceSkillParameters(skill),preparation_delay_raw:view(skill).getInt32(0x2e,true),required_role_level:view(skill).getInt32(0x143,true),
+  ...(skill.actor_id==='003'&&skill.original_skill_index===51?{mid_combo_playback_speed:1}:{})});
+
+// Expanded v2 files written before playback tuning still use the original speed.
+export function withSkillPlaybackDefaults(config){
+  const row=config?.entries?.['003_51'];
+  if(config?.version!==2||!object(row?.original)||!object(row.parameters)||
+    Object.hasOwn(row.original,'mid_combo_playback_speed')||Object.hasOwn(row.parameters,'mid_combo_playback_speed'))return config;
+  return {...config,entries:{...config.entries,'003_51':{...row,
+    original:{...row.original,mid_combo_playback_speed:1},parameters:{...row.parameters,mid_combo_playback_speed:1}}}};
+}
 
 /** Unknown commands, idle records and reactions retain their native numeric
  * slots without assigning them an executable battle/field interpretation.
@@ -145,6 +155,7 @@ export function applyRegisteredSkillParameters(skill,row,mode){
   const original=copy(row.original),parameters=copy(row.parameters);
   delete original.preparation_delay_raw;delete parameters.preparation_delay_raw;
   delete original.required_role_level;delete parameters.required_role_level;
+  delete original.mid_combo_playback_speed;delete parameters.mid_combo_playback_speed;
   const result=configureSkills({[skill.id]:skill},{schema:'seventh-seal-skill-config',version:1,mode,
     skills:{[skill.id]:{name:skill.name,source:copy(skill.source),original,parameters}}})[skill.id];
   const raw=view(result);raw.setInt32(0x2e,row.parameters.preparation_delay_raw,true);raw.setInt32(0x143,row.parameters.required_role_level,true);result.fixed_raw_hex=hex(raw);
@@ -198,6 +209,7 @@ export function upgradeSkillConfiguration(data,config){
     }
     return expanded;
   }
+  config=withSkillPlaybackDefaults(config);
   fields(config,['schema','version','notes','entries'],'skills.json');
   fail(config.schema===defaults.schema&&[1,2].includes(config.version)&&typeof config.notes==='string'&&object(config.entries),'技能配置版本不兼容');
   const legacy={yantu:data.combat.skills.yantu,...data.forest.player_skills,...enemySkills(data)};

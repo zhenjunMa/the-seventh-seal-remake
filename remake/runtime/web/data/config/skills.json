@@ -836,7 +836,8 @@
         "side": "player"
       },
       "parameters": {
-        "required_role_level": 53
+        "required_role_level": 53,
+        "mid_combo_playback_speed": 2.5
       }
     },
     "004_18": {

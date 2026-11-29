@@ -128,7 +128,7 @@ test('failed startup exposes no configuration and requires a refreshed owner aft
   const refreshed=createServicesController({state,actions:{}});
   assert.equal((await refreshed.initializeRuntimeConfiguration()).audit.mode,config.manifest.mode);assert.equal(requests.length,10);
 });
-test('shipped profile covers all admitted skills and changes only the four configured learning levels',()=>{
+test('shipped profile covers all admitted skills and changes only the configured learning levels and playback speed',()=>{
   const before=copy(data),cfgBefore=copy(config),d=compileRuntimeConfiguration(data,config);
   assert.equal(Object.keys(config.skills.entries).length,Object.keys(data.source_skills.skills).length+Object.keys(data.source_magic.magic).length);
   const expectedIds=[...Object.keys({...partyBattleSkills(data.party_skills),...data.party_skills.field_skills}),
@@ -136,7 +136,11 @@ test('shipped profile covers all admitted skills and changes only the four confi
   assert.deepEqual(Object.keys(d.skill_registry).sort(),expectedIds.sort());assert.deepEqual(Object.keys(config.rewards.entries).sort(),Object.keys(forest.actors).sort());assert.equal(Object.keys(config.items.entries).length,416);
   assert.deepEqual(Object.values(d.skill_registry).filter(s=>s.actor_id==='005').map(s=>s.original_skill_index).sort((a,b)=>a-b),
     Object.values(partyBattleSkills(data.party_skills)).filter(s=>s.actor_id==='005').map(s=>s.original_skill_index).sort((a,b)=>a-b));
-  assert.deepEqual(d.audit.differences,[['001_48',50],['003_51',53],['005_33',35],['006_35',52]].map(([id,current])=>({section:'skills',id,field:'required_role_level',original:0,current})));
+  const levelChanges=[['001_48',50],['003_51',53],['005_33',35],['006_35',52]].map(([id,current])=>({section:'skills',id,field:'required_role_level',original:0,current}));
+  assert.deepEqual(d.audit.differences.filter(row=>row.field==='required_role_level'),levelChanges);
+  assert.deepEqual(d.audit.differences.filter(row=>row.field!=='required_role_level'),[
+    {section:'skills',id:'003_51',field:'mid_combo_playback_speed',original:1,current:2.5},
+  ]);
   for(const [id,s]of Object.entries(data.party_skills.skills)){
     const expected=Buffer.from(s.fixed_raw_hex,'hex'),level=config.skills.entries[id].parameters.required_role_level;
     if(level!==undefined)expected.writeInt32LE(level,0x143);

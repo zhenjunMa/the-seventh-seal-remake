@@ -48,7 +48,12 @@ export function composeNativeSequence(skills,indices){
   skill_handlers:Object.fromEntries(selected.filter(s=>s.battle_handler).map(s=>[s.index??s.original_skill_index,s.battle_handler])),
   evidence:['ev_83211444e38be8006ea27651f70345eacf6b681907e03ef2386c58dcd58028e5','ev_2ba5ba98c31056a99780bfa1b4e343ec5aa47cce71e34b29cae6c9510cfff685']};
 }
-export function directSequence(skill){return {kind:'single',handler:skill.battle_handler??'direct',...(skill.contactless?{allow_no_contacts:true}:{}),skill_indices:[skill.index??skill.original_skill_index],records:skill.actions.map(a=>({raw_hex:a.raw_hex,source:clone(skill.source),source_skill_index:skill.index??skill.original_skill_index,source_action_index:a.index,source_offset:a.offset,source_raw_hex:a.raw_hex}))};}
+export function directSequence(skill){
+ const playbackSpeed=skill.configuration?.parameters?.mid_combo_playback_speed??1;
+ return {kind:'single',handler:skill.battle_handler??'direct',...(skill.contactless?{allow_no_contacts:true}:{}),
+  ...(playbackSpeed>1?{mid_combo_playback_speed:playbackSpeed}:{}),skill_indices:[skill.index??skill.original_skill_index],
+  records:skill.actions.map(a=>({raw_hex:a.raw_hex,source:clone(skill.source),source_skill_index:skill.index??skill.original_skill_index,source_action_index:a.index,source_offset:a.offset,source_raw_hex:a.raw_hex}))};
+}
 export function compileNativeSequence(meta,roleId,plan,layers=[]){
  const role=meta.roles.find(r=>r.id===roleId);fail(role&&Array.isArray(plan.records),'原组合表现资源缺失');
  const independent=plan.records.some(record=>{const b=recordBytes(record.raw_hex),v=view(b);return b[0]===1&&v.getUint32(1,true)===4&&!b[0x1d];});
@@ -162,6 +167,16 @@ export function compileNativeSequence(meta,roleId,plan,layers=[]){
   });
  }
  fail(steps.length>0&&(plan.allow_no_contacts||steps.some(s=>s.event||s.carrier_spawn?.steps.some(c=>c.event))),'原完整技能缺少接触事件');
+ if(plan.mid_combo_playback_speed>1){
+  // 疯狂爆裂击的第18、19击在原CHR记录28、30。帧时长决定下一帧何时到达，故包含第18击的帧，排除第19击的帧。
+  const start=steps.findIndex(step=>step.chr_record_index===28&&step.event);
+  const end=steps.findIndex(step=>step.chr_record_index===30&&step.event);
+  fail(start>=0&&end>start,'疯狂爆裂击的中段命中帧缺失');
+  for(let i=start;i<end;i++){
+   const step=steps[i];
+   step.duration_ms=Math.max(1,Math.round(step.duration_ms/plan.mid_combo_playback_speed));
+  }
+ }
  // Mark the compiled attack boundary for observation; return records still
  // own the turn until the primary source sequence has completed.
  // Some source contacts are outside +2e bodies; keep those and all carrier
