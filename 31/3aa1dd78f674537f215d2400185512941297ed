@@ -1,0 +1,23 @@
+remake/runtime/web/core/story/chapter_runner.mjs
+  s_99db624a5857f9::t_5c3d3b4c3e5651 712,714,929-932
+remake/runtime/web/core/story/chapter_animation.mjs
+  s_99db624a5857f9::t_96e77b1ca29371 106-114,175,177,179-183
+remake/runtime/web/opening_view.mjs
+  s_99db624a5857f9::t_9bd412ca32f45a 180-181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "313aa1dd78f674537f215d2400185512941297ed",
+  "prompts": {},
+  "sessions": {
+    "s_99db624a5857f9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a224f8-18d1-7ce1-b0c6-1be02ad5f1f7",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
