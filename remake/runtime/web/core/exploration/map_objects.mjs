@@ -104,14 +104,16 @@ const TEMPLE_GATE_FLOOR = [
   [31,20,41], [32,20,40], [33,20,39],
 ];
 
-export function extendTempleGateExit(data){
-  const exit=data.exits.find(row=>row.id===2&&row.state==='ready'&&row.target_map==='M72062');
+export function extendMapGateExit(data){
+  const finalSeal=data.id==='M71079';
+  const target=finalSeal?'M71080':'M72062';
+  const exit=data.exits.find(row=>row.id===2&&row.state==='ready'&&row.target_map===target);
   if(!exit)return;
   const [y,left,right]=TEMPLE_GATE_FLOOR[0];
-  const added=[];
-  for(let x=left;x<right;x++){
-    if(!data.movement.triggers.some(cell=>cell.x===x&&cell.y===y))added.push({x,y});
-  }
+  // Trigger the final seal passage before the open doorway occludes the player.
+  const cells=finalSeal?[{x:15,y:18},{x:15,y:19}]
+    :Array.from({length:right-left},(_,index)=>({x:left+index,y}));
+  const added=cells.filter(({x,y})=>!data.movement.triggers.some(cell=>cell.x===x&&cell.y===y));
   data.exits=data.exits.map(row=>row===exit?{...row,cells:[...row.cells,...added]}:row);
   data.movement={...data.movement,triggers:[...data.movement.triggers,
     ...added.map(cell=>({...cell,id:exit.id,path_gate:true}))]};
@@ -200,6 +202,13 @@ export class MapObjectRuntime {
       if(movement&&resource.terrain_frames&&[2,7,9].includes(behavior_raw_cf)){
         actor.terrainFrames=resource.terrain_frames.map(projectVolume);
         actor.researchMechanism=researchMechanism;
+        if(mapId==='M71079'&&index===1&&behavior_raw_cf===2){
+          // The open door leaves a passage on the left of the stone partition.
+          // Its projected opening also covers the partition, which stays solid.
+          actor.terrainFrames=actor.terrainFrames.map(frame=>frame.map(cell=>
+            cell.raw===2&&cell.x>=16&&cell.x<=19&&cell.y>=18&&cell.y<=19
+              ?{...cell,raw:1}:cell));
+        }
         if(researchPillars&&behavior_raw_cf===2){
           const action=resource.actions[0],last=action.first_frame+action.logical_frames.at(-1);
           // The lowered slab is flush with the floor. Keep its explicit
