@@ -1,0 +1,23 @@
+remake/runtime/web/core/battle/settlement.mjs
+  s_43c80ef7ac98de::t_1467859684c9ad 1-2,20-25
+remake/runtime/web/core/battle/battle_controller.mjs
+  s_43c80ef7ac98de::t_1467859684c9ad 2431-2432,2468-2470
+remake/runtime/web/core/party/party_attributes.mjs
+  s_43c80ef7ac98de::t_1467859684c9ad 109,113,119-126,140,142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "33228cfa217246662ff4e1be776d1dfb65958dac",
+  "prompts": {},
+  "sessions": {
+    "s_43c80ef7ac98de": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22732-ded2-7ae3-af1f-de556ab8bbed",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
