@@ -1,6 +1,7 @@
 import {explorationScene} from './scenes/exploration_scene.mjs';
 import {battleScene} from './scenes/battle_scene.mjs';
 import {ActionClock} from './components/action_clock.mjs';
+import {BattleFixedClock} from '../core/battle/battle_clock.mjs';
 import {interfaceScene} from './rendering/interface_compositor.mjs';
 import {transitionScene} from './rendering/battle_transition.mjs';
 import {preparePixelPipeline} from './rendering/pixel_sprite.mjs';
@@ -90,14 +91,31 @@ export class PhaserRuntime {
     if(!this.started||this.paused)return;
     try{
       const elapsed=scene.skipDelta?0:Math.max(0,delta);scene.skipDelta=false;
-      const steps=elapsed>0?(this.gameSpeed??1):1,phase=this.phase;
+      const phase=this.phase;
       let presentation;
-      for(let step=0;step<steps;step++){
-        scene.clock.advance(elapsed);
-        presentation=this.adapters[key]?.(scene.clock.time,elapsed);
-        // The next tick belongs to the new phase when a step starts a cutscene,
-        // changes maps or opens a battle. Do not spend it on the departing phase.
-        if(this.phase!==phase||this.paused||scene.clock.paused||scene.clock.closed)break;
+      if(key==='battle'){
+        const fixed=scene.fixedClock??=new BattleFixedClock(scene.clock.time);
+        if(fixed.time!==scene.clock.time)fixed.reset(scene.clock.time);
+        const stepped=fixed.advance(elapsed,{
+          speed:this.gameSpeed??1,
+          onStep:(time,stepMs)=>{
+            scene.clock.update(time);
+            presentation=this.adapters.battle?.(scene.clock.time,stepMs);
+          },
+          shouldStop:()=>this.phase!==phase||this.paused||scene.clock.paused||scene.clock.closed,
+        });
+        // Keep battle HUD responsive on high-refresh displays during
+        // intermediate render frames without advancing simulation state.
+        if(!stepped&&this.adapters.render?.battle)presentation=this.adapters.battle?.(scene.clock.time,0);
+      }else{
+        const steps=elapsed>0?(this.gameSpeed??1):1;
+        for(let step=0;step<steps;step++){
+          scene.clock.advance(elapsed);
+          presentation=this.adapters[key]?.(scene.clock.time,elapsed);
+          // The next tick belongs to the new phase when a step starts a cutscene,
+          // changes maps or opens a battle. Do not spend it on the departing phase.
+          if(this.phase!==phase||this.paused||scene.clock.paused||scene.clock.closed)break;
+        }
       }
       this.adapters.render?.[key]?.(presentation);
     }catch(error){this.fail(error);}

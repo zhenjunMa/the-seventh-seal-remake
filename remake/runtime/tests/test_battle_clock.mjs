@@ -9,6 +9,8 @@ import {applyNativeSkillStatus} from '../web/core/battle/battle_status.mjs';
 import {setIdleSkill} from '../web/core/battle/battle_scheduler.mjs';
 import {ActionClock} from '../web/phaser/components/action_clock.mjs';
 import {PhaserRuntime} from '../web/phaser/runtime.mjs';
+import {BattleFixedClock} from '../web/core/battle/battle_clock.mjs';
+import {BattleLifecyclePlayback} from '../web/core/battle/battle_lifecycle.mjs';
 
 const read=async name=>JSON.parse(await readFile(new URL('../web/data/'+name,import.meta.url),'utf8'));
 const [seed,sample,scheduler,status]=await Promise.all(['route_seed.json','combat_sample.json','battle_scheduler.json','forest_status.json'].map(read));
@@ -106,18 +108,78 @@ test('a delayed frame processes an overdue status once using the actual frame ti
   assert.equal(Buffer.from(delayed.actor('001').native_status_slots[0].raw_hex,'hex').readInt32LE(0x1b),1000);
 });
 
+test('fixed 60Hz battle stepping keeps charging, vertical motion and recovery identical across 30-240 FPS at 1x and 2x',async()=>{
+  const lifecycleManifest=await read('battle_lifecycle.json');
+  const enemy012=lifecycleManifest.roles.find(role=>role.id==='012');
+  const airborne=enemy012.skills.find(skill=>(skill.skill_id_raw??skill.original_id_raw)===5);
+  const runAt=(fps,{origin=0,speed=1}={})=>{
+    const clock=new ActionClock();clock.time=origin;
+    const {battle}=fixture({origin,clock}),scene={clock,fixedClock:new BattleFixedClock(origin),skipDelta:false};
+    const lifecycle=new BattleLifecyclePlayback(lifecycleManifest,{
+      nativeBridge:actorId=>({
+        begin:(raw,at)=>battle.beginNativeVertical(actorId,raw,at),
+        state:()=>battle.nativeVerticalFor(actorId),
+        advance:at=>{battle.advanceNativeVerticals(at,actorId);return true;},
+        record:raw=>battle.nativeSourceRecord(actorId,raw),
+        spriteEnd:()=>battle.finishNativeSpriteRecord(actorId),
+      }),
+    });
+    const enemy=battle.actor('012'),roster=[{id:'012',resource_id:'012',side:'enemy'}];
+    const snap={id:'fps-check',actors:[{...enemy,life_epoch:0}],lifecycle_events:[{kind:'response',actor_id:'012',token:'hit',life_epoch:0,source_skill_index:airborne.chr_skill_index,source_id_raw:5}]};
+    let lifecycleCompletedAt=null,simSteps=0,renders=0;
+    const runtime={started:true,paused:false,phase:'battle-charging',gameSpeed:speed,
+      adapters:{
+        battle:(now,stepMs)=>{
+          if(stepMs===0)return {now};
+          simSteps++;
+          battle.advanceClock(now);
+          lifecycle.advance(snap,roster,now);
+          if(lifecycleCompletedAt===null&&lifecycle.drainCompleted().length)lifecycleCompletedAt=now-origin;
+          return {now};
+        },
+        render:{battle:()=>{renders++;}},
+      },fail:error=>{throw error;}};
+    let prev=0;
+    for(let frame=1;frame<=fps*2;frame++){
+      const current=frame*1000/fps,delta=current-prev;prev=current;
+      PhaserRuntime.prototype.updateScene.call(runtime,'battle',scene,delta);
+    }
+    return {simSteps,renders,ticks:battle.state.scheduler.ticks,elapsed:battle.state.scheduler.elapsed_ms,
+      charges:charges(battle),verticalZ:battle.actor('012').native_z_raw,lifecycleCompletedAt};
+  };
+  for(const origin of [0,1234.5]){
+    for(const speed of [1,2]){
+      const baseline=runAt(60,{origin,speed});
+      assert.equal(baseline.simSteps,120*speed);
+      assert.equal(baseline.ticks,60*speed);
+      assert.equal(baseline.elapsed,2000*speed);
+      assert.ok(baseline.lifecycleCompletedAt!==null);
+      for(const fps of [30,50,60,75,120,144,240]){
+        const actual=runAt(fps,{origin,speed});
+        assert.equal(actual.simSteps,baseline.simSteps,`${fps} FPS ${speed}x origin ${origin} simSteps`);
+        assert.equal(actual.ticks,baseline.ticks,`${fps} FPS ${speed}x origin ${origin} ticks`);
+        assert.equal(actual.elapsed,baseline.elapsed,`${fps} FPS ${speed}x origin ${origin} elapsed`);
+        assert.deepEqual(actual.charges,baseline.charges,`${fps} FPS ${speed}x origin ${origin} charges`);
+        assert.equal(actual.verticalZ,baseline.verticalZ,`${fps} FPS ${speed}x origin ${origin} verticalZ`);
+        assert.equal(actual.lifecycleCompletedAt,baseline.lifecycleCompletedAt,`${fps} FPS ${speed}x origin ${origin} lifecycle`);
+        assert.equal(actual.renders,fps*2,`${fps} FPS ${speed}x renders every display frame`);
+      }
+    }
+  }
+});
+
 test('scene pause and resume exclude suspended time while retaining the partial battle tick',()=>{
   const clock=new ActionClock();clock.time=1234.5;
-  const {battle}=fixture({clock}),scene={clock,skipDelta:false};
-  const runtime={started:true,paused:false,adapters:{battle:now=>battle.advanceClock(now)},fail:error=>{throw error;}};
+  const {battle}=fixture({origin:1234.5,clock}),scene={clock,skipDelta:false};
+  const runtime={started:true,paused:false,phase:'battle-charging',adapters:{battle:now=>battle.advanceClock(now)},fail:error=>{throw error;}};
   const frame=delta=>PhaserRuntime.prototype.updateScene.call(runtime,'battle',scene,delta);
-  frame(21);assert.equal(battle.state.scheduler.ticks,1);
+  frame(34);assert.equal(battle.state.scheduler.ticks,1);
   runtime.paused=true;clock.paused=true;frame(30000);
   assert.equal(battle.state.scheduler.ticks,1);
   runtime.paused=false;clock.paused=false;scene.skipDelta=true;frame(30000);
   assert.equal(battle.state.scheduler.ticks,1);
-  frame(18);assert.equal(battle.state.scheduler.ticks,1);
-  frame(1);assert.equal(battle.state.scheduler.ticks,1);
+  frame(16);assert.equal(battle.state.scheduler.ticks,1);
+  frame(16);assert.equal(battle.state.scheduler.ticks,1);
   frame(1);assert.equal(battle.state.scheduler.ticks,2);
 });
 

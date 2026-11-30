@@ -75,15 +75,16 @@ export function createBattleController({host, sessions = createBattleSessions()}
   }
   function battleKey(key,repeat=false){if(current().battleEntryPending||host.phase==='battle-entry')return true;return current().battleMenu?.key(key,repeat)??false;}
   function battleKeyUp(key){current().battleMenu?.keyup(key);}
-  function updateBattleFrame(now){
+  function updateBattleFrame(now,elapsed=null){
     if(current().battleEntryPending||current().battlePresentationError)return;
     try{
       now=current().battleView?.resourceTime?.()??now;
+      if(elapsed===0)return {snapshot:current().battle?.presentationSnapshot(),now};
       const waiting=current().battleResourceWaits?.size;
       if(!waiting)current().battle?.advanceClock(now);
       const snapshot=current().battle?.presentationSnapshot();
       if(!waiting&&!current().battleResourceWaits?.size)advanceBattlePresentation(now,snapshot);
-      return {snapshot,now};
+      return {snapshot:current().battle?.presentationSnapshot()??snapshot,now};
     }catch(error){failBattleFrame(error);}
   }
   function renderBattleFrame(frame){
@@ -100,9 +101,9 @@ export function createBattleController({host, sessions = createBattleSessions()}
     const battle=current().battle;
     current().battleView?.advance(snapshot,now);
     const completed=current().battleView?.drainLifecycleCompleted()??[];
-    if(completed.length)queueMicrotask(()=>{
-      if(current().battle===battle)for(const event of completed)battle.ackLifecycle(event);
-    });
+    if(completed.length&&current().battle===battle){
+      for(const event of completed)battle.ackLifecycle(event);
+    }
   }
   function drawBattleInterface(now){if(current().battleMenu){current().battleMenu.draw(now,current().battleView?.actorPositions());current().battleMenu.paintTo(host.engine?.battle.surface.canvas);
     $('battleCommands').dataset.lifecycle=JSON.stringify(current().battleView?.lifecycleSnapshot());
