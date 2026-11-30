@@ -1,0 +1,14 @@
+remake/runtime/web/core/battle/battle_rewards.mjs
+  h_6487f5ff6d1000 238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "6c0f6ff583121338a46596554e9fa27a1370185d",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
