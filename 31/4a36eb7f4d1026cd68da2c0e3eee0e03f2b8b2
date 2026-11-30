@@ -1,0 +1,32 @@
+remake/runtime/tests/helpers/battle_controller.mjs
+  h_6487f5ff6d1000 15,18
+remake/runtime/tests/test_battle_controller.mjs
+  h_6487f5ff6d1000 79,85,140-141
+remake/runtime/tests/test_scripted_battle_controller.mjs
+  h_6487f5ff6d1000 123
+remake/runtime/tests/test_skill_test_session.mjs
+  h_6487f5ff6d1000 73
+remake/runtime/web/controllers/battle.mjs
+  h_6487f5ff6d1000 107,120,352
+remake/runtime/web/controllers/battle_host.mjs
+  h_6487f5ff6d1000 5-6,8,61
+remake/runtime/web/controllers/inspection.mjs
+  h_6487f5ff6d1000 4
+remake/runtime/web/controllers/map.mjs
+  h_6487f5ff6d1000 6,42-43,387,399,580-581,728
+remake/runtime/web/tests/battle_loading.html
+  h_6487f5ff6d1000 2,5
+remake/runtime/web/tests/battle_loading.mjs
+  h_6487f5ff6d1000 19,23,29,32,34-35,37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "314a36eb7f4d1026cd68da2c0e3eee0e03f2b8b2",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
