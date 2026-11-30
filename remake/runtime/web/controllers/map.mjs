@@ -3,7 +3,7 @@ import {MovementMap,locomotion,mapActorPosition} from "../core/exploration/movem
 import {planRouteExit} from "../core/exploration/route.mjs";
 import {initialEncounterState, previewMovement} from "../core/exploration/encounters.mjs";
 import {createPartyActors} from "../core/party/party_attributes.mjs";
-import {drawGameScene,drawOpeningScene} from "../map_scene_view.mjs";
+import {drawGameScene} from "../map_scene_view.mjs";
 import {mapSpriteCoversPoint} from "../map_sprite.mjs";
 import {openingCamera} from "../core/ui/opening_presentation.mjs";
 import {SAVE_PREVIEW_WIDTH,SAVE_PREVIEW_HEIGHT} from "../core/world/save_preview.mjs";
@@ -39,8 +39,8 @@ function roleImages(roleId, poses = []) {
     .map(([sheet, field]) => ({pose, path: pose[sheet], scope, field})));
 }
 
-export function createMapController({state, actions, $, canvas, ctx, focusTarget=canvas}) {
-  const presentation=createExplorationPresentation({state,actions,$,canvas,focusTarget});
+export function createMapController({state, actions, $, canvas, focusTarget=canvas}) {
+  const presentation=createExplorationPresentation({state,actions,$,focusTarget});
   const motionState=new MapLocomotion();let gaitScene=null,gaitRole=null;
   let retainedScene=null,retainedParty=null,retainedRevision=-1,previousMap=null;
   let preload=null,preloadSerial=0;
@@ -384,13 +384,7 @@ export function createMapController({state, actions, $, canvas, ctx, focusTarget
   function resize(){
     const rect=$('screen').getBoundingClientRect();
     state.cssWidth=rect.width;state.cssHeight=rect.height;
-    if(state.engine){state.engine.resize();return;}
-    if(!ctx)return;
-    const dpr=Math.min(devicePixelRatio||1,2);
-    for(const target of [canvas,$('battleCanvas')])if(target){
-      target.width=Math.round(rect.width*dpr);target.height=Math.round(rect.height*dpr);
-    }
-    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;
+    state.engine?.resize();
   }
   function npcAvailable(npc) {
     return mapNpcVisible(npc,state.scenes.current.data,state.world.value);
@@ -402,7 +396,7 @@ export function createMapController({state, actions, $, canvas, ctx, focusTarget
     if(event.button!==0||state.engine?.paused||state.scenes.phase!=='map')return false;
     const scene=state.scenes.current;
     if(!scene)return false;
-    const point=mapWorldPoint(event,(state.engine?.canvas??canvas).getBoundingClientRect(),state.view);
+    const point=mapWorldPoint(event,(state.engine?.canvas??focusTarget).getBoundingClientRect(),state.view);
     if(!point)return false;
     const queue=mapPresentation({scene,world:state.world.value,role:role(),action:sheetAction(),
       view:state.view,objectBitmap});
@@ -574,38 +568,20 @@ export function createMapController({state, actions, $, canvas, ctx, focusTarget
     }catch(error){actions.status(error.message,true);actions.log({type:'route-failed',error:error.message});}
     finally{if(state.scenes.phase==='event')state.scenes.setPhase('map');}
   }
-  function drawCollision(scene){
-    const {cellSize:size,width,height,rails}=scene.movement;
-    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-      const cell=scene.movement.cell(x,y);
-      ctx.fillStyle=cell.trigger?'#e6bd6855':cell.blocked?'#d14d4738':'#78c79623';
-      ctx.fillRect(x*size,y*size,size,size);
-    }
-    if(!rails.length)return;
-    ctx.save();ctx.strokeStyle='#ff765b';ctx.lineWidth=2;ctx.beginPath();
-    for(const {from,to} of rails){ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);}
-    ctx.stroke();ctx.restore();
-  }
   function paint(){
     const scene=state.scenes?.current;
     const sourceWorld=state.sceneEntryDraft??state.world.value,actor=state.objectActorPreview;
     const direction=actor?.direction;
     const world=direction===undefined?sourceWorld:{...sourceWorld,location:{...sourceWorld.location,direction}};
-    const draw=state.openingView?.active&&state.openingView.nativeViewport?drawOpeningScene:drawGameScene;
     const options={scene,world,role:actor?.role??role(),action:actor?.action??sheetAction(),view:actor?{...state.view,frame:actor.frame,collisionFeedback:null}:state.view,width:state.cssWidth,height:state.cssHeight,objectBitmap:(scene,obj)=>objectBitmap(scene,obj,world),
       objectPreview:state.objectPreview,
       openingQueue:state.openingView?.active?state.openingView.drawQueue(scene.data.role_layer_preview??2):null,
       nativeViewport:Boolean(state.openingView?.active&&state.openingView.nativeViewport),
-      collision:scene&&state.view.collision?()=>drawCollision(scene):null,nearest:state.nearest};
-    if(state.engine)state.engine.presentMap(options);else draw(ctx,options);
+      nearest:state.nearest};
+    state.engine?.presentMap(options);
     if(!scene)return;const at=world.location;
     $('zoomValue').textContent=`${Math.round(state.view.zoom*100)}%`;$('position').textContent=`${at.map_id} · ${at.x.toFixed(1)}, ${at.y.toFixed(1)}`;
     $('position').dataset.x=at.x;$('position').dataset.y=at.y;$('position').dataset.map=at.map_id;
-  }
-  function captureScene(kind='exploration'){
-    const target=kind==='battle'?$('battleCanvas'):canvas;
-    if(target&&state.engine){if(kind==='exploration')paint();state.engine.capture(kind,target);}
-    return target;
   }
   function presentLoadedMap(){
     paint();
@@ -749,5 +725,5 @@ export function createMapController({state, actions, $, canvas, ctx, focusTarget
       void scene.loadRemaining().catch(error=>actions.log?.({type:'map-background-load-failed',map_id:scene.data.id,error:error.message}));
     }
   }
-  return {explorationPresentation:presentation,role, sheetAction, buildHud, prepareMap, prepareMapView, stopMapPreload, validateEntry, commitView, changeMap, follow, fit, resize, npcAvailable, updateNearest, mapPointerDown, approachConversation, objectBitmap, transitionFor, renderWorldMap,selectWorldMapDestination,closeWorldMap, routeExit, drawCollision, paint, presentLoadedMap, updateExploration,renderExploration,captureScene,captureSavePreview};
+  return {explorationPresentation:presentation,role, sheetAction, buildHud, prepareMap, prepareMapView, stopMapPreload, validateEntry, commitView, changeMap, follow, fit, resize, npcAvailable, updateNearest, mapPointerDown, approachConversation, objectBitmap, transitionFor, renderWorldMap,selectWorldMapDestination,closeWorldMap, routeExit, paint, presentLoadedMap, updateExploration,renderExploration,captureSavePreview};
 }

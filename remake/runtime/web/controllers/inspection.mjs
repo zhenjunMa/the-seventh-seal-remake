@@ -1,7 +1,7 @@
 import {drawImageRegion} from '../core/resources/image_regions.mjs';
 // inspection adapters. Persistent state belongs to the shared runtime context.
 
-export function createInspectionController({state, actions, $, canvas, ctx}) {
+export function createInspectionController({state, actions, $}) {
   async function showLayers(){
     if(state.scenes.phase!=='map')return;
     state.scenes.setPhase('inspect');actions.status('正在准备燕突图层…');

@@ -120,7 +120,7 @@ test('late cancelled entry-transition callbacks cannot reveal battle or overwrit
   const running=f.run();await until(()=>started);await cancel(f,running);
   const next=f.$('battleHud').ownerDocument.createElement();f.$('battleHud').replaceChildren(next);
   await assert.rejects(paint(),/会话已失效/);gate.resolve();await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(f.state.scenes.phase,'event');assert.equal(f.controller.runtime.battleEntryPending,false);assert.deepEqual(f.$('battleHud').childNodes,[next]);assert.equal(f.canvas.hidden,false);
+  assert.equal(f.state.scenes.phase,'event');assert.equal(f.controller.runtime.battleEntryPending,false);assert.deepEqual(f.$('battleHud').childNodes,[next]);
 });
 test('failed return rolls back side priority and private battle mutations',async()=>{
   const f=fixture(),before=copy(f.draft),running=f.run();await entered(f);

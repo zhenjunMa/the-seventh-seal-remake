@@ -104,7 +104,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
       if(current().battle===battle)for(const event of completed)battle.ackLifecycle(event);
     });
   }
-  function drawBattleInterface(now){if(current().battleMenu){current().battleMenu.draw(now,current().battleView?.actorPositions());current().battleMenu.paintTo(host.engine?.battle.surface.canvas??$('battleCanvas'));
+  function drawBattleInterface(now){if(current().battleMenu){current().battleMenu.draw(now,current().battleView?.actorPositions());current().battleMenu.paintTo(host.engine?.battle.surface.canvas);
     $('battleCommands').dataset.lifecycle=JSON.stringify(current().battleView?.lifecycleSnapshot());
   }host.engine?.battle.surface.endFrame();}
   function pruneViews(activeView){
@@ -117,7 +117,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
     }
   }
   function createView({newParty,stagePath=null,lifecycle}){
-    return new BattleView({canvas:host.engine?.battle.surface.canvas??$('battleCanvas'),skillCheckMs:10,
+    return new BattleView({canvas:host.engine?.battle.surface.canvas,skillCheckMs:10,
       metadataPath:newParty?'/'+host.catalog.party_battle_view:stagePath?'/'+host.catalog.forest_battle_view:'/data/battle_view.json',
       itemMetadataPath:newParty?'/data/item_presentation.json':null,stageMetadataPath:stagePath,lifecycleMetadataPath:lifecycle?'/data/battle_lifecycle.json':null,statusMetadataPath:'/data/battle_status_view.json'});
   }
@@ -349,7 +349,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
         if(!isCurrent())throw new Error('剧情战斗入场会话已失效');
         showBattle();const snapshot=current().battle.presentationSnapshot(),now=current().battleView.resourceTime?.()??0;
         current().battleView.draw(snapshot,now,{entryPreview:true});
-        current().battleMenu.draw(now,current().battleView.actorPositions());current().battleMenu.paintTo(host.engine?.battle.surface.canvas??$('battleCanvas'));
+        current().battleMenu.draw(now,current().battleView.actorPositions());current().battleMenu.paintTo(host.engine?.battle.surface.canvas);
         host.engine?.battle.surface.endFrame();
         return captureTransition('battle');
       };

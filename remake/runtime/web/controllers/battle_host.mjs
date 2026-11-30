@@ -2,10 +2,10 @@ import {playbackTask} from '../core/story/story_playback.mjs';
 
 // Composition adapter: combat receives named capabilities and read-only data
 // access, rather than the application's mutable state/action registries.
-export function createBattleHost({state, actions, $, canvas, exploration, story}) {
-  const battleElements = new Set(['battleCanvas', 'battleHud', 'battleCommands', 'battleMessage']);
+export function createBattleHost({state, actions, $, exploration, story}) {
+  const battleElements = new Set(['battleHud', 'battleCommands', 'battleMessage']);
   const setBattleVisible = visible => {
-    for (const id of ['battleCanvas', 'battleHud', 'battleCommands']) {
+    for (const id of ['battleHud', 'battleCommands']) {
       const element = $(id);
       if (element) element.hidden = !visible;
     }
@@ -58,14 +58,12 @@ export function createBattleHost({state, actions, $, canvas, exploration, story}
       },
       capture(kind = 'exploration') {
         if (state.engine?.captureTexture) return state.engine.captureTexture(kind);
-        const source = actions.captureScene?.(kind) ?? (kind === 'battle' ? $('battleCanvas') : canvas);
-        return state.battleTransition.capture(source);
+        return state.battleTransition.capture(null);
       },
       captureMenu: () => state.engine?.captureInterface?.($('operationFrame')),
       show({scripted = false} = {}) {
         state.engine?.setMode('battle');
         setBattleVisible(true);
-        exploration.hide();
         story.hide({shade: scripted});
         exploration.resize();
       },

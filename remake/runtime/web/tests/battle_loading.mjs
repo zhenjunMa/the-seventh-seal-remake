@@ -16,25 +16,25 @@ const state={...Object.fromEntries(await Promise.all(Object.entries(names).map(a
   view:{x:0,y:0},selectedRole:'001',sidePriority:0,
   scenes:{phase:'map',setPhase(phase){this.phase=phase;state.engine?.setPhase(phase);$('phase').textContent=phase;}}};
 const seed=await decodeSave(await json('tests/fixtures/battle_loading_save.json')),logs=[],runs=[],checks=[],entryFrames=[];
-const storageBefore=Object.entries(localStorage),canvas=$('stage');let locked=false,idleCheck=false,feedbackTime=null;
+const storageBefore=Object.entries(localStorage),focusTarget=$('phaserHost'),placeholder=document.createElement('canvas');placeholder.width=960;placeholder.height=540;let locked=false,idleCheck=false,feedbackTime=null;
 state.audio=createAudioController(await json('data/audio.json'),{rng:()=>0});state.audio.attachUnlock();
 const report=()=>{$('report').textContent=JSON.stringify({scope:'Controlled entry; simulation paused after entry for observation. Main-page movement/attack checked separately.',runs,checks,audio:state.audio.snapshot(),cache:battleResources.snapshot(),storage_unchanged:JSON.stringify(storageBefore)===JSON.stringify(Object.entries(localStorage)),last_events:logs.slice(-8)},null,2);};
 const log=e=>{const {type,kind,elapsed_ms,mode,cache,frames,actor_id,action_id,error}=e;logs.push({type,kind,elapsed_ms,mode,cache,frames,actor_id,action_id,error,at:performance.now()});if(e.type==='battle-transition-complete')report();};
-state.engine=await PhaserRuntime.create({parent:$('phaserHost'),focusTarget:canvas,onError:error=>{checks.push({error:error.message});report();}});
+state.engine=await PhaserRuntime.create({parent:focusTarget,onError:error=>{checks.push({error:error.message});report();}});
 state.loadingView=await LoadingView.create({root:$('sceneLoading'),manifest:(await json('data/prologue_presentation.json')).loading,image:async p=>{const i=new Image();i.src=p;await i.decode();return i;},log});
 state.battleTransition=new BattleTransitionView({renderer:state.engine.transitions,log});
 const actions={json,log,status:message=>{$('phase').textContent=message;},guarded:fn=>async()=>{try{await fn();}catch(e){checks.push({error:e.message});report();}},resize(){},buildHud(){},updateNearest(){},refreshPartyMenu(){},
   readConfiguredData:async()=>compileRuntimeConfiguration({combat:state.battleData,forest:state.forestData,scheduler:state.schedulerData,ai:state.aiData,rewards:state.partyRewards,party_skills:state.partySkills,items:state.sourceItemData,source_skills:state.sourceSkills,source_magic:state.sourceMagic},await loadRuntimeConfiguration(json)),
   beginTechniqueTestMenu(){state.menuContext=null;return {};},resumeTechniqueTestMenu(){state.menuContext={combat:false,page:'skills'};state.scenes.setPhase('party-menu');}};
-const context={state,actions,$,canvas},sessions=createBattleSessions();
+const context={state,actions,$,focusTarget},sessions=createBattleSessions();
 Object.assign(actions,createBattleController({sessions,host:createBattleHost({...context,
   exploration:createExplorationPresentation(context),story:createStoryPresentation(context)})}));
-function reset(){idleCheck=false;feedbackTime=null;$('poseReport').textContent='';actions.disposeBattles();state.world=new WorldStore(structuredClone(seed));state.scenes.setPhase('map');canvas.hidden=false;
+function reset(){idleCheck=false;feedbackTime=null;$('poseReport').textContent='';actions.disposeBattles();state.world=new WorldStore(structuredClone(seed));state.scenes.setPhase('map');
   state.audio.setScene({mapId:state.world.location.map_id});
-  for(const id of ['battleCanvas','battleHud','battleCommands'])$(id).hidden=true;
-  const c=canvas.getContext('2d');for(let y=0;y<540;y+=30)for(let x=0;x<960;x+=30){c.fillStyle=(x/30+y/30)%2?'#3a5b68':'#172837';c.fillRect(x,y,30,30);}c.fillStyle='#fff';c.font='40px sans-serif';c.fillText('进入战斗前的画面',230,270);
+  for(const id of ['battleHud','battleCommands'])$(id).hidden=true;
+  const c=placeholder.getContext('2d');for(let y=0;y<540;y+=30)for(let x=0;x<960;x+=30){c.fillStyle=(x/30+y/30)%2?'#3a5b68':'#172837';c.fillRect(x,y,30,30);}c.fillStyle='#fff';c.font='40px sans-serif';c.fillText('进入战斗前的画面',230,270);
   const scene=state.engine.exploration;scene.background.removeAll(true);scene.backgroundTiles=[];
-  const texture=scene.texturesAdapter.texture(canvas);scene.background.add(scene.add.image(0,0,texture.key).setOrigin(0).setDisplaySize(640,480));}
+  const texture=scene.texturesAdapter.texture(placeholder);scene.background.add(scene.add.image(0,0,texture.key).setOrigin(0).setDisplaySize(640,480));}
 async function run(kind){reset();const before=state.world.snapshot(),start=performance.now(),from=logs.length,frameFrom=entryFrames.length;
   if(kind==='training'){state.scenes.setPhase('party-menu');state.menuContext={combat:false,page:'skills'};await actions.startTechniqueTest();}
   else await actions.startBattle({map_id:'M70010',stage:'stage13.scn',members:(kind==='low-hp'?['011','012','013']:['012','013']).map(id=>({id}))},structuredClone(state.world.value.encounters));

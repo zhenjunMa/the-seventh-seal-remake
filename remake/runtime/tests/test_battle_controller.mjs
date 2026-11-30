@@ -76,13 +76,13 @@ test('encounters start their transition before resource preparation, block reent
   services.busy('loading');assert.equal($('loading').hidden,true);
   state.scenes.setPhase('map');
   const pending=controller.startBattle({stage:'stage13.scn'});
-  assert.equal(state.scenes.phase,'battle-loading');assert.equal(canvas.hidden,false);
+  assert.equal(state.scenes.phase,'battle-loading');
   assert.equal(transitions,1);assert.equal(controller.runtime.battleEntryPending,true);
   assert.equal($('loading').hidden,true);assert.equal($('sceneLoading').hidden,true);
   assert.deepEqual(audioEvents,[],'Battle music starts after actor preparation');
   await controller.startBattle();assert.equal(preparations,1);assert.equal(loadingCalls,0);
   rejectPreparation(Error('resource decode failed'));await assert.rejects(pending,/resource decode failed/);
-  assert.equal(state.scenes.phase,'map');assert.equal(canvas.hidden,false);
+  assert.equal(state.scenes.phase,'map');
   assert.equal(controller.runtime.battleEntryPending,false);
   assert.equal($('loading').hidden,true);assert.equal($('sceneLoading').hidden,true);
   assert.deepEqual([state.view.x,state.view.y],[12,34]);assert.equal(state.world.value.revision,7);
@@ -137,8 +137,8 @@ test('natural battle return stores its RNG, restores exploration and cannot subm
   assert.equal(state.sidePriority,1);
   assert.equal(state.scenes.phase,'map');
   assert.deepEqual(state.view,state.battleCheckpoint);
-  assert.equal(canvas.hidden,false);
-  assert.equal(elements.get('battleCanvas').hidden,true);
+  assert.equal(elements.get('battleHud').hidden,true);
+  assert.equal(elements.get('battleCommands').hidden,true);
   assert.equal(state.lastBattle.battle,controller.runtime.battle.state);assert.equal(state.lastBattle.result.outcome,'victory');
   assert.ok(events.some(e=>typeof e==='string'&&e.includes('战斗胜利')));
   await controller.returnFromBattle();

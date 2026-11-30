@@ -70,7 +70,7 @@ test('Failed test startup releases battle UI and returns to the same retained me
   f.state.loadingView={run(){throw Error('Technique test must not show a loading page');}};
   await assert.rejects(f.controller.startTechniqueTest(),/技巧测试来源/);
   assert.equal(f.controller.runtime.skillTestSession,null);assert.equal(f.state.scenes.phase,'party-menu');assert.equal(f.state.menuContext.page,'skills');assert.equal(f.$('partyMenu').hidden,false);
-  for(const [key,value]of Object.entries(f.previous))assert.equal(Object.hasOwn(f.controller.runtime,key)?f.controller.runtime[key]:f.state[key],value,key);assert.deepEqual(f.world.snapshot(),before);assert.equal(f.canvas.hidden,false);
+  for(const [key,value]of Object.entries(f.previous))assert.equal(Object.hasOwn(f.controller.runtime,key)?f.controller.runtime[key]:f.state[key],value,key);assert.deepEqual(f.world.snapshot(),before);
 });
 test('Training return commits item effects once, restores map/cursor ownership and refreshes the retained techniques page',async()=>{
   const f=controllerFixture(),before=f.world.snapshot(),result=resultFor(f.world),snapshot=snapshotFor(f.world);result.resources_by_actor['002'].mp=12;snapshot.inventory.pop();let finishes=0;

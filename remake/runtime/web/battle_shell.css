@@ -1,4 +1,3 @@
-#battleCanvas{display:block;width:100%;height:100%;outline:none;background:#000}
 .battle-interface{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .battle-interface-frame{position:absolute;width:640px;height:480px;transform-origin:0 0;outline:none;image-rendering:pixelated}
 .battle-interface-pixels,.battle-interface-glow{display:none}

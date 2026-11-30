@@ -8,16 +8,13 @@ export function createExplorationPresentation({state, actions, $, canvas, focusT
   return {
     capture() {
       const view = {...state.view}, name = $('mapName').textContent;
-      const hidden = canvas?.hidden;
       return {
         restore() {
           Object.assign(state.view, view);
           $('mapName').textContent = name;
-          if (canvas) canvas.hidden = hidden;
         },
       };
     },
-    hide() { if (canvas) canvas.hidden = true; },
     label(name) { $('mapName').textContent = name; },
     resize() { actions.resize?.(); },
     refresh,

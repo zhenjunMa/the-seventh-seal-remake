@@ -12,11 +12,10 @@ export function createBattleFixtureController(context) {
   const controller=createBattleController({host,sessions});
   if (sessions.current.battle) {
     // Reconstruct the pre-entry presentation for fixtures seeded at finish().
-    const view=context.state.view,hidden=context.canvas.hidden;
+    const view=context.state.view;
     context.state.view=context.state.battleCheckpoint??view;
-    context.canvas.hidden=false;
     sessions.current.returnView=host.presentation.captureReturn({phase:'map'});
-    context.state.view=view;context.canvas.hidden=hidden;
+    context.state.view=view;
   }
   Object.assign(controller,{host,sessions});
   Object.defineProperty(controller,'runtime',{get:()=>sessions.current});
