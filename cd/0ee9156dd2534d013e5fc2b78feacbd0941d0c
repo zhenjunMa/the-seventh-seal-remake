@@ -1,0 +1,22 @@
+remake/runtime/tests/test_battle_clock.mjs
+  h_6487f5ff6d1000 12-13,111-170,173-174,176,181-182
+remake/runtime/web/controllers/battle.mjs
+  h_6487f5ff6d1000 78,82,87,104-106
+remake/runtime/web/core/battle/battle_clock.mjs
+  h_6487f5ff6d1000 1-36
+remake/runtime/web/phaser/runtime.mjs
+  h_6487f5ff6d1000 4,94,96-118
+remake/runtime/web/phaser/scenes/battle_scene.mjs
+  h_6487f5ff6d1000 3,9,13-14,17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "cd0ee9156dd2534d013e5fc2b78feacbd0941d0c",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
