@@ -235,7 +235,7 @@ export function planVictoryRewards({world, ledger, data, rng, actors,skill_data=
   for (const actor of participants) {
     const role=world.party.find(role=>role.id===actor.id);requireValue(role,'奖励角色不在队伍');progressHeaderForRole(role,data);
   }
-  const k=Math.trunc(integer(ledger.chain.maximum,'连击数')/5); requireValue(k<data.chain_bonuses.length,'连击奖励超出原局部表范围');
+  const k=Math.min(data.chain_bonuses.length-1,Math.trunc(integer(ledger.chain.maximum,'连击数')/5));
   const trace=copy(ledger.trace), inventory=copy(world.inventory), drops=[],specialNotices=[];
   let sequence=0,specialDrop=false;
   for (const candidate of ledger.candidates) {
