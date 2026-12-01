@@ -152,6 +152,16 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
       &&(event.npc.id===npc.id||event.npc.slot_zero_based!==undefined&&event.npc.slot_zero_based===npc.slot_zero_based)));
     data.opening_npcs=await projectMapStage({mapId:id,world,story:state.chapterStory,npcs:data.opening_npcs,
       roles:state.openingResources.roles,duringAnimation});
+    const npcGroundPositions=state.npcGroundPositions?.[id];
+    if(npcGroundPositions){
+      // Correct the source position after restoring it from an older save as well.
+      for(const npc of data.opening_npcs){
+        const position=npcGroundPositions[npc.slot_zero_based];
+        if(position&&npc.x===position.from[0]&&npc.y===position.from[1]){
+          [npc.x,npc.y]=position.to;
+        }
+      }
+    }
     data.story_triggers=(state.chapterResources.trigger_regions[id]??[]).filter(trigger=>storyBindings(id).triggers.includes(trigger.id));
     // Some legacy map exports also list a registered StoryFlow trigger as a world-map exit.
     const storyTriggerIds=new Set(data.story_triggers.map(trigger=>trigger.id));

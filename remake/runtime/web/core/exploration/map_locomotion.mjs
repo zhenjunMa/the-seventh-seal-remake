@@ -1,4 +1,5 @@
 import {locomotion,KeyboardMovement} from './movement.mjs';
+import {isNativeMapId} from './native_map_identity.mjs';
 
 export async function loadMapMovementConfig(readJson) {
   const config=await readJson('data/config/movement.json',{cache:'no-store'});
@@ -16,7 +17,19 @@ export async function loadMapMovementConfig(readJson) {
       ||!point.every(value=>Number.isInteger(value)&&value>=0))throw new Error(`NPC ${id} 脚底锚点无效`);
     return [id,{x:point[0],y:point[1]}];
   }));
-  return {runSpeed:speed,rails:config.parameters.rail_boundaries,npcInteractionHint,npcGroundAnchors};
+  const npcGroundPositions=config.parameters.npc_ground_positions??{};
+  const isRecord=value=>value&&typeof value==='object'&&!Array.isArray(value);
+  if(!isRecord(npcGroundPositions))throw new Error('NPC 落脚点表无效');
+  const validPosition=point=>Array.isArray(point)&&point.length===2&&
+    point.every(value=>Number.isInteger(value)&&value>=0&&value%2===0);
+  for(const [id,slots] of Object.entries(npcGroundPositions)){
+    if(!isNativeMapId(id)||!isRecord(slots))throw new Error(`地图 ${id} 的 NPC 落脚点表无效`);
+    for(const [slot,position] of Object.entries(slots)){
+      if(!/^[1-9]\d*$/.test(slot)||Number(slot)<10||Number(slot)>264||
+        !validPosition(position?.from)||!validPosition(position?.to))throw new Error(`地图 ${id} NPC ${slot} 的落脚点无效`);
+    }
+  }
+  return {runSpeed:speed,rails:config.parameters.rail_boundaries,npcInteractionHint,npcGroundAnchors,npcGroundPositions};
 }
 
 // Native 46CED0 scales the movement visit interval, not the final atlas frame

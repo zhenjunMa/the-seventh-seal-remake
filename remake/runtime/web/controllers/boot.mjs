@@ -174,6 +174,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
     state.rails=movementConfig.rails;
     state.npcInteractionHint=movementConfig.npcInteractionHint;
     state.npcGroundAnchors=movementConfig.npcGroundAnchors;
+    state.npcGroundPositions=movementConfig.npcGroundPositions;
     state.storyRepository=await StoryRepository.create({read:actions.json,index:storyIndex,content:runtimeContent,definition:runtimeContentDefinition,currentMap:()=>state.scenes?.current?.data.id});
     state.openingResources=openingResources;state.chapterResources=state.storyRepository.resources;state.chapterStory=state.storyRepository.story;
     state.events=state.storyRepository.events;state.routeEvents=state.storyRepository.routes;
