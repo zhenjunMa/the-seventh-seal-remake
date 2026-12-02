@@ -20,6 +20,7 @@ import {
 import {playbackDelay} from './story_playback.mjs';
 import {nativeMapTransfer} from '../exploration/map_connections.mjs';
 import {nativeScriptedBattle} from '../battle/scripted_battle.mjs';
+import {nextBattleInAnimation} from './story_battle_preview.mjs';
 import {
   nativeKeyedChest,
   nativeScriptedChest,
@@ -63,6 +64,7 @@ export class ChapterRunner {
     animate,
     transfer,
     battle,
+    prefetchBattle,
     service,
     sound = () => {},
     objectData = null,
@@ -86,6 +88,7 @@ export class ChapterRunner {
       animate,
       transfer,
       battle,
+      prefetchBattle,
       service,
       sound,
       wait,
@@ -188,7 +191,7 @@ export class ChapterRunner {
     const flow = this.data.flows?.[nativeTriggerFlowId(mapId, triggerId)];
     need(flow, '原DAT演出触发流程缺失');
     return this.atomic({mapId, eventId: flow.id, playback}, (draft) =>
-      this.flowRunner.execute(flow, {draft, context: {steps: 0, playback}}),
+      this.executeFlow(flow, {draft, context: {steps: 0, playback}}),
     );
   }
   async runTlk({mapId, recordId, triggerId, draft, context = {steps: 0}, playback = context.playback} = {}) {
@@ -224,7 +227,7 @@ export class ChapterRunner {
     const flow = this.data.flows?.[event.flow_id];
     need(flow && flow.id === event.flow_id && flow.map_id === event.map_id, 'NPC 剧情流程缺失');
     return this.atomic({mapId: event.map_id, eventId: event.id, playback}, (draft) =>
-      this.flowRunner.execute(flow, {draft, context: {steps: 0, explicitInteraction: true, playback}}),
+      this.executeFlow(flow, {draft, context: {steps: 0, explicitInteraction: true, playback}}),
     );
   }
   async runRest({explicitInteraction = false, descriptorId = null, playback} = {}) {
@@ -525,6 +528,18 @@ export class ChapterRunner {
       throw error;
     }
   }
+  prefetchNextBattle(target, draft, playback) {
+    if (!target || playback.signal.aborted) return;
+    const [mapId, recordId] = target.split(':');
+    const table = this.data.maps[mapId], record = table?.records.find(row => row.id === Number(recordId));
+    if (record) this.prefetchBattle({group: nativeScriptedBattle(table, record, this.content), party: draft.party, signal: playback.signal});
+  }
+  executeFlow(flow, options) {
+    const {draft, context: {playback}} = options;
+    if (this.prefetchBattle && playback) options = {...options,
+      onBattleAhead: target => this.prefetchNextBattle(target, draft, playback)};
+    return this.flowRunner.execute(flow, options);
+  }
   async walkTlk({mapId, recordId, draft, context = {steps: 0}}) {
     const flow = this.data.flows?.[nativeFlowId(mapId)],
       entry = flow?.entries?.[recordId];
@@ -532,7 +547,7 @@ export class ChapterRunner {
     context.transferDepth = (context.transferDepth ?? 0) + 1;
     let completed = false;
     try {
-      const result = await this.flowRunner.execute(flow, {entry, draft, context});
+      const result = await this.executeFlow(flow, {entry, draft, context});
       completed = true;
       return {
         mapId,
@@ -698,6 +713,10 @@ export class ChapterRunner {
         draft,
         playback,
         signal: playback?.signal,
+        previewBattle: this.prefetchBattle && playback ? (commands, cursor, activeMap, keepMap) => {
+          const target = nextBattleInAnimation(commands, cursor, activeMap, this.data, keepMap);
+          this.prefetchNextBattle(target, draft, playback);
+        } : undefined,
         forestSealVine: forestSwitch ? () => this.forestSealVine(draft, context) : null,
         runTlk: (args) => this.runTlk({...args, draft, context}),
         joinActor: (args) => {

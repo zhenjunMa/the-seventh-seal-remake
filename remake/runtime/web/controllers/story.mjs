@@ -14,7 +14,6 @@ import {initialEncounterState,loadEncounterMap} from '../core/exploration/encoun
 import {createNativeRng} from '../core/battle/combat_rules.mjs';
 import {raiseRoleToLevel} from '../core/battle/battle_rewards.mjs';
 import {learnEligiblePartySkills} from '../core/battle/battle_skill_growth.mjs';
-import {nativeScriptedBattle} from '../core/battle/scripted_battle.mjs';
 import {initializeMapSequence} from '../core/exploration/map_stage.mjs';
 
 import {createStoryPresentation} from './presentation_handoff.mjs';
@@ -211,11 +210,11 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
     }
     return actions.startScriptedBattle({group,draft,playback,signal});
   }
-  async function animateChapter({program,mapId,draft,runTlk,joinActor,leaveActor,flagCommand,objectCommand,forestSealVine,playback,signal}){
+  async function animateChapter({program,mapId,draft,runTlk,joinActor,leaveActor,flagCommand,objectCommand,forestSealVine,playback,previewBattle,signal}){
     signal??=playback?.signal;
     const previous={scene:state.scenes.current,view:state.scenes.captureView?.(),shadeHidden:$('openingShade').hidden,shadeOpacity:$('openingShade').style.opacity,
       hasNpcState:Object.hasOwn(draft,'map_npc_state'),npcState:draft.map_npc_state,entryDraft:state.sceneEntryDraft},prepared=new Map();
-    let lease,view,media,releaseBattleWarm;
+    let lease,view,media;
     const prepare=async(id,requestSignal,{duringAnimation=false}={})=>{
       let world=draft;
       if(duringAnimation&&draft.map_npc_state?.map_id===id){
@@ -230,12 +229,6 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
       state.sceneEntryDraft=draft;
       lease=await state.storyRepository?.ensureProgram(program.id,{callerMap:mapId,signal});
       if(lease)program=lease.program;
-      if(mapId==='M01050'&&program.id==='m01050-3'){
-        const table=state.chapterStory.maps[mapId],record=table?.records.find(row=>row.id===103);
-        if(record)releaseBattleWarm=actions.warmScriptedEnemies?.({
-          group:nativeScriptedBattle(table,record,state.storyRepository?.content??runtimeContent),party:draft.party,
-        });
-      }
       prepared.set(mapId,forestSealRetreatInPlace(program,mapId)?previous.scene:await prepare(mapId,signal));
       const content=state.storyRepository?.content??runtimeContent;
       const initialActor=content.roles[draft.leader_id]?.native_slot;
@@ -299,7 +292,7 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
         return result;
       }:joinActor;
       const animation=new ChapterAnimationRunner({program,hooks,runTlk:nestedTlk,joinActor:join,leaveActor,flagCommand,objectCommand,forestSealVine,initialActor,initialLocation:draft.location,playback,
-        visualState:state.anmVisualState,
+        visualState:state.anmVisualState,previewBattle,
         content});
       const result=await animation.run();signal?.throwIfAborted();playback?.check();const hero=view.getActor(result.controlled_actor);
       const location={...result.location,direction:hero.direction};
@@ -324,7 +317,7 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
       throw error;
     }finally{
       if(musicBoxMedia===media)musicBoxMedia=null;
-      releaseBattleWarm?.();state.sceneEntryDraft=previous.entryDraft;
+      state.sceneEntryDraft=previous.entryDraft;
       media?.dispose();view?.dispose();lease?.release();
       $('openingShade').hidden=previous.shadeHidden;$('openingShade').style.opacity=previous.shadeOpacity;
     }

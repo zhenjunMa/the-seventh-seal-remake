@@ -94,8 +94,8 @@ export class BattleMenuView{
   button(className,action){const b=this.doc.createElement('button');b.type='button';b.className=className;b.onclick=()=>{if(b.getAttribute('aria-disabled')==='true'){this.reject('当前无法执行此操作。');return;}action();};return b;}
   place(node,x,y,w,h){Object.assign(node.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});}
   fit(){const box=this.root.getBoundingClientRect(),v=battleViewport(box.width,box.height);Object.assign(this.frame.style,{left:v.x+'px',top:v.y+'px',transform:`scale(${v.scale})`});}
-  async prepare({onProgress=()=>{}}={}){
-    this.images=await this.resourceScope.preparePaths(battleHudPaths(this.manifest),{onProgress:p=>onProgress({...p,stage:'hud'})});
+  async prepare({onProgress=()=>{},prefetchedResources}={}){
+    this.images=await this.resourceScope.preparePaths(battleHudPaths(this.manifest),{...prefetchedResources,onProgress:p=>onProgress({...p,stage:'hud'})});
     await this.onResourcesPrepared(this.images);
     if(!this.deferResult)await this.resultView?.prepare({onProgress:p=>onProgress({...p,stage:'result'})});
   }

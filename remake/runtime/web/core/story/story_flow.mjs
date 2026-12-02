@@ -1,6 +1,8 @@
 // All playable dialogue and event sources compile to this command graph.
 // The executor owns control flow; WorldStore transactions and game effects
 // are supplied by the caller, never selected by a region or source format.
+import {nextBattleInFlow} from './story_battle_preview.mjs';
+
 const need = (ok, message) => {
   if (!ok) throw new Error(`剧情流程：${message}`);
 };
@@ -253,6 +255,7 @@ export class StoryFlowRunner {
       onMutation = null,
       check = () => {},
       onCommand = () => {},
+      onBattleAhead,
       playback = context.playback,
     },
   ) {
@@ -272,11 +275,14 @@ export class StoryFlowRunner {
     let pc = positions.get(entry),
       steps = 0;
     need(pc !== undefined, '执行入口缺失');
+    let preview = true;
     while (pc < flow.commands.length) {
       need(++steps <= 10000, '执行超过步数上限');
       if (playback?.paused) await playback.ready();
       playback?.check();
       check();
+      if (preview) onBattleAhead?.(nextBattleInFlow(flow, pc));
+      preview = false;
       const command = flow.commands[pc];
       onCommand(command, pc);
       switch (command.op) {
@@ -296,6 +302,7 @@ export class StoryFlowRunner {
           need(choice, '剧情选择结果无效');
           dialogueIds.push(command.record_id);
           pc = positions.get(choice.target);
+          preview = true;
           continue;
         }
         case 'random_jump': {
@@ -303,6 +310,7 @@ export class StoryFlowRunner {
           let end = 0;
           const branch = command.branches.find((row) => roll < (end += row.weight));
           pc = positions.get(branch?.target ?? command.otherwise);
+          preview = true;
           continue;
         }
         case 'if_flag':
@@ -311,11 +319,13 @@ export class StoryFlowRunner {
         case 'jump': {
           const target = branchTarget(command, draft, flow.commands[pc + 1]?.id);
           pc = target === undefined ? pc + 1 : positions.get(target);
+          preview = command.op !== 'jump';
           continue;
         }
         case 'test_native_condition':
         case 'test_native_combination':
           pc = positions.get((await call(command.op, command)) ? command.if_true : command.if_false);
+          preview = true;
           continue;
         case 'set_flag':
         case 'add_flag':
@@ -339,6 +349,7 @@ export class StoryFlowRunner {
           return {traversed, dialogueIds};
         default:
           await call(command.op, command);
+          preview = command.op === 'native_battle' || command.op === 'animation' || command.op === 'transfer_native_map';
           break;
       }
       pc++;

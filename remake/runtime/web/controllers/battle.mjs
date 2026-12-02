@@ -26,10 +26,11 @@ export function createBattleController({host, sessions = createBattleSessions()}
   const actions = host.services, $ = host.element;
   const current = () => sessions.current;
   const captureTransition = kind => host.presentation.capture(kind);
-  let sharedView,sharedWarm,lookahead,skillTestRules,scriptedEnemyWarm,fieldEnemyWarm;
+  let sharedView,sharedWarm,lookahead,skillTestRules,scriptedBattleWarm,fieldEnemyWarm;
   const warmTextureBudget=64*1024*1024;
   const warmPageBudget=192*1024*1024;
   const warmHudBudget=warmPageBudget/4;
+  const scriptedEntryBudget=battleResources.budgetBytes-fieldEnemyBudget-warmHudBudget;
   const rulesForTest=()=>skillTestRules??=actions.json('data/skill_test.json').catch(error=>{skillTestRules=null;throw error;});
   function disposeMenu(menu){
     if(menu?.root===$('battleHud')&&current().battleMenu!==menu){
@@ -149,11 +150,15 @@ export function createBattleController({host, sessions = createBattleSessions()}
     const retained=fieldEnemyWarm?.warm.bitmaps();
     host.engine?.battle?.surface?.clearFrame?.(warmTextureBudget,bitmap=>retained?.has(bitmap));
   }
-  function startEnemyWarm(label,partyIds,enemyIds,budget,priority){
+  function startEnemyWarm(label,partyIds,enemyIds,budget,priority,{after,signal}={}){
     const warm=createEnemyWarm({pool:battleResources,label,budget,upload:prepareEntryImages,reserveEntry:label==='scripted-enemy',
       onReady:stats=>actions.log({type:'battle-enemy-prefetch-ready',owner:label,...stats}),
       onError:error=>actions.log({type:'battle-resource-prefetch-failed',owner:label,error:error.message})});
-    const input=Promise.resolve().then(()=>actions.readConfiguredData({shared:true})).then(({ai})=>{
+    const input=Promise.resolve(after).then(()=>{
+      signal?.throwIfAborted();
+      return actions.readConfiguredData({shared:true});
+    }).then(({ai})=>{
+      signal?.throwIfAborted();
       const view=sharedView??=createView({newParty:true,lifecycle:true});
       return view.enemyWarmPaths(partyIds,enemyIds,ai,priority);
     });
@@ -161,18 +166,56 @@ export function createBattleController({host, sessions = createBattleSessions()}
     return warm;
   }
   const scriptedWarmKey=group=>JSON.stringify([group.map_id,group.source?.record_id,group.stage,group.members.map(member=>member.id)]);
-  function warmScriptedEnemies({group,party}){
-    const key=scriptedWarmKey(group);
-    if(scriptedEnemyWarm?.key===key)return;
-    scriptedEnemyWarm?.warm.release();
+  function warmScriptedBattle({group,party,signal,prefetch=true}){
+    if(signal?.aborted)return null;
+    const key=scriptedWarmKey(group),partyIds=party.map(role=>role.id);
+    const roster=JSON.stringify([...partyIds].sort());
+    const previous=scriptedBattleWarm;
+    const sameBattle=previous?.key===key&&previous.signal===signal;
+    if(sameBattle&&(!prefetch||previous.roster===roster))return previous;
+    const resources=sameBattle?previous.resources:{staticImages:new Map(),preparedImages:new Map()};
+    previous?.release();
+
+    const controller=new AbortController(),workSignal=controller.signal;
+    const entry=battleResources.createScope('scripted-battle-entry');
+    const hud=battleResources.createScope('scripted-battle-hud');
+    const owner=scriptedBattleWarm={key,roster,signal,resources,startedAt:prefetch?performance.now():null,entryReady:false};
+    owner.release=()=>{
+      if(scriptedBattleWarm===owner)scriptedBattleWarm=null;
+      signal?.removeEventListener('abort',owner.release);
+      controller.abort();
+      entry.release();hud.release();owner.enemy?.release();
+    };
+    signal?.addEventListener('abort',owner.release,{once:true});
+    const enemyIds=[...new Set(group.members.map(member=>member.id))];
     const priority=group.map_id==='M01050'&&group.source?.record_id===103
       ?['031A1_skill_23','031B2_skill_30','031B2_skill_24','031A1_skill_24','031B2_skill_23']:[];
-    const owner=scriptedEnemyWarm={key,warm:startEnemyWarm('scripted-enemy',party.map(role=>role.id),
-      [...new Set(group.members.map(member=>member.id))],scriptedEnemyBudget,priority)};
-    return ()=>{
-      if(scriptedEnemyWarm===owner)scriptedEnemyWarm=null;
-      owner.warm.release();
-    };
+    const ready=prefetch?(async()=>{
+      await waitForEntryFrame(workSignal);
+      workSignal.throwIfAborted();
+      const view=sharedView??=createView({newParty:true,lifecycle:true});
+      const stagePath='/'+battleStage(group.stage).path;
+      const prepare=async (paths,scope,budget)=>{
+        const selected=await battleResources.pathsWithinBudget(await paths,budget);
+        workSignal.throwIfAborted();
+        const images=await scope.preparePaths(selected,{staticImages:resources.staticImages});
+        for(const [path,image] of images)resources.preparedImages.set('/'+path.replace(/^\/+/,''),image);
+        return images;
+      };
+      const [entryImages,hudImages]=await Promise.all([
+        prepare(view.entryPaths([...partyIds,...enemyIds],stagePath),entry,scriptedEntryBudget),
+        prepare(battleResources.manifest('data/battle_ui.json').then(battleHudPaths),hud,warmHudBudget),
+        battleResources.manifest('data/battle_result.json'),
+      ]);
+      await prepareEntryImages(entryImages,workSignal,{textureBudget:warmTextureBudget});
+      await prepareEntryImages(hudImages,workSignal,{textureBudget:warmTextureBudget});
+      owner.entryReady=true;
+    })().catch(error=>{
+      entry.release();hud.release();
+      if(!workSignal.aborted)actions.log({type:'battle-resource-prefetch-failed',owner:'scripted-entry',error:error.message});
+    }):null;
+    owner.enemy=startEnemyWarm('scripted-enemy',partyIds,enemyIds,scriptedEnemyBudget,priority,{after:ready,signal:workSignal});
+    return owner;
   }
   function releaseFieldEnemyWarm(){
     fieldEnemyWarm?.warm.release();fieldEnemyWarm=null;
@@ -215,7 +258,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
     });
     return warm.ready;
   }
-  async function prepareView({mode,newParty,stagePath=null,lifecycle=false,actors,skills,inventory,onProgress,signal}){
+  async function prepareView({mode,newParty,stagePath=null,lifecycle=false,actors,skills,inventory,onProgress,signal,prefetchedResources}){
     await waitForEntryFrame(signal);
     signal?.throwIfAborted();
     mode=`${mode}:${stagePath??''}`;
@@ -228,9 +271,9 @@ export function createBattleController({host, sessions = createBattleSessions()}
     const cancel=()=>view.cancelPreparation?.('战斗准备已取消');signal?.throwIfAborted();signal?.addEventListener('abort',cancel,{once:true});
     try{
       const actualRoles=actors.map(actor=>actor.resource_id??actor.id);
-      const definitionRoles=lookahead?.stage===stagePath&&actualRoles.every(id=>lookahead.roles?.includes(id))
+      const definitionRoles=!prefetchedResources&&lookahead?.stage===stagePath&&actualRoles.every(id=>lookahead.roles?.includes(id))
         ?lookahead.roles:actualRoles;
-      await view.prepare({actors,skills,inventory,staged:true,onProgress,definitionRoles});
+      await view.prepare({actors,skills,inventory,staged:true,onProgress,definitionRoles,prefetchedResources});
       // The first draw uploads the pages it uses. Offscreen poses and effects
       // stay decoded until needed, or are uploaded by exploration lookahead.
       signal?.throwIfAborted();return view;
@@ -299,7 +342,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
     view.onVictoryFrame=step=>{if(current().battle===battle)actionSound({action_id:step.battle_id},{...step,channel_id:`victory:${step.actor_id}:${step.cycle}`});};
     return battle;
   }
-  async function prepareHud(newParty,{showResultReport=true,onProgress,world=host.world,battle=current().battle,owner=null,signal}={}){
+  async function prepareHud(newParty,{showResultReport=true,onProgress,world=host.world,battle=current().battle,owner=null,signal,prefetchedResources}={}){
     const frame=current();
     const check=()=>{signal?.throwIfAborted();if(current()!==frame||owner&&!sessions.owns(owner))throw new Error('战斗界面会话已失效');};
     if(!owner)current().battleMenu?.dispose();
@@ -316,7 +359,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
       onResourceError:error=>{if(current().battle===battle){battle.interrupt(error);actions.status(error.message,true);}}});
     if(owner)owner.menu=menu;else current().battleMenu=menu;
     try{
-      await playbackTask(menu.prepare({onProgress}),signal);check();menu.onResourcesPrepared=images=>view.onResourcesPrepared(images,view.resourceController?.signal);
+      await playbackTask(menu.prepare({onProgress,prefetchedResources}),signal);check();menu.onResourcesPrepared=images=>view.onResourcesPrepared(images,view.resourceController?.signal);
       if(owner){
         owner.hudChildren=[...hud.childNodes];owner.hudDataset={...hud.dataset};hud.replaceChildren(...root.childNodes);menu.root=hud;
         menu.resizeObserver.unobserve?.(root);menu.resizeObserver.observe(hud);menu.fit();current().battleMenu=menu;
@@ -447,32 +490,42 @@ export function createBattleController({host, sessions = createBattleSessions()}
     signal?.addEventListener('abort',abort,{once:true});
     const isCurrent=()=>current().scriptedBattleSession===session&&!signal?.aborted;
     const check=()=>{signal?.throwIfAborted();playback?.check();if(current().scriptedBattleSession!==session)throw new Error('剧情战斗会话已失效');if(host.world.value.revision!==revision)throw new Error('战斗期间世界状态已变化');};
-    let before,enemyWarm;
+    let before,warm;
     try{
-      if(scriptedEnemyWarm?.key!==scriptedWarmKey(group))warmScriptedEnemies({group,party:draft.party});
-      enemyWarm=scriptedEnemyWarm;
+      signal?.throwIfAborted();
+      warm=warmScriptedBattle({group,party:draft.party,signal,prefetch:false});
+      const {resources:prefetchedResources,startedAt,entryReady}=warm;
+      const prefetch=startedAt===null?null:{lead_ms:performance.now()-startedAt,entry_ready:entryReady};
+      const preparationMs={};
       before=host.battleTransition?captureTransition():null;
       host.setPhase('battle-loading');
       await playbackTask(revealBattle(before,async transitionSignal=>{
         const entrySignal=transitionSignal??signal,entryCheck=()=>{entrySignal?.throwIfAborted();check();};
+        let stageStarted=performance.now();
+        const mark=stage=>{
+          const now=performance.now();preparationMs[stage]=now-stageStarted;stageStarted=now;
+        };
         entryCheck();await host.loadCombatData(entrySignal);entryCheck();
-        const configured=await playbackTask(actions.readConfiguredData({shared:true}),entrySignal);entryCheck();current().itemData=configured.items;
+        const configured=await playbackTask(actions.readConfiguredData({shared:true}),entrySignal);entryCheck();current().itemData=configured.items;mark('configuration');
         const sample=assembleForestSample(createPartySample(simulation.world.value,host.partyCombat,host.partySkills,configured,current().itemData,host.menu.nameCharset),
           configured.forest,group,configured.scheduler,configured.ai,configured.rewards,host.partyReactions,host.statusData);
         if(sample.actors.filter(actor=>actor.side==='player').every(actor=>actor.hp.current===0))throw new Error('队伍已经倒下，无法进入剧情战斗');
-        const preparedView=await playbackTask(prepareView({mode:'scripted',newParty:true,stagePath:'/'+battleStage(group.stage).path,lifecycle:true,actors:sample.actors,skills:sample.skills,inventory:simulation.world.value.inventory,signal:entrySignal}),entrySignal);entryCheck();
+        mark('assembly');
+        const preparedView=await playbackTask(prepareView({mode:'scripted',newParty:true,stagePath:'/'+battleStage(group.stage).path,lifecycle:true,actors:sample.actors,skills:sample.skills,inventory:simulation.world.value.inventory,signal:entrySignal,prefetchedResources}),entrySignal);entryCheck();
+        mark('view');
         session.view=current().battleView=preparedView;
-        if(enemyWarm)session.view.preloadedEnemyImage=path=>enemyWarm.warm.image(path);
+        session.view.preloadedEnemyImage=path=>warm.enemy.image(path);
         session.view.setRoster(sample.actors,sample.skills);
         session.battle=current().battle=createCombat(simulation.world,true,session.view);current().battleRng=simulation.rng;
         host.audio?.setScene({mapId:draft.location.map_id,battle:true,stageId:group.stage});
-        await prepareHud(true,{world:simulation.world,battle:session.battle,owner:session,signal:entrySignal});entryCheck();
+        await prepareHud(true,{world:simulation.world,battle:session.battle,owner:session,signal:entrySignal,prefetchedResources});entryCheck();mark('hud');
         current().battle.start({...sample,lifecycle_enabled:true,rng:simulation.rng,side_priority:host.sidePriority,
           source:{...sample.source,scripted_battle:true,record:group.source,rng_seed:simulation.encounters.rng_state,
             rng_seed_policy:'persistent-development-global-stream',transition_draw:simulation.transitionRaw,
             transition_visual_rng_policy:'Source kind uses CRT; existing pixel-transition adapter uses its separate presentation random source.'}});
+        mark('battle_start');
       },{kind:simulation.transitionKind,signal},isCurrent),signal);check();
-      actions.log({type:'scripted-battle-enter',group,revision,party:draft.party.map(role=>role.id)});
+      actions.log({type:'scripted-battle-enter',group,revision,party:draft.party.map(role=>role.id),prefetch,preparation_ms:preparationMs});
       actions.status('剧情战斗：选择招式和目标，战斗结束后继续剧情。');
       const result=await finished;check();
       commitScriptedBattle(draft,simulation,result);
@@ -481,10 +534,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
       return result;
     }finally{
       before?.destroy?.();signal?.removeEventListener('abort',abort);
-      if(enemyWarm){
-        if(scriptedEnemyWarm===enemyWarm)scriptedEnemyWarm=null;
-        enemyWarm.warm.release();
-      }
+      warm?.release();
       const ownsState=current().scriptedBattleSession===session;if(ownsState)host.battleTransition?.cancel();
       if(session.battle?.state&&session.battle.state.phase!=='closed')session.battle.interrupt(new Error('剧情战斗会话结束'));
       if(ownsState||current().battleView!==session.view)session.view?.stop('已返回剧情');
@@ -596,7 +646,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
   function focusBattleMenu(){current().battleMenu?.frame.focus();}
   function disposeBattles(){
     const frame=current(),reason=new Error('战斗会话已结束');
-    scriptedEnemyWarm?.warm.release();scriptedEnemyWarm=null;releaseFieldEnemyWarm();
+    scriptedBattleWarm?.release();releaseFieldEnemyWarm();
     frame.scriptedBattleSession?.reject(reason);
     frame.battle?.interrupt(reason);frame.battleMenu?.dispose();
     sessions.reset();host.battleTransition?.cancel();
@@ -605,5 +655,5 @@ export function createBattleController({host, sessions = createBattleSessions()}
     trimBattleCache();
     sharedView?.destroy();sharedView=null;skillTestRules=null;
   }
-  return {warmBattleShared,warmBattleEntry,warmScriptedEnemies,releaseFieldEnemyWarm,updateBattle,startBattle,startScriptedBattle,startTechniqueTest,returnFromBattle,battleKey,battleKeyUp,drawBattleInterface,advanceBattlePresentation,updateBattleFrame,renderBattleFrame,disposeBattles,battleMenuState,chooseBattleItem,focusBattleMenu};
+  return {warmBattleShared,warmBattleEntry,warmScriptedBattle,releaseFieldEnemyWarm,updateBattle,startBattle,startScriptedBattle,startTechniqueTest,returnFromBattle,battleKey,battleKeyUp,drawBattleInterface,advanceBattlePresentation,updateBattleFrame,renderBattleFrame,disposeBattles,battleMenuState,chooseBattleItem,focusBattleMenu};
 }

@@ -298,7 +298,8 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
       choose:actions.chooseChapter,service:actions.openNativeService,
       sound:({token,signal})=>{signal?.throwIfAborted();return state.audio.playClip(audioManifest.native_sound_tokens[token]);},
       say:({mapId,record,signal})=>actions.say(actions.chapterSpeaker(mapId,record),record.text_raw,record.style,{mapId,record,signal}),
-      animate:actions.animateChapter,transfer:actions.transferChapter,battle:actions.chapterBattle,objectInteraction:actions.animateObjectInteraction,objectAnimation:actions.animateChapterObject,log: actions.log,setPhase:phase=>state.scenes.setPhase(phase)});
+      animate:actions.animateChapter,transfer:actions.transferChapter,battle:actions.chapterBattle,prefetchBattle:actions.warmScriptedBattle,
+      objectInteraction:actions.animateObjectInteraction,objectAnimation:actions.animateChapterObject,log: actions.log,setPhase:phase=>state.scenes.setPhase(phase)});
     state.worldMap=new WorldMapController({world: state.world,data:worldMapData,
       prepare:async (destination,{onProgress}={})=>{const draft=state.world.snapshot();delete draft.map_npc_state;const scene=await actions.prepareMap(destination.map_id,{world:draft,onProgress}),location=worldMapEntry(scene,destination,state.chapterStory);
         actions.validateEntry(scene,location);await actions.prepareMapView(scene,{...draft,location});return {scene,location};},

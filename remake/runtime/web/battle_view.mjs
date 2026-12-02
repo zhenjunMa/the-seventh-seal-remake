@@ -415,7 +415,7 @@ export class BattleView {
     return {base:plan.base,commands};
   }
 
-  async prepare({actors=null,skills=null,inventory=null,staged=false,definitionRoles=null,onProgress=()=>{}}={}) {
+  async prepare({actors=null,skills=null,inventory=null,staged=false,definitionRoles=null,prefetchedResources,onProgress=()=>{}}={}) {
     if(this.destroyed)throw new Error('战斗表现已销毁');
     if(this.run||this.detachedRuns.length)throw new Error('行动播放期间不能重新准备战斗');
     this.resourceController?.abort(abortError('重新准备战斗'));this.resourceController=new AbortController();
@@ -448,7 +448,7 @@ export class BattleView {
         appearanceEffect:(actorId,roleId,mode,event)=>this._particleEffect(actorId,roleId,mode,event,true),
       });
     }
-    await this._prepareEntry({actors,skills,inventory,staged,onProgress,isCurrent});
+    await this._prepareEntry({actors,skills,inventory,staged,onProgress,isCurrent,prefetchedResources});
     check();
     if(!staged&&!this.ready){
       for(const role of this.meta.roles)this.timelines.set(role.id,compileActionTimeline(this.meta,this.layers,role.id,null,null,this.content));
@@ -617,7 +617,7 @@ export class BattleView {
     if(!isCurrent())throw abortError();return images;
   }
 
-  async _prepareEntry({actors,skills,inventory,staged,onProgress,isCurrent}){
+  async _prepareEntry({actors,skills,inventory,staged,onProgress,isCurrent,prefetchedResources}){
     const correctedRoles=new Set(Object.values(skills??{}).filter(skill=>{
       if(!hasPartySkillTypeCorrection(skill))return false;
       const role=this.meta.roles.find(row=>row.id===skill.actor_id);
@@ -641,18 +641,18 @@ export class BattleView {
       descriptors:this.assetDescriptors,pairs:this.lifecyclePairs,actors,skills,inventory}):null;
     if(!staged){this.images=await this._prepareImages(this.assetDescriptors,actors,onProgress,isCurrent);return;}
     const previous=this.entryLease;
-    this.entryLease=await this._loadAssets(this.assetPlan.assets(this.assetPlan.base),'battle-base',{onProgress,isCurrent});
+    this.entryLease=await this._loadAssets(this.assetPlan.assets(this.assetPlan.base),'battle-base',{onProgress,isCurrent,prefetchedResources});
     previous?.release();this.images=new Map(this.entryLease.images);this.entryImageCount=this.entryLease.images.size;
   }
 
-  async _loadAssets(assets,label,{onProgress=()=>{},isCurrent=()=>true,signal}={}){
+  async _loadAssets(assets,label,{onProgress=()=>{},isCurrent=()=>true,signal,prefetchedResources}={}){
     signal?.throwIfAborted();
     const scope=this.resourcePool?.createScope(label);let closed=false;
     const lease={images:null,release:()=>{if(closed)return;closed=true;scope?.release();this.resourceScopes.delete(lease);}};
     this.resourceScopes.add(lease);
     signal?.addEventListener('abort',lease.release,{once:true});
     try{
-      lease.images=scope?await scope.prepare(assets,{onProgress,isCurrent}):await this._prepareImages(assets,null,onProgress,()=>!closed&&isCurrent());
+      lease.images=scope?await scope.prepare(assets,{...prefetchedResources,onProgress,isCurrent}):await this._prepareImages(assets,null,onProgress,()=>!closed&&isCurrent());
       if(closed||!isCurrent())throw abortError();
       for(const [path,image]of lease.images)this.images.set(path,image);
       return lease;
@@ -822,6 +822,7 @@ export class BattleView {
 
   stop(reason = '战斗表现已取消') {
     this.cancelPreparation(reason);
+    this.preloadedEnemyImage=null;
     this.lastActorPoses.clear();this.cameraShake=null;this.colorFade=null;this.cameraPan=null;
     this.drawnSlots=null;this.presentationFrame=null;
     this.damageTexts=[];

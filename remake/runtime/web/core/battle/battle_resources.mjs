@@ -99,11 +99,17 @@ export class BattleResources {
     this.pending.set(index,promise);
     try{return await promise;}finally{if(this.pending.get(index)===promise){this.pending.delete(index);this.requests.delete(index);}this.prune();}
   }
-  async preparePaths(paths,{scope='battle',onProgress=()=>{},isCurrent=()=>true,upgradeStatic=true}={}){
-    const data=await this.catalog(),required=new Set(),leased=new Set(),entries=new Map();
+  async preparePaths(paths,{scope='battle',onProgress=()=>{},isCurrent=()=>true,upgradeStatic=true,staticImages,preparedImages}={}){
+    const data=await this.catalog(),required=new Set(),leased=new Set(),entries=new Map(),reused=new Set();
     need(isCurrent(),'资源准备已取消');
     for(const path of new Set(paths)){
-      const entry=data.images[canonical(path)];need(entry,`图片未登记到图集：${path}`);
+      const key=canonical(path),entry=data.images[key];need(entry,`图片未登记到图集：${path}`);
+      const prepared=preparedImages?.get(key);
+      if(prepared&&(prepared.pool!==this||prepared.regions.every(region=>this.pages.has(region[4])))){
+        entries.set(path,prepared);reused.add(path);
+        if(prepared.pool===this)for(const region of prepared.regions)required.add(region[4]);
+        continue;
+      }
       entries.set(path,{packed:true,path,width:entry.width,height:entry.height,regions:entry.regions,pool:this});
     }
     let cancelled=false;
@@ -114,9 +120,16 @@ export class BattleResources {
     const operation={cancel(){cancelled=true;releaseLeases();}},current=()=>!cancelled&&isCurrent();
     if(!this.preparations.has(scope))this.preparations.set(scope,new Set());this.preparations.get(scope).add(operation);
     try{
+      for(const index of required)claim(index);
       const upgrades=[];
-      for(const path of entries.keys()){
-        const hd=upgradeStatic?loadHdImage(path,data.images[canonical(path)]):null;
+      if(upgradeStatic)for(const path of entries.keys()){
+        if(reused.has(path))continue;
+        const key=canonical(path);
+        let hd=staticImages?.get(key);
+        if(!hd){
+          hd=loadHdImage(path,data.images[key]);
+          if(hd)staticImages?.set(key,hd);
+        }
         if(hd)upgrades.push(hd.then(image=>{if(image)entries.set(path,image);}));
       }
       if(upgrades.length)await Promise.all(upgrades);
@@ -124,7 +137,7 @@ export class BattleResources {
       const animations=new Map(),animationPages=new Map(),originalPages=new Set();
       const plans=[];
       for(const [path,entry] of entries){
-        if(entry.pool!==this)continue;
+        if(reused.has(path)||entry.pool!==this)continue;
         for(const region of entry.regions)originalPages.add(region[4]);
         const plan=hdAnimation(path,data.images[canonical(path)]);
         if(plan)plans.push(plan.then(animation=>{
@@ -156,7 +169,7 @@ export class BattleResources {
       if(animationPages.size)await load([...animationPages.keys()],true);
       need(current(),'资源准备已取消');
       for(const [path,entry] of entries){
-        if(entry.pool!==this)continue;
+        if(reused.has(path)||entry.pool!==this)continue;
         const regions=selectAnimationRegions(entry,animations.get(path),index=>this.pages.has(index));
         if(regions!==entry.regions)entries.set(path,{...entry,regions,originalRegions:entry.regions});
         for(const region of regions)required.add(region[4]);

@@ -93,10 +93,10 @@ export function forestSealRetreatInPlace(program, mapId) {
 }
 
 export class ChapterAnimationRunner {
-  constructor({program,hooks,runTlk,joinActor,leaveActor,flagCommand,objectCommand,forestSealVine,initialLocation,initialActor=0,playback=null,content=runtimeContent,visualState={}}) {
+  constructor({program,hooks,runTlk,joinActor,leaveActor,flagCommand,objectCommand,forestSealVine,initialLocation,initialActor=0,playback=null,previewBattle,content=runtimeContent,visualState={}}) {
     validateChapterAnimation(program,content);
     for (const name of ['map','actor','move','camera','wait']) need(typeof hooks?.[name] === 'function', `剧情动画接口缺失：${name}`);
-    Object.assign(this,{program,hooks,runTlk,joinActor,leaveActor,flagCommand,objectCommand,forestSealVine,initialLocation,initialActor,playback,visualState}); this.phase = 'idle';
+    Object.assign(this,{program,hooks,runTlk,joinActor,leaveActor,flagCommand,objectCommand,forestSealVine,initialLocation,initialActor,playback,previewBattle,visualState}); this.phase = 'idle';
   }
   async run() {
     need(this.phase === 'idle','剧情动画已执行'); this.phase = 'running';
@@ -122,6 +122,7 @@ export class ChapterAnimationRunner {
         const [load, wait, retreat, barrier, dialogue, ...finish] = commands;
         commands = [load, wait, dialogue, retreat, barrier, ...finish];
       }
+      this.previewBattle?.(commands,0,mapId,retreatInPlace);
       // Programs without opcode10 inherit the actual caller's actor table.
       // Bootstrap the presentation only; no native map-load event is invented.
       if(commands[0].opcode!==10)await actions.call('map',commands[0],{mapId,initialLocation:this.initialLocation,bootstrap:true});
@@ -183,6 +184,7 @@ export class ChapterAnimationRunner {
           }
           default: throw new Error(`剧情动画指令${c.opcode}尚未支持`);
         }
+        if([14,20,36,37].includes(c.opcode))this.previewBattle?.(commands,cursor+1,mapId,retreatInPlace);
       }
       await actions.flush(); actions.check();Object.assign(this.visualState,actions.visualState);this.phase = 'complete';
       return {location:positions.get(controlledActor)??positions.get(0),controlled_actor:controlledActor,
