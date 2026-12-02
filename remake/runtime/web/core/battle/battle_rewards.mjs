@@ -250,7 +250,7 @@ export function planVictoryRewards({world, ledger, data, rng, actors,skill_data=
         if(item.unique_raw){
           specialDrop=true;
           specialNotices.push({type:'special-item',actor_id:null,actor_name:null,skill_index:null,skill_name:null,
-            item_id:item.id,item_name:item.special_notice.display_name,actual_item_name:item.name,
+            item_id:item.id,item_name:item.name,actual_item_name:item.name,
             source_type_raw:7,source_payload_raw:item.special_notice.payload_raw,
             display_item_id:item.special_notice.display_item_id,before:{quantity:0},after:{quantity:1}});
         }else{const dropped=drops.find(d=>d.id===item.id);if(dropped)dropped.quantity++;else drops.push({id:item.id,name:item.name,quantity:1});}

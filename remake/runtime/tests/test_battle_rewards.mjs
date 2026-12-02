@@ -120,7 +120,7 @@ test('actual043/084 unique20 queues once, matches native type7/RNG/halved bonus,
   assert.deepEqual(oracle.notices,[{type:7,payload:20}]);assert.equal(plan.summary.practice_bonus,oracle.practice);assert.equal(oracle.practice,5);
   assert.deepEqual(plan.summary.drops,[]);
   const notice=plan.summary.notifications[0];assert.equal(notice.type,'special-item');assert.equal(notice.item_id,20);assert.equal(notice.source_payload_raw,20);
-  assert.equal(notice.actual_item_name,'金乌鸟羽');assert.equal(notice.item_name,'火凤之卵');assert.equal(notice.display_item_id,21);
+  assert.equal(notice.actual_item_name,'金乌鸟羽');assert.equal(notice.item_name,'金乌鸟羽');assert.equal(notice.display_item_id,21);
   const quantity=inventory=>inventory.filter(row=>row.id===20).reduce((sum,row)=>sum+row.quantity,0);
   assert.equal(quantity(plan.world_patch.inventory),quantity(seed.inventory)+1);
   const next={...copy(seed),...plan.world_patch,reward_records:[plan.reward_record]};
