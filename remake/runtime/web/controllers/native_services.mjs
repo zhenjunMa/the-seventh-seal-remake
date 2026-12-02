@@ -31,7 +31,7 @@ export function createNativeServicesController({state,actions,$,focusTarget}){
       const finish=()=>{signal?.removeEventListener('abort',abort);view.dispose();root.remove();view=null;restoreMapInput();};
       const abort=()=>{finish();reject(signal.reason);};
       const refresh=()=>{
-        const rows=nativeServiceRows(service,draft,catalog,selection);
+        const rows=nativeServiceRows(service,draft,catalog,selection).filter(row=>!row.forgeStageComplete);
         const selected=rows.find(row=>row.id===selection.selected)??rows[0];selection.selected=selected?.id??null;
         const item=selected?catalog[selected.item_id]:null;
         const details=item?itemDetails(item):{};
