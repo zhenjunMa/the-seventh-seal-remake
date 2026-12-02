@@ -28,7 +28,8 @@ export class BattleResultSequence{
   }
   enqueue(event){
     const actorIndex=event.type==='special-item'?7:event.type==='practice-bonus'?6:this.actors.findIndex(a=>a.id===event.actor_id);need(actorIndex>=0,'通知人物未参战');
-    const ordinal=this.groups.get(actorIndex)??0;this.groups.set(actorIndex,ordinal+1);
+    // Leave the ordinary drop list visible until the player advances to the first special drop.
+    const ordinal=this.groups.get(actorIndex)??(event.type==='special-item'?1:0);this.groups.set(actorIndex,ordinal+1);
     this.notices.push({...copy(event),actor_index:actorIndex,ordinal,x:500,y:actorIndex*35+103,active:ordinal===0,landed:false,last:0});
   }
   revealRoleNotices(skipped=false){
