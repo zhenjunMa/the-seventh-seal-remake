@@ -1,0 +1,23 @@
+remake/runtime/web/core/items/native_economy.mjs
+  s_e7514ae1c89993::t_5b6f99b7343168 85-87
+remake/runtime/web/controllers/native_services.mjs
+  s_e7514ae1c89993::t_5b6f99b7343168 34
+README.md
+  s_e7514ae1c89993::t_5b6f99b7343168 98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "06db7f52f0b84249fde9b0110e67473077744979",
+  "prompts": {},
+  "sessions": {
+    "s_e7514ae1c89993": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2355e-dda8-7c23-ad8a-26610bc743d0",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
