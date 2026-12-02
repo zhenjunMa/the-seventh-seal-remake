@@ -1,0 +1,21 @@
+remake/runtime/web/controllers/battle_enemy_warm.mjs
+  s_60f1749aee42ee::t_3f0d239de16dcb 8,47,50
+remake/runtime/web/controllers/battle.mjs
+  s_60f1749aee42ee::t_3f0d239de16dcb 154-156,227-228,231-234,236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "876b31df7257192fda27cec89a8deeb3408523ff",
+  "prompts": {},
+  "sessions": {
+    "s_60f1749aee42ee": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23752-f296-7c43-8c6c-8be0809f3261",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
