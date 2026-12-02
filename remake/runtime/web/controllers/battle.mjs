@@ -151,7 +151,9 @@ export function createBattleController({host, sessions = createBattleSessions()}
     host.engine?.battle?.surface?.clearFrame?.(warmTextureBudget,bitmap=>retained?.has(bitmap));
   }
   function startEnemyWarm(label,partyIds,enemyIds,budget,priority,{after,signal}={}){
-    const warm=createEnemyWarm({pool:battleResources,label,budget,upload:prepareEntryImages,reserveEntry:label==='scripted-enemy',
+    const field=label==='field-enemy';
+    const upload=field?(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{textureBudget:warmTextureBudget}):prepareEntryImages;
+    const warm=createEnemyWarm({pool:battleResources,label,budget,upload,batchSize:field?1:3,reserveEntry:label==='scripted-enemy',
       onReady:stats=>actions.log({type:'battle-enemy-prefetch-ready',owner:label,...stats}),
       onError:error=>actions.log({type:'battle-resource-prefetch-failed',owner:label,error:error.message})});
     const input=Promise.resolve(after).then(()=>{
@@ -222,16 +224,18 @@ export function createBattleController({host, sessions = createBattleSessions()}
   }
   function warmBattleEntry({pool=null,poolId=null,testing=false}={}){
     const roles=(testing?host.menu.world():host.world).value.party.map(role=>role.id);
-    if(!testing){
-      if(!pool)releaseFieldEnemyWarm();
-      else if(!fieldEnemyWarm||fieldEnemyWarm.poolId!==poolId||fieldEnemyWarm.world!==host.world){
-        releaseFieldEnemyWarm();
-        const enemies=[...new Set(pool.members.map(member=>member.id))].slice(0,4);
-        fieldEnemyWarm={poolId,world:host.world,warm:startEnemyWarm('field-enemy',roles,enemies,fieldEnemyBudget)};
-      }
-    }
     const enemies=[...new Set(pool?.members.map(member=>member.id))];
     const key=JSON.stringify([testing,pool?.stage,roles,enemies]);
+    if(!testing){
+      if(!pool)releaseFieldEnemyWarm();
+      else if(fieldEnemyWarm?.key===key&&fieldEnemyWarm.world===host.world){
+        // Separate maps can load identical encounter assets from separate native pools.
+        fieldEnemyWarm.poolId=poolId;
+      }else{
+        releaseFieldEnemyWarm();
+        fieldEnemyWarm={key,poolId,world:host.world,warm:startEnemyWarm('field-enemy',roles,enemies.slice(0,4),fieldEnemyBudget)};
+      }
+    }
     if(lookahead?.key===key)return lookahead.ready;
     lookahead?.controller?.abort();lookahead?.scope?.release();lookahead=null;
     if(!testing&&!pool)return;

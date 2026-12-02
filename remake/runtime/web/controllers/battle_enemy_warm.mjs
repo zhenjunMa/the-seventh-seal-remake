@@ -5,7 +5,7 @@ const bytes=page=>page.width*page.height*4;
 
 // Keeps atlas pages in the shared pool while the owning fight or encounter
 // area is active. One bitmap and one GPU texture serve every borrower.
-export function createEnemyWarm({pool,label,budget,upload,reserveEntry=false,onReady,onError}){
+export function createEnemyWarm({pool,label,budget,upload,batchSize,reserveEntry=false,onReady,onError}){
   const scope=pool.createScope(label),controller=new AbortController(),signal=controller.signal;
   const retained=new Map(),paths=new Set(),loading=new Set();
   let retainedBytes=0;
@@ -44,10 +44,10 @@ export function createEnemyWarm({pool,label,budget,upload,reserveEntry=false,onR
           for(const id of additional.keys())planned.add(id);
 
           const pages=[...additional];
-          for(let start=0;start<pages.length;start+=3){
+          for(let start=0;start<pages.length;start+=batchSize){
             signal.throwIfAborted();
             const batch=[];
-            for(const [id,page] of pages.slice(start,start+3)){
+            for(const [id,page] of pages.slice(start,start+batchSize)){
               if(retained.has(id)||charged()+cost(id,bytes(page))>limit)continue;
               hold(id,bytes(page));loading.add(id);batch.push([id,page]);
             }
