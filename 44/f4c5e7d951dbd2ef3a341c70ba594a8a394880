@@ -1,0 +1,44 @@
+remake/runtime/web/battle_menu_view.mjs
+  s_1d39eb3578e02e::t_1db2171c5eeea9 97-98
+remake/runtime/web/battle_view.mjs
+  s_1d39eb3578e02e::t_1db2171c5eeea9 418,451,620,644,648,655
+  s_1d39eb3578e02e::t_f0ba0157409d3c 825
+remake/runtime/web/core/story/story_flow.mjs
+  s_1d39eb3578e02e::t_87e4fc06b393ee 4-5,258,278,284-285,305,313,322,328,352
+remake/runtime/web/core/story/chapter_runner.mjs
+  s_1d39eb3578e02e::t_87e4fc06b393ee 23,67,91,194,230,531-542,550,716-719
+remake/runtime/web/controllers/battle.mjs
+  s_1d39eb3578e02e::t_ae0c0961299fa6 499,504-507,509,513,515,521,526,528
+  s_1d39eb3578e02e::t_e16182aa456685 29,153,157-161,169-175,177-181,183-190,193-200,204-205,207-218,493,495-496,498,517,537,649,658
+  s_1d39eb3578e02e::t_6d6acb4b387889 33,206
+  s_1d39eb3578e02e::t_1db2171c5eeea9 176,182,201-203,261,274,276,345,362,497,514
+remake/runtime/web/core/story/chapter_animation.mjs
+  s_1d39eb3578e02e::t_97781b4eb72393 96,99,125,187
+remake/runtime/web/controllers/story.mjs
+  s_1d39eb3578e02e::t_97781b4eb72393 213,217,295,320
+remake/runtime/web/controllers/boot.mjs
+  s_1d39eb3578e02e::t_87e4fc06b393ee 301-302
+README.md
+  s_1d39eb3578e02e::t_6a06977d8429b4 88
+remake/runtime/web/core/story/story_battle_preview.mjs
+  s_1d39eb3578e02e::t_3beca0be05ea25 1-71
+remake/runtime/web/core/battle/battle_resources.mjs
+  s_1d39eb3578e02e::t_a2cd1da05f65ed 102-103,106-112,123,126,140,172
+  s_1d39eb3578e02e::t_8c4ac419dbb0a9 125,127-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "44f4c5e7d951dbd2ef3a341c70ba594a8a394880",
+  "prompts": {},
+  "sessions": {
+    "s_1d39eb3578e02e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235e2-c08f-7e30-b750-8408f6713e2b",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
