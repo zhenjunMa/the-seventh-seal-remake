@@ -1,0 +1,21 @@
+remake/runtime/web/core/battle/battle_rewards.mjs
+  s_4b3ee3637c6e0c::t_612b9d131ea162 253
+remake/runtime/tests/test_battle_rewards.mjs
+  s_4b3ee3637c6e0c::t_612b9d131ea162 123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "0d1bc91c448e94ec901399269e57fde1963fe795",
+  "prompts": {},
+  "sessions": {
+    "s_4b3ee3637c6e0c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2370a-d5c8-7ba1-9a5d-9e710e841a52",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
