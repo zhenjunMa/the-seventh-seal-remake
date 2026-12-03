@@ -457,7 +457,16 @@ export class OperationTechniqueView{
     if(this.stage==='slot-confirm'){this.pending=null;this.preview=null;this.stage='candidates';this.paint();this.focus('content');return false;}
     if(this.stage==='candidates'){if(this.action==='compose'&&this.composition.length){this.updateCompositionPreview(this.composition.pop());return false;}this.pending=null;this.preview=null;this.stage='categories';this.paint();this.focusCategory();return false;}
     if(this.stage==='categories'){this.preview=null;this.stage='actions';this.paint();this.focus('content',['compose','set','name','delete'].indexOf(this.action));return false;}
-    if(this.stage==='actions'||this.stage==='list'){this.roleId=null;this.preview=null;this.stage='roster';this.paint();this.focus('content');return false;}
+    if(this.stage==='actions'||this.stage==='list'){
+      const editing=this.stage==='actions',roleId=this.roleId;
+      this.roleId=null;
+      this.preview=null;
+      this.stage='roster';
+      this.paint();
+      if(editing)this.element.querySelector(`[data-technique-key="actor-${roleId}"]`).focus({preventScroll:true});
+      else this.focus('content');
+      return false;
+    }
     this.mode='sub';this.paint();this.focus('sub',['use','edit','test'].indexOf(this.section));return false;
   }
 }
