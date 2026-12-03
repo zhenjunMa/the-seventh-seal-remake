@@ -411,7 +411,11 @@ export class MapObjectRuntime {
       if(actor.behavior===1){
         // F6 does not run automatically in state0. Its state1 TLK dispatch
         // belongs to an explicit object interaction, outside this idle adapter.
-        if(actor.interactionRecord&&state!==0)throw new Error('CF1地图物件主动交互状态尚未恢复');
+        // 审判之光的大厅测试失败时，原剧情会把「主」基座的物件状态写成 3。
+        const restoredSunPedestal=state===3&&this.mapId==='JUDGELIGH-A01'&&
+          actor.object.index===8&&actor.interactionRecord===2;
+        if(actor.interactionRecord&&state!==0&&!restoredSunPedestal)
+          throw new Error('CF1地图物件主动交互状态尚未恢复');
         // 40CFE0 restores completed state3 at action0's last frame on load.
         // CF1 keeps animating in that state; it has no collection transition.
         const action=actor.resource.actions[0];
