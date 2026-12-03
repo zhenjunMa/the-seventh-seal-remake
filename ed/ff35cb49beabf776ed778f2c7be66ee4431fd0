@@ -1,0 +1,19 @@
+remake/runtime/web/operation_technique_view.mjs
+  s_a64e94494197a5::t_0d1baa4f917799 460-469
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "edff35cb49beabf776ed778f2c7be66ee4431fd0",
+  "prompts": {},
+  "sessions": {
+    "s_a64e94494197a5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a239b3-095e-7032-9727-9e241b533ba5",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
