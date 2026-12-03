@@ -1,0 +1,26 @@
+remake/runtime/web/core/story/chapter_runner.mjs
+  s_aec2a2a40fac80::t_d8ff6cba4cf926 131,697,704-710
+  s_aec2a2a40fac80::t_a39deb0f160aa2 711
+remake/runtime/web/content/quests/seal-region.json
+  s_aec2a2a40fac80::t_d8ff6cba4cf926 12
+remake/runtime/web/core/story/story_flow_compiler.mjs
+  s_aec2a2a40fac80::t_d8ff6cba4cf926 11-42,121
+remake/runtime/web/core/story/story_flow.mjs
+  s_aec2a2a40fac80::t_d8ff6cba4cf926 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "c4d7009487196686f22055d6717524ef701cc2a4",
+  "prompts": {},
+  "sessions": {
+    "s_aec2a2a40fac80": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23207-863c-7ea2-8c52-501cb4f39274",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
