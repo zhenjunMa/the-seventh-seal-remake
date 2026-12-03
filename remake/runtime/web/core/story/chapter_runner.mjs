@@ -128,6 +128,7 @@ export class ChapterRunner {
           'restore_party',
           'request_save',
           'set_native_object',
+          'reset_interacted_object',
           'wait',
           'test_native_condition',
           'test_native_combination',
@@ -693,12 +694,20 @@ export class ChapterRunner {
       need(typeof this.choose === 'function', '剧情选择显示接口缺失');
       return this.choose({
         mapId,
-        record,
+        record: {...record, text_raw: command.text},
         choices: copy(command.choices),
         draft,
         playback,
         signal: playback?.signal,
       });
+    }
+    if (op === 'reset_interacted_object') {
+      const object = table?.objects.find((row) => row.index === context.objectIndex);
+      need(native && record && context.explicitInteraction && context.objectMapId === mapId &&
+        object?.interaction_record_raw_f6 === record.id, '复位物件需要主动交互入口');
+      if (chapterObjectState(draft, mapId, object.index, this.data) !== 0)
+        setObjectEventState(draft, table.map_flag_index, object.index, 0);
+      return;
     }
     if (op === 'animation') {
       const program = this.data.programs?.[command.program_id];

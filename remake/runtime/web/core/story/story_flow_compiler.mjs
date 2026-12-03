@@ -8,6 +8,38 @@ const nativeFlowId=mapId=>`${mapId}:tlk`;
 export {nativeFlowId};
 export const nativeTriggerFlowId=(mapId,triggerId)=>`${mapId}:dat:${triggerId}`;
 const flagIndex=n=>Number.isInteger(n)&&n>=0&&n<2000;
+const sunTrialProgress=195;
+const sunPedestalOrder=[
+  'JUDGELIGH-A01','JUDGELIGH-C01','JUDGELIGH-C02','JUDGELIGH-B01',
+  'JUDGELIGH-D02','JUDGELIGH-B02','JUDGELIGH-D01','JUDGELIGH-A02',
+];
+
+function addSunPedestalClose(table,choices,commands,id,end){
+  const step=sunPedestalOrder.indexOf(table.id)+1;
+  if(!step)return;
+  const active=commands.find(command=>command.record_id===2&&command.op==='test_flag_bit');
+  const opening=table.records.find(record=>record.id===3);
+  const openingOptions=choices(opening);
+  const branch=`${id}:pedestal-close`;
+  const alreadyActive=active.if_true;
+  active.if_true=branch;
+  commands.push(
+    {id:branch,op:'test_flag_bit',index:sunTrialProgress,bit:9,if_true:alreadyActive,if_false:`${branch}:choice`},
+    {id:`${branch}:choice`,op:'choice',record_id:opening.id,text:'这个基座已经启动了。要关闭吗？',
+      choices:openingOptions.map(option=>({...option,target:option.index===0?`${branch}:reset`:end}))},
+    {id:`${branch}:reset`,op:'reset_interacted_object',record_id:2},
+  );
+  // The first pedestal uses the sequence bit itself; the other seven have separate activation flags.
+  if(active.index!==sunTrialProgress){
+    commands.push({id:`${branch}:deactivate`,op:'clear_flag_bit',index:active.index,bit:active.bit});
+  }
+  commands.push({id:`${branch}:counted`,op:'test_flag_bit',index:sunTrialProgress,bit:step,
+    if_true:`${branch}:clear:${step}`,if_false:end});
+  for(let bit=step;bit<=sunPedestalOrder.length;bit++){
+    commands.push({id:`${branch}:clear:${bit}`,op:'clear_flag_bit',index:sunTrialProgress,bit});
+  }
+}
+
 export function compileNativeTriggerFlow(table,descriptor){
   if(descriptor?.state_raw!==1||!Number.isInteger(descriptor.id)||descriptor.id<1||descriptor.id>32
     ||!/^[-a-z0-9_]+\.anm$/i.test(descriptor.filename_raw)
@@ -86,6 +118,7 @@ export function compileTlkFlow(table,{choices}){
     else add('unsupported',{reason:`对白类型 ${record.kind} 尚未接入`});
     add('jump',{target:at(record.next)});
   }
+  addSunPedestalClose(table,choices,commands,id,end);
   commands.push({id:end,op:'end'});
   return validateStoryFlow({schema:'seventh-seal-story-flow',version:1,id,map_id:table.id,entry:entries[table.records[0].id],entries,commands});
 }

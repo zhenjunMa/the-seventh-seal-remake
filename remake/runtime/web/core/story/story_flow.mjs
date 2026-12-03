@@ -29,6 +29,7 @@ const OPS = new Set([
   'restore_party',
   'request_save',
   'set_native_object',
+  'reset_interacted_object',
   'test_native_condition',
   'test_native_combination',
   'change_native_money',
