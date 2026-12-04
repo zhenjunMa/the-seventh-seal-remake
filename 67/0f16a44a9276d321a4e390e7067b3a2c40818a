@@ -1,0 +1,40 @@
+README.md
+  h_6487f5ff6d1000 168
+remake/runtime/tests/suites.json
+  h_6487f5ff6d1000 605
+remake/runtime/web/battle_view.mjs
+  h_6487f5ff6d1000 937,941,947
+remake/runtime/web/core/ui/map_presentation.mjs
+  h_6487f5ff6d1000 11,14-17,169,179
+remake/runtime/web/index.html
+  h_6487f5ff6d1000 73
+remake/runtime/web/phaser-preview.html
+  h_6487f5ff6d1000 18
+remake/runtime/web/phaser/actors/map_actor.mjs
+  h_6487f5ff6d1000 12
+remake/runtime/web/phaser/components/sprite_pose.mjs
+  h_6487f5ff6d1000 31,38,40
+remake/runtime/web/phaser/preview.mjs
+  h_6487f5ff6d1000 110-111,118
+remake/runtime/web/phaser/rendering/battle_surface.mjs
+  h_6487f5ff6d1000 3,163,189
+remake/runtime/web/phaser/rendering/seal_pipeline.mjs
+  h_6487f5ff6d1000 10,28,48,50,58,74,77,80-92,95-102,104-115,117-123
+remake/runtime/web/phaser/runtime.mjs
+  h_6487f5ff6d1000 8,12,28,39,225
+remake/runtime/web/tests/battle_handoff.mjs
+  h_6487f5ff6d1000 21
+remake/runtime/web/tests/phaser_lifecycle.html
+  h_6487f5ff6d1000 39,62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "670f16a44a9276d321a4e390e7067b3a2c40818a",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
