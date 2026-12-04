@@ -1,0 +1,20 @@
+remake/runtime/web/core/story/story_flow_compiler.mjs
+  s_aec2a2a40fac80::t_0a572ebed2a66e 43-54,56-57,60-68,148
+  s_aec2a2a40fac80::t_f1a659c9827c41 55,58-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "582674ad227ac8de5b24f88db3d1bf1b94c09056",
+  "prompts": {},
+  "sessions": {
+    "s_aec2a2a40fac80": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23207-863c-7ea2-8c52-501cb4f39274",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
