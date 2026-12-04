@@ -1,0 +1,18 @@
+remake/runtime/web/controllers/battle_enemy_warm.mjs
+  h_6487f5ff6d1000 2
+remake/runtime/web/core/battle/battle_resources.mjs
+  h_6487f5ff6d1000 16
+remake/runtime/web/core/resources/hd_animations.mjs
+  h_6487f5ff6d1000 5-6,16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "3314ca1e493ecc788f6ddc560f8e2eae8a98ed29",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
