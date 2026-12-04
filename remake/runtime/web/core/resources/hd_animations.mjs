@@ -2,7 +2,8 @@ import {hdImagesEnabled} from './hd_images.mjs';
 
 const root='/assets/hd/animations/';
 const mapSource=/^\/assets\/(?:(?:ROLE_\d+|opening_roles|chapter_roles|npcs|map_effects|map_shadows|chapter_objects)\/|maps\/[^/]+\/objects\/)/;
-const battleSource=/^\/assets\/(?:party_roles|enemy_roles|party_layers|enemy_layers|combat_effects|party_effects|enemy_effects|forest_(?:full_)?(?:roles|effects)|forest_response_layers|battle_lifecycle|battle_status|item_presentation|combat_lab|skills|forest_stage|stages)\//;
+const battleSource=/^\/assets\/(?:party_roles|enemy_roles|party_layers|enemy_layers|forest_(?:full_)?roles|forest_response_layers|battle_lifecycle|battle_status|item_presentation|combat_lab|skills|forest_stage|stages)\//;
+const skipOriginalLayer=/(?:^\/assets\/map_shadows\/|(?:^|[_/])shadow\.png$|_intrinsic\.png$)/i;
 const pageName=/^[a-f0-9]{64}\.png$/;
 const positive=n=>Number.isSafeInteger(n)&&n>0;
 const nonnegative=n=>Number.isSafeInteger(n)&&n>=0;
@@ -12,7 +13,7 @@ const plans=new WeakMap();
 export function hdAnimation(path,original){
   if(!hdImagesEnabled()||!original?.sha256||!Array.isArray(original.regions))return null;
   const key='/'+path.replace(/^\/+/, '');
-  if(!mapSource.test(key)&&!battleSource.test(key))return null;
+  if(skipOriginalLayer.test(key)||(!mapSource.test(key)&&!battleSource.test(key)))return null;
   let plan=plans.get(original);
   if(plan)return plan.promise;
   manifest??=fetch(root+'manifest.json',{cache:'no-cache'})

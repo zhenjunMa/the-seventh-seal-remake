@@ -13,7 +13,7 @@ const safe=path=>/^\/assets\/battle_packs\/[a-f0-9]{24}\.png$/.test(path);
 export {bitmapResident as battleBitmapResident,onBitmapEvicted as onBattleBitmapEvicted};
 
 export class BattleResources {
-  constructor({read=fetch.bind(globalThis),decode=blob=>createImageBitmap(blob),budgetBytes=1536*1024*1024}={}){
+  constructor({read=fetch.bind(globalThis),decode=blob=>createImageBitmap(blob),budgetBytes=1920*1024*1024}={}){
     Object.assign(this,{read,decode,budgetBytes});this.pages=new Map();this.pending=new Map();this.requests=new Map();this.scopes=new Map();this.leases=new Map();this.preparations=new Map();this.clock=0;
     this.stats={page_requests:0,page_decodes:0,page_hits:0,evictions:0,request_ms:0,verify_ms:0,decode_ms:0,peak_decoded_bytes:0};
     this.failedAnimationPages=new Set();
