@@ -1,0 +1,68 @@
+remake/runtime/tools/verify_technique_list.py
+  s_b0b9a0f75fe1af::t_81ac8dd8237756 106
+remake/runtime/web/controllers/boot.mjs
+  s_b0b9a0f75fe1af::t_9eef802b64bd80 218,220,224
+remake/runtime/tools/data_recipes.py
+  s_b0b9a0f75fe1af::t_1f9ce79beb9b36 18,38
+remake/runtime/web/caption_view.mjs
+  s_b0b9a0f75fe1af::t_9162ae9449ed63 8,13
+remake/runtime/tools/export_prologue_presentation.py
+  s_b0b9a0f75fe1af::t_0f53f2cd67cf75 1,20,59,84
+remake/runtime/web/dialogue_view.mjs
+  s_b0b9a0f75fe1af::t_a5dc6a592348ee 7,12
+remake/runtime/tools/export_menu_text.py
+  s_b0b9a0f75fe1af::t_81ac8dd8237756 1,9,65,76-80,84
+remake/runtime/tools/export_dialogue_ui.py
+  s_b0b9a0f75fe1af::t_d12a19c76d492d 1,20,91,125,131
+remake/runtime/tools/export_media.py
+  s_b0b9a0f75fe1af::t_cd7fc666a6437c 5
+remake/runtime/web/style.css
+  s_b0b9a0f75fe1af::t_c430937d9cf2cb 19
+remake/runtime/tests/test_menu_text.mjs
+  s_b0b9a0f75fe1af::t_4498870a31df32 15,22-24,30,40
+remake/runtime/tools/tool_index.json
+  s_b0b9a0f75fe1af::t_973aa401a8b22e 301-309,624,917,929
+  s_b0b9a0f75fe1af::t_1b9eef48eb4014 300
+remake/runtime/tools/export_builtin_fonts.py
+  s_b0b9a0f75fe1af::t_d12a19c76d492d 1,6,8,11-21
+remake/runtime/web/index.html
+  s_b0b9a0f75fe1af::t_c430937d9cf2cb 73
+remake/runtime/tools/verify_menu_finish.py
+  s_b0b9a0f75fe1af::t_81ac8dd8237756 134,151
+remake/runtime/tools/verify_technique_replace.py
+  s_b0b9a0f75fe1af::t_81ac8dd8237756 103
+remake/runtime/web/core/resources/hd_images.mjs
+  s_b0b9a0f75fe1af::t_aa40f0e5d1b779 122
+remake/runtime/web/core/ui/menu_text.mjs
+  s_b0b9a0f75fe1af::t_88fc1f47e2c875 8-9,13-16,84-85,95,171,175
+remake/runtime/tools/export_hd_menu.py
+  s_b0b9a0f75fe1af::t_cd7fc666a6437c 280,303-304,319
+remake/runtime/tools/build_runtime.py
+  s_b0b9a0f75fe1af::t_81ac8dd8237756 114,117-118,202-203
+README.md
+  s_b0b9a0f75fe1af::t_cd7fc666a6437c 76,168,178
+remake/runtime/tools/verify_menu_focus.py
+  s_b0b9a0f75fe1af::t_81ac8dd8237756 104
+remake/runtime/tools/media_definitions.py
+  s_b0b9a0f75fe1af::t_1f9ce79beb9b36 77-83,101-102,553-554
+remake/runtime/tools/verify_menu_detail.py
+  s_b0b9a0f75fe1af::t_81ac8dd8237756 68
+remake/runtime/tools/data_recipes/index.json
+  s_b0b9a0f75fe1af::t_3cf413addc8454 1715,2898,2937,3054,4185,4198,4211,4276,4562,11907,11920,11998,12050,12076,12089,12102,12115,12128,19863,19961-19986
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "9c68509d10bd603ea69b486ecc115778b79bd291",
+  "prompts": {},
+  "sessions": {
+    "s_b0b9a0f75fe1af": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23f06-2875-7781-8178-934ad09e94e9",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
