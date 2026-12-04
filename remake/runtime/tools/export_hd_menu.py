@@ -18,7 +18,6 @@ OUT = WEB / 'assets/hd'
 MENU = '/assets/menu/'
 BATTLE_RESULT = '/assets/battle_result/'
 FONT_GROUPS = ('menu', 'dialogue', 'prologue')
-WINDOWS_FONTS = {'宋体': ('simsun.ttc', 'SimSun'), 'Arial': ('arial.ttf', 'Arial')}
 MAP_TILE_PIXELS = 1024
 MAP_BACKGROUND = re.compile(r'/assets/maps/[a-z\d_-]+/background\.png', re.IGNORECASE)
 
@@ -278,8 +277,7 @@ def export(catalog, missing, out, enhance):
 
 def font_profiles():
     for group in FONT_GROUPS:
-        for suffix in ('', '_windows'):
-            yield from read(f'data/{group}_fonts{suffix}.json')['fonts'].values()
+        yield from read(f'data/{group}_fonts.json')['fonts'].values()
 
 
 def valid_font(path, row, source_sha):
@@ -302,10 +300,8 @@ def valid_font(path, row, source_sha):
 
 
 def font_spec(row):
-    if source := row.get('font_source'):
-        return source['file'], row['face_resolved'], source['sha256']
-    file, face = WINDOWS_FONTS[row['face_resolved']]
-    return file, face, None
+    source = row['font_source']
+    return source['file'], row['face_resolved'], source['sha256']
 
 
 def font_loader(rows, directories):
@@ -320,7 +316,7 @@ def font_loader(rows, directories):
         path = paths.get(file.casefold())
         if path is None:
             raise ValueError(f'缺少字体轮廓 {file}，请通过 --font-dir 指定所在目录')
-        if digest is not None and outline_digest(path) != digest:
+        if outline_digest(path) != digest:
             raise ValueError(f'字体轮廓指纹不符：{path}')
         font = ImageFont.truetype(str(path), height * SCALE, layout_engine=ImageFont.Layout.BASIC)
         if font.getname()[0] != face:
@@ -329,8 +325,6 @@ def font_loader(rows, directories):
 
     for row in rows:
         open_outline(*font_spec(row), row['height'])
-        if not row.get('font_source') and row['face_resolved'] == 'Arial':
-            open_outline(*WINDOWS_FONTS['宋体'], None, row['height'])
     return open_outline
 
 
@@ -371,10 +365,6 @@ def export_font(path, row, out, open_outline):
     else:
         baseline *= SCALE
 
-    linked = None
-    if not row.get('font_source') and row['face_resolved'] == 'Arial':
-        linked = open_outline(*WINDOWS_FONTS['宋体'], None, row['height'])
-    linked_missing = glyph_mask(linked, '\U0010ffff') if linked else None
     original_alpha = None
     width = 1536
     x = y = shelf_height = 0
@@ -386,9 +376,6 @@ def export_font(path, row, out, open_outline):
         if outline := outlines[char]:
             mask, left, top = outline
             top += baseline
-        elif linked and ord(char) > 127 and (outline := outline_glyph(linked, linked_missing, char)):
-            mask, left, _ = outline
-            top = glyph['offset_y'] * SCALE
         else:
             if original_alpha is None:
                 relative = path.removeprefix('/assets/')

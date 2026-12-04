@@ -103,7 +103,7 @@ def main():
         color_packing='ev_b5e53a3675059e35ccdb06d34e1e618550f6b4ea5e22f5eac432d8ae4b163e62')
     check('native-evidence-links-retained', set(links.values()) <= {r['evidence_id'] for r in native['records']})
     sys.path.insert(0, str(RUNTIME/'tools'))
-    from export_menu_text_gdi import collect_text_charset
+    from export_menu_text import collect_text_charset
     charset, font_sources = collect_text_charset()
     fonts = read(WEB/'data/menu_fonts.json')
     missing = set(charset)-set(fonts['text_charset']['characters'])

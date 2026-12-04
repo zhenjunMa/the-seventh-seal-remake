@@ -73,7 +73,7 @@ python -B remake/runtime/tools/export_hd_animations.py --weights "/path/to/RealE
 | `--repack-effects` | `export_hd_animations.py` | 按原版特效资源重排已安装的高清特效图集，直接复用现有高清像素。 |
 | `--plan` | 两个脚本 | 只检查导出范围和数量。 |
 
-重建高清字库需要 `NotoSerifCJKsc-Regular.otf`、`NotoSansCJKsc-Regular.otf`、`simsun.ttc` 和 `arial.ttf`。Noto 版本见原字库清单的 `font_source`。
+重建高清字库需要 `NotoSerifCJKsc-Regular.otf` 和 `NotoSansCJKsc-Regular.otf`。Noto 版本见原字库清单的 `font_source`。
 
 素材默认输出到 `remake/runtime/web/assets/hd/`，已有且通过校验的素材会复用。「高清素材」默认关闭，生成后在游戏画面下方开启并刷新页面。缺少高清版的素材会用原版显示。
 
@@ -165,7 +165,7 @@ python -B remake/runtime/tools/export_hd_animations.py --weights "/path/to/RealE
 }
 ```
 
-高清包可另外登记从字体轮廓重绘的 Noto 和 Windows 字库。清单的 `fonts` 将原字库路径映射到原字库的 SHA-256。同名高清 PNG 和字形坐标 JSON 放在高清包的对应路径。字形按 2 倍像素绘制，字号、字距和换行使用原字库的布局数据。高清字形直接绘制，回退到普通字库的文字继续遵循「平滑显示」设置。
+高清包可另外登记从字体轮廓重绘的 Noto 字库。清单的 `fonts` 将原字库路径映射到原字库的 SHA-256。同名高清 PNG 和字形坐标 JSON 放在高清包的对应路径。字形按 2 倍像素绘制，字号、字距和换行使用原字库的布局数据。高清字形直接绘制，回退到普通字库的文字继续遵循「平滑显示」设置。
 
 </details>
 
@@ -175,4 +175,4 @@ python -B remake/runtime/tools/export_hd_animations.py --weights "/path/to/RealE
 
 原版《第七封印：魔神苏醒》的程序、素材、剧情及相关商标归各自权利人所有，不在上述授权范围内。对比截图用于展示重制效果。仓库不分发原版程序或可供游戏加载的提取素材包。
 
-Phaser 采用 [MIT 许可证](remake/runtime/web/vendor/phaser/LICENSE.md)。默认 Noto 位图字库源自 Noto Serif CJK SC 和 Noto Sans CJK SC，采用 [SIL Open Font License 1.1](remake/runtime/builtin/fonts/LICENSE.txt)。独立的 Windows 对照字库不适用该许可证；随游戏分发逐字位图字库需要相应字体授权，参见 [微软字体许可 FAQ](https://learn.microsoft.com/en-us/typography/fonts/font-faq#document-embedding)。
+Phaser 采用 [MIT 许可证](remake/runtime/web/vendor/phaser/LICENSE.md)。游戏的位图字库源自 Noto Serif CJK SC 和 Noto Sans CJK SC，采用 [SIL Open Font License 1.1](remake/runtime/builtin/fonts/LICENSE.txt)。

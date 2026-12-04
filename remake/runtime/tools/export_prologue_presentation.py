@@ -1,4 +1,4 @@
-"""Read-only original caption, loading page and local GDI mask export.
+"""Export source captions, loading art and the built-in Noto glyphs.
 
 User screenshots correct the prior border/color/initial-facing inference.
 Native ANM/effect/camera evidence is retained in the sequence report folder.
@@ -17,7 +17,7 @@ sys.path.insert(0,str(ROOT/'remake/runtime/tools'))
 from incremental import save_png, write_json as incremental_json
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from source.dgp import DGP
-import export_menu_font_gdi as gdi
+from export_builtin_fonts import copy_builtin_fonts
 import export_battle_ui as ui
 
 
@@ -56,17 +56,7 @@ def main():
             for item in value:collect(item)
     collect(opening);collect(chapter)
     characters=''.join(sorted(set(''.join(texts)) - {'\n','\r'}))
-    old_out,old_manifest=gdi.OUT,gdi.MANIFEST
-    try:
-        gdi.OUT=OUT;gdi.MANIFEST=WEB/'data/prologue_fonts.json'
-        gdi.export([('caption19','宋体',19)],charset=characters,cell_width=32,cell_height=32,columns=32,character_extra=0)
-        fonts=json.loads(gdi.MANIFEST.read_text(encoding='utf-8'))
-        fonts.update(native_procedure='0x466450',native_evidence_id=None,
-            parameters={'positive_lfHeight':True,'lfHeight':19,'lfWeight':400,'lfCharSet':1,
-                        'lfQuality':4,'character_extra':0,'shadow_offsets':[[1,1]],
-                        'text_origin':'GDI TextOut top-left cell origin; native pen step=height+2'})
-        write(gdi.MANIFEST,fonts)
-    finally:gdi.OUT,gdi.MANIFEST=old_out,old_manifest
+    fonts=copy_builtin_fonts('prologue')
     loading_dir=WEB/'assets/prologue_loading';loading_dir.mkdir(parents=True,exist_ok=True)
     progress=DGP(ROOT/'SYSTEM/Progress01.dgp');backgrounds=[]
     for i in range(progress.frame_count):
@@ -91,7 +81,7 @@ def main():
                 'authority':'User correction: four later arrivals should move directly to their final positions without an intermediate turn.'},
             'authority':'User original screenshots: empty first caption; actor14 first, four followers later; final approach faces up. Raw DAT direction retained.'}},
         'effects':{'tick_ms':20,'reveal_ticks':40,'reveal_tick_ms':80,'particle_ticks':30},
-        'authority':'User original screenshots and order; native ANM, camera, effect dispatch and original loading resources; local GDI caption masks.',
+        'authority':'User original screenshots and order; native ANM, camera, effect dispatch and original loading resources; bundled Noto caption masks.',
         'limitations':['Original screenshots supplied by user; no new original GAME.exe runtime capture.',
             'Browser clock, deterministic particle seed and 8-bit compositing approximate native render ticks, RNG and RGB565 blending.',
             'The four followers use a direct visual arrival per user request; intermediate source moves still execute in the VM. The lead actor retains its separate approach.',

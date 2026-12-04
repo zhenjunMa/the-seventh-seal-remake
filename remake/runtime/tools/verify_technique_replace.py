@@ -100,7 +100,7 @@ def main():
     check('source-nine-frames120ms',len(source['frames'])==9 and source['width']==source['height']==70
           and source['actions'][0]['interval_raw']==120 and source['actions'][0]['loop_raw']==1)
     sys.path.insert(0,str(RUNTIME/'tools'))
-    from export_menu_text_gdi import collect_text_charset
+    from export_menu_text import collect_text_charset
     charset,font_sources=collect_text_charset()
     fonts=read(WEB/'data/menu_fonts.json')
     check('existing-font-atlas-covers-final-labels',not set(charset)-set(fonts['text_charset']['characters']))

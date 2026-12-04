@@ -1712,7 +1712,7 @@
   "documents": {
     "audio.json": {
       "root": [
-        908712
+        890085
       ],
       "format": {
         "indent": 2,
@@ -2895,7 +2895,7 @@
     },
     "battle_packs.json": {
       "root": [
-        913928
+        895301
       ],
       "format": {
         "indent": null,
@@ -2934,7 +2934,7 @@
     },
     "battle_view.json": {
       "root": [
-        908870
+        890243
       ],
       "format": {
         "indent": 2,
@@ -3051,7 +3051,7 @@
     },
     "enemy_battle_view.json": {
       "root": [
-        909307
+        890680
       ],
       "format": {
         "indent": 2,
@@ -4182,7 +4182,7 @@
     },
     "forest_battle_view.json": {
       "root": [
-        908876
+        890249
       ],
       "format": {
         "indent": 2,
@@ -4195,7 +4195,7 @@
     },
     "forest_combat.json": {
       "root": [
-        910411
+        891784
       ],
       "format": {
         "indent": 2,
@@ -4208,7 +4208,7 @@
     },
     "forest_full_battle_view.json": {
       "root": [
-        909002
+        890375
       ],
       "format": {
         "indent": 2,
@@ -4273,7 +4273,7 @@
     },
     "forest_status.json": {
       "root": [
-        910423
+        891796
       ],
       "format": {
         "indent": 2,
@@ -4559,7 +4559,7 @@
     },
     "map_effects.json": {
       "root": [
-        908765
+        890138
       ],
       "format": {
         "indent": 2,
@@ -11904,7 +11904,7 @@
     },
     "menu_fonts.json": {
       "root": [
-        714734
+        696163
       ],
       "format": {
         "indent": 2,
@@ -11917,7 +11917,7 @@
     },
     "native_services.json": {
       "root": [
-        908760
+        890133
       ],
       "format": {
         "indent": 2,
@@ -11995,7 +11995,7 @@
     },
     "party_battle_view.json": {
       "root": [
-        909344
+        890717
       ],
       "format": {
         "indent": 2,
@@ -12047,7 +12047,7 @@
     },
     "party_role_layers_001.json": {
       "root": [
-        715510
+        696883
       ],
       "format": {
         "indent": 2,
@@ -12073,7 +12073,7 @@
     },
     "party_role_layers_003.json": {
       "root": [
-        715725
+        697098
       ],
       "format": {
         "indent": 2,
@@ -12086,7 +12086,7 @@
     },
     "party_role_layers_004.json": {
       "root": [
-        715802
+        697175
       ],
       "format": {
         "indent": 2,
@@ -12099,7 +12099,7 @@
     },
     "party_role_layers_005.json": {
       "root": [
-        715864
+        697237
       ],
       "format": {
         "indent": 2,
@@ -12112,7 +12112,7 @@
     },
     "party_role_layers_006.json": {
       "root": [
-        716021
+        697394
       ],
       "format": {
         "indent": 2,
@@ -12125,7 +12125,7 @@
     },
     "party_skills.json": {
       "root": [
-        715261
+        696634
       ],
       "format": {
         "indent": 2,
@@ -19860,7 +19860,7 @@
     },
     "battle_status_view.json": {
       "root": [
-        910431
+        891804
       ],
       "format": {
         "indent": 2,
@@ -19870,45 +19870,6 @@
       },
       "sha256": "f6f4beaff70d6bbcb7b42967e7ebed37bdef778f25027d94d31c4fece866c7b2",
       "bytes": 44494
-    },
-    "menu_fonts_windows.json": {
-      "root": [
-        714790
-      ],
-      "format": {
-        "indent": 2,
-        "compact": false,
-        "crlf": false,
-        "newline": true
-      },
-      "sha256": "4082bfed567b2875b5f525e8a209ecb972865349fd571815ae228f8ab3c1a5f4",
-      "bytes": 2921406
-    },
-    "dialogue_fonts_windows.json": {
-      "root": [
-        714328
-      ],
-      "format": {
-        "indent": 2,
-        "compact": false,
-        "crlf": false,
-        "newline": true
-      },
-      "sha256": "6f84480547f9b55e9f78c3caa199869c0c799198f448fc1f4468339a47b32652",
-      "bytes": 2128068
-    },
-    "prologue_fonts_windows.json": {
-      "root": [
-        714631
-      ],
-      "format": {
-        "indent": 2,
-        "compact": false,
-        "crlf": false,
-        "newline": true
-      },
-      "sha256": "24b230220a1eeb5d2c02554938494f0f59b91cc6e30af4250246dc4a20a5294c",
-      "bytes": 66809
     }
   },
   "compression": "gzip",
@@ -19997,33 +19958,31 @@
     "0081": "eb3813669fc314b975cc0dc07f9137e1f9e4ce6f090ee5a4412071b0cefb0eef",
     "0082": "e92f18530ba21c0d472a561d1f04408c0a6630e1c547b7ec33c0bb1c0a13a7f1",
     "0083": "6f9d2ab42832931a7363d9e19246632d7cb66bbaa30dc458ea17d653ff07ab84",
-    "0084": "5350b6f0102923debbe2ed0f6e8fd1dedb23f09a2697b4d4646170d5cfab9e76",
-    "0085": "c2003dc0c8774cec278189fcf239b8ee0f7eee1faa9d78fd26c42f5a56a4aff4",
-    "0086": "fccbde1e40f839695b47dc97337310a73078610a22f2c02a652739a22bf0ba9e",
-    "0087": "8f2550e008a08e84089c489935a3da3bef9f6c8610fb688e50409af1eaf99df3",
-    "0088": "02009c3b2fdcd9ef86acfe96abee3a4e10c753cf4df980da0330baaf28f3e737",
-    "0089": "1d4f14cb9a3b87f4d88ffe6f56bf2e8ec8174796265d7fa947ee3c5a409a3c4e",
-    "0090": "4050ff7dd1811297a81a31d99c2f57feee135f6acaeaad9006d3a1277480400a",
-    "0091": "ef254fe99e016c1c53e3e78711be67f5db224044f22a23f9331accffaea768dc",
-    "0092": "bff97aa4649634e5063832459a0d220e0dd4628e9ad01ba1e9631d579814df85",
-    "0093": "1febac57708ad4f3318416d7a2d97429f2ed6a2a75ea18c167e45b93080c94d1",
-    "0094": "dd78f722837939ade05b4965c7753adfb89a57465011bfafd7891dcbd143c6f2",
-    "0095": "b226775291df6e76579a6f69cd686d6449d64ef544e0d32e128be27090983200",
-    "0096": "8c28e705198261392ecd78f8fd189356bc95015c4d47f02190a3ba66e93f7f71",
-    "0097": "c39c500caeeb241cbc19d5f47bd432860de6f4505d89a72e0805ecf5934f957d",
-    "0098": "9725b78555f93875e5ef2ab1a4c27da0118fdb254700f24c8320359f1eafcf01",
-    "0099": "544ba1538fa52ac9a53813782c4a1c955a7aaec4900117220dada4811a2cfc45",
-    "0100": "455aa924d548a9f308da27e97fd98ed7510b9d00bb24237c24b3709400610c1d",
-    "0101": "8be4d45b82f55296b341d207ccf0f8446110f0e0c1b375313bb0cf1f2f96cec5",
-    "0102": "18d2fd015507efcadfc8724e034202a68983e129dcda3f1a0a71a2a956815122",
-    "0103": "a2387c2383ee4b4bcb243cdd8839f483e40d34ce84db707b1af21dc264b3769a",
-    "0104": "7bbee797fb8652149cabfc4652146798107a0605b27c87b570643c8c9dec3b24",
-    "0105": "f70b95eba4847449d1d6dde0d50ef160abecab8387c45932851ece8765db67f7",
-    "0106": "e7a146d301eaa86cb8a1056e1c4633c46a978bf54cfa57b0f12f24b0869e2612",
-    "0107": "da5d41c105b95bc972e9d14a801145d8e5b4d07d28b7cee225aab8ce46953787",
-    "0108": "19b14cab6ef1be1f31f8d7e31a2bb736b9f4eb09dd27952f3effa0ecf4d0b168",
-    "0109": "e9743843e69704602a22f2c609d48e8c0179f8a967b59795fda94a96c63d44e2",
-    "0110": "d5f4cea4073d298ace658f863b475bc9b2fe1cd399150fac4f8bb2ff430a3ac7",
-    "0111": "27bde4f55af30c4aad806402044c093c13d3091d7f166cace4bf3f4f24681242"
+    "0084": "59b02f34754e0a732dc4e227ecdeb3b652bd0d08f97f680b1e0d5e551cac85fe",
+    "0085": "20e89640841745cb578208a303288b8aa9781fda0941aaebe489f6464d011668",
+    "0086": "dc732244c22acc63d6ae6fec1e634030b442c813635df4b0d238b6dd50a49bdd",
+    "0087": "b6cadd5ed212b1c263f443ffe2232e57bf67940a537db2fc820862617fa74759",
+    "0088": "86dc9cd45a53744880bfda6c8c955ea6e0f62854b39847284c44532ac2992693",
+    "0089": "47c7203361c3f76adc4e5d0d2d269fc65d6dcb4d48d7dec4cacfe5a8c95533c4",
+    "0090": "46b2555bf80478b8cbd8335b7dad58b2955cdc48d8ca48f0c4ba8f019ef12355",
+    "0091": "9202dc5e096ab75b03f139142eda2c903ffd1e038e61fcca66d51ac71227a664",
+    "0092": "7aeb156aead119b81c82961621045cdf35b01b937a769f2e94f2ca2841b89888",
+    "0093": "9a4a968cdf5811fe802c3fdd2ebe35ec89041d6afcb98b8886ce1ea293ace47b",
+    "0094": "76d72a4412c04ccea0c900fb94361a4bd8a9cba4a142a612f87ea0e81764ea14",
+    "0095": "99469a73a3826dee0fb7a6b8116c9bf14ba4dea83f425537ecd24f74ab708c0e",
+    "0096": "feda79f4ff724550b26c2f52cca66b92cb9ded2fe86e362c84070e4f550bdcfc",
+    "0097": "2f11cb868943b658679c5b878a2696327ccfd393e86d52b9898af64fca35c500",
+    "0098": "13521a0b629d4b1ada14669038a942ccd5c6da2a3269c06087fa96c13d77c38f",
+    "0099": "fbf240ee29a56f46edbd195897bf7246066d50cda603f7656ae784055749d2ec",
+    "0100": "093ea4efac778f2c38d76a25195df4ddfb03bc6232faf35f9c739516e71319b6",
+    "0101": "34ddea8f4c7ba389b2341fe7dcfec3b631920594dd001538b4c4a44d47ae8882",
+    "0102": "bf6c652a6242a58f6dc7b7584259c4515b1d63b9961bca09df9e24db42945a6e",
+    "0103": "9ba1a4503acfe7879f8605a97b6c7e92cbedc2926fbf9c0a460efdc0c44a118b",
+    "0104": "4b0344ab79ecba6ac9c7af4ab5aed19eb4adf86ad5196c0b176f9f45a28685c0",
+    "0105": "11d9c57f78b97783572d9331a03e2c252916ec53da606e5ffc39ce6d3dc01a75",
+    "0106": "8a4a95235ec6e32eec3451ff860e75afdbc7375c771d984faca84d4b2d9b7c4f",
+    "0107": "d268b9a1ec7ab7aeb78121bc42d0c8b0ff63d8c0a509378b06cd4ea53cca74d6",
+    "0108": "a7acffcf9f66e3379f6ccbbbd95542e46a5e66cd0fcfde64f7d89806fde03fac",
+    "0109": "2e898518558d9e306697bcd6429540d7adbfca4f56a8c88b0ffc4fce4c1e0e2a"
   }
 }

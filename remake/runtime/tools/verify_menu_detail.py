@@ -65,7 +65,7 @@ def main():
     check('editing_preserves_other_world_content', all(home.get(key) == saved.get(key) for saved in [edited,deleted] for key in ['source','party','inventory','equipment','leader_id','money','flags','encounters']))
     check('final_browser_console_clean', not observation['console_errors'])
     current = sorted(path for path in WEB.rglob('*') if path.is_file() and path.suffix in {'.mjs','.js','.css','.html','.json'})
-    current += [RUNTIME/'tools'/name for name in ['verify_menu_detail.py','verify_current.py','build_runtime.py','menu_font_recipe.json','export_menu_techniques.py','export_menu_text_gdi.py']]
+    current += [RUNTIME/'tools'/name for name in ['verify_menu_detail.py','verify_current.py','build_runtime.py','menu_font_recipe.json','export_menu_techniques.py','export_menu_text.py']]
     evidence = [observation_path, *[EVIDENCE/name for name in [
         'menu_detail_previous_save_20261013.json','menu_detail_previous_save_after_20261014.json','menu_detail_edited_save_20261014.json','menu_detail_deleted_save_20261014.json',
         'menu_equipment_audit_20261013.json','menu_equipment_native_20261013.json','menu_formation_audit_20261013.json','menu_formation_native_20261013.json',

@@ -5,32 +5,15 @@ import {loadHdFont} from '../resources/hd_images.mjs';
 export async function createMenuTextRenderer(manifest, options = {}) {
   const document = options.document ?? globalThis.document;
   const makeImage = options.makeImage ?? (() => new Image());
-  const sets={noto:{manifest,atlases:new Map()}},tinted=new Map();
-  if(options.windowsFonts)sets.windows={manifest:options.windowsFonts,atlases:new Map()};
-  let selected='noto',revision=0,atlases=sets.noto.atlases;
-  let hdSet=null,hdAtlases=new Map();
-  const hdTinted=new Map();
-  const hdAtlas=key=>hdSet===selected?hdAtlases.get(key):null;
-  await Promise.all(Object.values(sets).flatMap(set=>Object.entries(set.manifest.fonts).map(async ([key,font]) => {
+  const atlases=new Map(),tinted=new Map(),hdAtlases=new Map(),hdTinted=new Map();
+  await Promise.all(Object.entries(manifest.fonts).map(async ([key,font]) => {
     const image = makeImage(); image.src = font.image;
     if (image.decode) await image.decode();
     else await new Promise((resolve,reject) => {image.onload=resolve;image.onerror=reject;});
-    set.atlases.set(key,image);
-  })));
-  function selectFonts(name){
-    if(name===selected)return;
-    selected=name;manifest=sets[name].manifest;atlases=sets[name].atlases;
-    tinted.clear();hdTinted.clear();revision++;
-  }
-  async function prepareHdFonts(name){
-    if(name===hdSet)return;
-    const entries=await Promise.all(Object.entries(sets[name].manifest.fonts).map(async ([key,font])=>
-      [key,await loadHdFont(font,makeImage)]));
-    const changed=name===selected&&(hdAtlases.size||entries.some(([,image])=>image));
-    hdAtlases=new Map(entries.filter(([,image])=>image));hdSet=name;
-    hdTinted.clear();
-    if(changed)revision++;
-  }
+    atlases.set(key,image);
+    const hd=await loadHdFont(font,makeImage);
+    if(hd)hdAtlases.set(key,hd);
+  }));
   function tintGlyph(key,char,color,image,glyph){
     const id=JSON.stringify([key,char,color]);
     let tile=hdTinted.get(id);
@@ -98,9 +81,8 @@ export async function createMenuTextRenderer(manifest, options = {}) {
     const {font:key='simsun18',foreground='#ffffff',shadow:baseShadow='#222222',hdShadow=baseShadow,
       maxWidth=null,maxLines=Infinity,lineHeight=null,align='left',advanceOverride=null,boxHeight=null,verticalAlign='top',layout='textout',shadowOffsets=[[-1,-1],[1,1]],
       composite=true,embedded=false}=options;
-    const hd=hdAtlas(key),shadow=hd?hdShadow:baseShadow;
-    text=String(text);const signature=JSON.stringify([revision,text,key,foreground,shadow,maxWidth,maxLines,lineHeight,align,advanceOverride,boxHeight,verticalAlign,layout,shadowOffsets,composite,embedded]);
-    canvas.menuTextRenderer=renderer;canvas.menuTextRequest=[text,options];
+    const hd=hdAtlases.get(key),shadow=hd?hdShadow:baseShadow;
+    text=String(text);const signature=JSON.stringify([text,key,foreground,shadow,maxWidth,maxLines,lineHeight,align,advanceOverride,boxHeight,verticalAlign,layout,shadowOffsets,composite,embedded]);
     const font=manifest.fonts[key];
     if(!font)throw new Error('菜单字形来源不存在');
     if(maxWidth!==null&&(!Number.isFinite(maxWidth)||maxWidth<=0))throw new Error('菜单文本宽度无效');
@@ -110,7 +92,7 @@ export async function createMenuTextRenderer(manifest, options = {}) {
     if(advanceOverride!==null&&(!Number.isFinite(advanceOverride)||advanceOverride<=0))throw new Error('菜单文本字符步长无效');
     if(!(maxLines===Infinity||Number.isInteger(maxLines)&&maxLines>0))throw new Error('菜单文本行数无效');
     if(lineHeight!==null&&(!Number.isFinite(lineHeight)||lineHeight<=0))throw new Error('菜单文本行距无效');
-    if(canvas.menuTextSignature===signature)return canvas.menuTextBounds;
+    if(canvas.menuTextRenderer===renderer&&canvas.menuTextSignature===signature)return canvas.menuTextBounds;
     const scale=hd?.scale??1;
     const inkGlyphs=hd?.glyphs??font.glyphs;
     const rows=[];
@@ -186,11 +168,10 @@ export async function createMenuTextRenderer(manifest, options = {}) {
       if(shadow!==null)for(const [dx,dy] of shadowOffsets)pass(shadow,dx,dy);
       pass(foreground,0,0);
     }
-    canvas.menuTextSignature=signature;canvas.menuTextBounds={width:logicalWidth,height:logicalHeight,offsetX,offsetY,lineCount:visible.length,truncated:rows.length>visible.length};
+    canvas.menuTextRenderer=renderer;canvas.menuTextSignature=signature;canvas.menuTextBounds={width:logicalWidth,height:logicalHeight,offsetX,offsetY,lineCount:visible.length,truncated:rows.length>visible.length};
     if(composite||embedded)registerGlyph(canvas,{embedded});
     return canvas.menuTextBounds;
   }
-  const renderer={paint,measure,supports,selectFonts,prepareHdFonts,hasHdFont:key=>Boolean(hdAtlas(key)),
-    get revision(){return revision;},get fonts(){return manifest.fonts;}};
+  const renderer={paint,measure,supports,hasHdFont:key=>hdAtlases.has(key)};
   return renderer;
 }

@@ -131,7 +131,7 @@ def main():
     check('old-geometry-evidence-frozen', sha(EVIDENCE/'weapon_socket_ui_geometry_20261014.json') ==
           '716c19b496bdeffeaca9a864ee6222bdc0e9558fba0ed33d8af831f0bc25695b')
     sys.path.insert(0,str(RUNTIME/'tools'))
-    from export_menu_text_gdi import collect_text_charset
+    from export_menu_text import collect_text_charset
     charset, sources = collect_text_charset()
     fonts = read(WEB/'data/menu_fonts.json')
     missing = ''.join(c for c in charset if c not in fonts['text_charset']['characters'])
@@ -148,7 +148,7 @@ def main():
     current += sorted((RUNTIME/'tests').glob('test_*.mjs'))
     current += [Path(__file__),RUNTIME/'tools/verify_current.py',RUNTIME/'tools/build_runtime.py',
                 RUNTIME/'tools/create_menu_finish_fixture.mjs',RUNTIME/'tools/menu_font_recipe.json',
-                RUNTIME/'tools/export_menu_text_gdi.py',ROOT/'README.md']
+                RUNTIME/'tools/export_menu_text.py',ROOT/'README.md']
     evidence = sorted(p for p in CASES.iterdir() if p.suffix in {'.json','.jpg','.png'})
     evidence += [EVIDENCE/name for name in ['menu_finish_native_20261014.json','menu_catalog_finish_native_20261014.json',
         'menu_navigation_audit_20261014.json','menu_catalog_finish_audit_20261014.json','menu_detail_finish_audit_20261014.json',

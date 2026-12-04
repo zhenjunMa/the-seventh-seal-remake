@@ -119,7 +119,7 @@ export function loadHdImage(path, original, createImage = () => new Image(), {re
 export async function loadHdFont(font, createImage) {
   if (!enabled) return null;
   const key = '/' + font.image.replace(/^\/+/, '');
-  if (!/^\/assets\/fonts\/(?:windows\/)?(?:menu|dialogue|prologue)\/[a-z\d_]+\.png$/i.test(key)) return null;
+  if (!/^\/assets\/fonts\/(?:menu|dialogue|prologue)\/[a-z\d_]+\.png$/i.test(key)) return null;
   const pack = await readManifest();
   if (!font.sha256 || pack?.fonts?.[key] !== font.sha256) return null;
   const url = directory + key.slice(8);

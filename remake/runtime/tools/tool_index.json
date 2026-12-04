@@ -298,6 +298,16 @@
       ]
     },
     {
+      "path": "export_builtin_fonts.py",
+      "role": "shared-current",
+      "build_targets": [],
+      "imported_by": [
+        "export_dialogue_ui.py",
+        "export_menu_text.py",
+        "export_prologue_presentation.py"
+      ]
+    },
+    {
       "path": "export_chapter_items.py",
       "role": "registered-build",
       "build_targets": [
@@ -603,17 +613,6 @@
       ]
     },
     {
-      "path": "export_menu_font_gdi.py",
-      "role": "shared-current",
-      "build_targets": [],
-      "imported_by": [
-        "export_dialogue_ui.py",
-        "export_menu_text_gdi.py",
-        "export_prologue_presentation.py",
-        "export_windows_fonts.py"
-      ]
-    },
-    {
       "path": "export_menu_techniques.py",
       "role": "registered-build",
       "build_targets": [
@@ -622,13 +621,12 @@
       "imported_by": []
     },
     {
-      "path": "export_menu_text_gdi.py",
+      "path": "export_menu_text.py",
       "role": "registered-build",
       "build_targets": [
         "menu-fonts"
       ],
       "imported_by": [
-        "export_menu_font_gdi.py",
         "verify_menu_finish.py",
         "verify_menu_focus.py",
         "verify_technique_list.py",
@@ -879,12 +877,6 @@
       "imported_by": []
     },
     {
-      "path": "export_windows_fonts.py",
-      "role": "independent-source-export",
-      "build_targets": [],
-      "imported_by": []
-    },
-    {
       "path": "export_world_map_ui.py",
       "role": "registered-build",
       "build_targets": [
@@ -922,6 +914,7 @@
         "export_battle_result.py",
         "export_battle_stages.py",
         "export_battle_ui.py",
+        "export_builtin_fonts.py",
         "export_chapter_maps.py",
         "export_dialogue_ui.py",
         "export_enemy_content.py",
@@ -932,9 +925,8 @@
         "export_map_effects.py",
         "export_map_shadows.py",
         "export_maps.py",
-        "export_menu_font_gdi.py",
         "export_menu_techniques.py",
-        "export_menu_text_gdi.py",
+        "export_menu_text.py",
         "export_opening_maps.py",
         "export_operation_menu.py",
         "export_party_skills.py",
@@ -943,7 +935,6 @@
         "export_skill_layers.py",
         "export_skill_test.py",
         "export_story_media.py",
-        "export_windows_fonts.py",
         "incremental_atlas.py",
         "refresh_audio_map_bindings.py",
         "refresh_item_admission.py",

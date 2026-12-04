@@ -2,7 +2,7 @@
 
 先从原版与结构配方还原运行数据，再生成媒体与素材清单。
 自定义调参、接入声明及历史证据保持原值。
-内置位图字库直接复制，不依赖 Windows 字体生成器。
+内置 Noto 位图字库直接复制。
 """
 from collections import defaultdict
 from datetime import datetime, timezone

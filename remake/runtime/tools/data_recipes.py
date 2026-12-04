@@ -15,7 +15,7 @@ import os
 import re
 import tempfile
 
-from media_definitions import OriginalFiles, checksum
+from media_definitions import OriginalFiles, alternate_font_manifest, checksum
 from export_map_ambience import MAP_AMBIENCE_FILE, read_map_ambience
 
 SCHEMA = 'seventh-seal-data-recipes'
@@ -35,7 +35,7 @@ def authored(name):
 
 def frozen_document(name):
     # This manifest is parsed from the selected installation on each build.
-    return not authored(name) and name != MAP_AMBIENCE_FILE
+    return not authored(name) and name != MAP_AMBIENCE_FILE and not alternate_font_manifest(name)
 
 
 def encoded(value):

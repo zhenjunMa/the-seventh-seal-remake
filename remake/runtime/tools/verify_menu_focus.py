@@ -101,7 +101,7 @@ def main():
     check('original-cursor-PNGs-match-source-manifest', len(source_images) == 5
           and all(sha(WEB/r['image']) == r['png_sha256'] for r in source_images))
     sys.path.insert(0, str(RUNTIME/'tools'))
-    from export_menu_text_gdi import collect_text_charset
+    from export_menu_text import collect_text_charset
     charset, font_sources = collect_text_charset()
     fonts = read(WEB/'data/menu_fonts.json')
     check('existing-font-atlas-covers-final-labels', not set(charset)-set(fonts['text_charset']['characters']))
