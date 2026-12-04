@@ -18,7 +18,7 @@ function placeholder(asset){
   return images.get(key);
 }
 let fixture=null,origin=null,advancing=false,running=false,manualPause=false;
-const runtime=await PhaserRuntime.create({parent:$('stage'),focusTarget:$('stage'),renderScale:1,actorSmoothing:false,onError:fail});
+const runtime=await PhaserRuntime.create({parent:$('stage'),focusTarget:$('stage'),renderScale:1,onError:fail});
 function fail(error){running=false;document.body.dataset.result='failed';$('status').textContent=error.stack??String(error);}
 function report(){
   if(!fixture)return;

@@ -101,9 +101,6 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
     });
     $('role').onchange=()=>selectMapActor($('role').value);
     $('zoomOut').onclick=()=>{state.view.zoom=Math.max(.15,state.view.zoom/1.2);};$('zoomIn').onclick=()=>{state.view.zoom=Math.min(3,state.view.zoom*1.2);};$('fit').onclick=actions.fit;$('follow').onclick=()=>{state.view.zoom=1;state.view.follow=true;focusTarget.focus();};
-    const smoothing=$('actorSmoothing');
-    const showSmoothing=()=>{const enabled=state.engine.actorSmoothing;smoothing.textContent=`平滑显示：${enabled?'开':'关'}`;smoothing.setAttribute('aria-pressed',String(enabled));};
-    showSmoothing();smoothing.onclick=()=>{state.engine.setActorSmoothing(!state.engine.actorSmoothing,{persist:true});showSmoothing();focusTarget.focus();};
     const hd=$('hdImages');
     const currentHd=hdImagesPreference();
     const showHd=enabled=>{

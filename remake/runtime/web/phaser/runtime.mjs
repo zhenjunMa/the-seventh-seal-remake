@@ -5,13 +5,11 @@ import {BattleFixedClock} from '../core/battle/battle_clock.mjs';
 import {interfaceScene} from './rendering/interface_compositor.mjs';
 import {transitionScene} from './rendering/battle_transition.mjs';
 import {preparePixelPipeline} from './rendering/pixel_sprite.mjs';
-import {characterPipeline,XBR_PIPELINE} from './rendering/xbr_pipeline.mjs';
-
-function savedSmoothing(){try{return localStorage.getItem('seal:actor-smoothing')!=='off';}catch{return true;}}
+import {sealPipeline,SEAL_PIPELINE} from './rendering/seal_pipeline.mjs';
 
 export class PhaserRuntime {
   static async create(options){const runtime=new PhaserRuntime(options);await runtime.ready;return runtime;}
-  constructor({parent,focusTarget,renderScale=null,actorSmoothing,onError=error=>{throw error;}}){
+  constructor({parent,focusTarget,renderScale=null,onError=error=>{throw error;}}){
     const Phaser=globalThis.Phaser;
     if(Phaser?.VERSION!=='3.90.0')throw new Error('Phaser 3.90.0 本地运行库未加载，请检查 vendor/phaser');
     this.clock=new ActionClock();this.transitionClock=new ActionClock();this.started=false;this.onError=onError;this.parent=parent;
@@ -19,7 +17,6 @@ export class PhaserRuntime {
     this.operationOverlay=false;
     this.listeners=new AbortController();this.snapshots=new Set();this.snapshotSerial=0;
     this.fixedRenderScale=renderScale;this.renderScale=this.preferredRenderScale();this.cameraViews=new Map();
-    this.actorSmoothing=actorSmoothing??(new URLSearchParams(location.search).get('xbr')==='0'?false:savedSmoothing());
     const runtime=this;
     class RuntimeScene extends Phaser.Scene {
       constructor(){super({key:'runtime',active:true});}
@@ -28,7 +25,7 @@ export class PhaserRuntime {
     this.ready=new Promise((resolve,reject)=>{
       this.game=new Phaser.Game({
         type:Phaser.WEBGL,parent,width:640*this.renderScale,height:480*this.renderScale,antialias:false,antialiasGL:false,roundPixels:false,version:'0.9-webgl',
-        pipeline:{[XBR_PIPELINE]:characterPipeline(Phaser)},defaultPipeline:XBR_PIPELINE,autoMobilePipeline:false,
+        pipeline:{[SEAL_PIPELINE]:sealPipeline(Phaser)},defaultPipeline:SEAL_PIPELINE,autoMobilePipeline:false,
         transparent:true,backgroundColor:'#000000',banner:false,audio:{noAudio:true},
         // The existing input controller owns repeat/focus handling; audio owns
         // native cue selection. Do not install competing keyboard/audio systems.
@@ -39,8 +36,7 @@ export class PhaserRuntime {
           try{
             this.exploration=game.scene.getScene('exploration');this.battle=game.scene.getScene('battle');
             this.canvas=game.canvas;this.canvas.setAttribute('aria-label','第七封印游戏画面');
-            game.renderer.pipelines.MULTI_PIPELINE=game.renderer.pipelines.get(XBR_PIPELINE);
-            this.setActorSmoothing(this.actorSmoothing);
+            game.renderer.pipelines.MULTI_PIPELINE=game.renderer.pipelines.get(SEAL_PIPELINE);
             preparePixelPipeline(game.renderer);
             game.renderer.on(Phaser.Renderer.Events.LOSE_WEBGL,()=>this.pause('webgl-main'));
             game.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL,()=>{
@@ -188,13 +184,6 @@ export class PhaserRuntime {
     this.cameraViews.set(camera,{x,y,zoom});
     camera.setZoom(zoom*this.renderScale).setScroll(x-camera.width/2,y-camera.height/2);
   }
-  setActorSmoothing(enabled,{persist=false}={}){
-    this.actorSmoothing=Boolean(enabled);
-    const pipeline=this.game?.renderer?.pipelines?.get(XBR_PIPELINE);
-    if(pipeline){pipeline.flush();pipeline.enabled=this.actorSmoothing;}
-    if(persist)try{localStorage.setItem('seal:actor-smoothing',enabled?'on':'off');}catch{/* Session toggle still works. */}
-    return this.actorSmoothing;
-  }
   resize(){
     const scale=this.preferredRenderScale();
     if(this.game?.isBooted&&scale!==this.renderScale){
@@ -233,7 +222,7 @@ export class PhaserRuntime {
     const battleObjects=Object.fromEntries(Object.entries(pools).map(([key,pool])=>[key,pool.length]));
     for(const actor of actors.values())for(const [key,pool] of Object.entries(actor.pools))battleObjects[key]+=pool.length;
     return {version:this.game.config.gameVersion,phaser:globalThis.Phaser.VERSION,renderer:'WEBGL',scene:this.mode,interface:this.ui?.snapshot(),
-      phase:this.phase,paused:this.paused,renderScale:this.renderScale,actorSmoothing:this.actorSmoothing,
+      phase:this.phase,paused:this.paused,renderScale:this.renderScale,
       scenes:Object.fromEntries(['exploration','battle'].map(key=>[key,{active:this[key].sys.isActive(),visible:this[key].sys.isVisible(),sleeping:this[key].sys.isSleeping(),paused:this[key].sys.isPaused(),time:this[key].clock.time}])),
       mapActors:this.exploration.actors.size,battleActors:actors.size,battleObjects};
   }

@@ -1,6 +1,6 @@
 import {TextureCache} from './texture_cache.mjs';
 import {pixelSprite} from './pixel_sprite.mjs';
-import {drawImageRegion,imageRegions} from '../../core/resources/image_regions.mjs';
+import {drawImageRegion} from '../../core/resources/image_regions.mjs';
 
 const properties=['globalAlpha','globalCompositeOperation','fillStyle','strokeStyle','lineWidth','font','textAlign','textBaseline','lineJoin','nativeColorSubtract','nativeAppearance'];
 const rgba=value=>{
@@ -160,7 +160,7 @@ export class BattleSurface {
     if(object.depth!==depth)object.setDepth(depth);
     object.setAlpha(this.globalAlpha).setBlendMode(this.globalCompositeOperation==='lighter'?'ADD':'NORMAL');
     if(kind==='graphics')object.clear();
-    if(kind==='sprite'){object.smoothActor=false;object.smoothText=false;object.xbrBounds=null;object.nativeAppearance=null;}
+    if(kind==='sprite')object.nativeAppearance=null;
     return object;
   }
   save(){this.stack.push({matrix:[...this.matrix],clipRect:{...this.clipRect},...Object.fromEntries(properties.map(k=>[k,this[k]]))});}
@@ -175,21 +175,8 @@ export class BattleSurface {
   rectangle(x,y,width,height){const p=this.point(x,y);return {...p,width:width*this.matrix[0],height:height*this.matrix[3]};}
   // Pooled objects outside this frame's active prefix are hidden in endFrame.
   clearRect(){}
-  drawActorImage(source,sx,sy,sw,sh,dx,dy,dw,dh){
-    const visible=intersect(this.rectangle(dx,dy,dw,dh),this.clipRect);
-    if(visible.width<=0||visible.height<=0)return;
-    const patches=imageRegions(source,sx,sy,sw,sh);
-    if(patches[0]?.pixelScale>1){
-      drawImageRegion(this,source,sx,sy,sw,sh,dx,dy,dw,dh);return;
-    }
-    const frame=this.textures.actorFrame(source,sx,sy,sw,sh,patches);if(!frame)return;
-    const sprite=this.drawImage(frame.bitmap,frame.sx,frame.sy,frame.width,frame.height,
-      dx+frame.x*dw/sw,dy+frame.y*dh/sh,frame.width*dw/sw,frame.height*dh/sh,frame.bounds);
-    if(sprite)sprite.smoothActor=true;
-  }
   drawImage(source,...args){
     if(source.packed){drawImageRegion(this,source,...args);return;}
-    const sampleBounds=args.length===9?args.pop():null;
     let sx=0,sy=0,sw=source.width,sh=source.height,dx,dy,dw=sw,dh=sh;
     if(args.length===2)[dx,dy]=args;
     else if(args.length===4)[dx,dy,dw,dh]=args;
@@ -199,7 +186,7 @@ export class BattleSurface {
     const target=this.rectangle(dx,dy,dw,dh),visible=intersect(target,this.clipRect);
     if(sw<=0||sh<=0||visible.width<=0||visible.height<=0)return;
     // Clip both against the source dimensions and the active logical viewport.
-    const bounds=sampleBounds?{x:sx,y:sy,width:sw,height:sh}:intersect({x:sx,y:sy,width:sw,height:sh},{x:0,y:0,width:source.width,height:source.height});
+    const bounds=intersect({x:sx,y:sy,width:sw,height:sh},{x:0,y:0,width:source.width,height:source.height});
     const area=intersect(visible,{x:target.x+(bounds.x-sx)*target.width/sw,y:target.y+(bounds.y-sy)*target.height/sh,
       width:bounds.width*target.width/sw,height:bounds.height*target.height/sh});
     if(area.width<=0||area.height<=0)return;
@@ -213,8 +200,6 @@ export class BattleSurface {
     if(sprite.frame?.texture?.key!==frame.key||sprite.frame.name!==frame.frame)sprite.setTexture(frame.key,frame.frame);
     if(sprite.x!==area.x||sprite.y!==area.y)sprite.setPosition(area.x,area.y);
     if(sprite.displayWidth!==area.width||sprite.displayHeight!==area.height)sprite.setDisplaySize(area.width,area.height);
-    sprite.smoothText=Boolean(source.gpuGlyph&&(source.gpuPixelScale??1)===1);
-    sprite.xbrBounds=sampleBounds;
     sprite.nativeColorSubtract=this.nativeColorSubtract;
     if(this.nativeAppearance){
       const scan=this.nativeAppearance,rect=this.rectangle(scan.x,scan.y,scan.width,scan.height);

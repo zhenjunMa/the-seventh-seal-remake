@@ -8,14 +8,13 @@ export function mapViewport({x,y,zoom=1},margin=0){
 }
 
 export function mapPoseBounds({x,y,image,width=image.width,height=image.height,displayWidth=width,displayHeight=height,body_offset,shadow_geometry}){
-  // Include virtual xBR padding and wall-contact offsets at the viewport edge.
+  // Include wall-contact offsets at the viewport edge.
   const dx=body_offset?.x??0,dy=body_offset?.y??0;
-  const paddingX=2*displayWidth/width,paddingY=2*displayHeight/height;
   const scaleX=displayWidth/width,scaleY=displayHeight/height;
-  const left=Math.min(0,dx,shadow_geometry?.x*scaleX||0)-paddingX;
-  const top=Math.min(0,dy,shadow_geometry?.y*scaleY||0)-paddingY;
-  const right=Math.max(displayWidth+Math.max(0,dx),shadow_geometry?(shadow_geometry.x+shadow_geometry.width)*scaleX:0)+paddingX;
-  const bottom=Math.max(displayHeight+Math.max(0,dy),shadow_geometry?(shadow_geometry.y+shadow_geometry.height)*scaleY:0)+paddingY;
+  const left=Math.min(0,dx,shadow_geometry?.x*scaleX||0);
+  const top=Math.min(0,dy,shadow_geometry?.y*scaleY||0);
+  const right=Math.max(displayWidth+Math.max(0,dx),shadow_geometry?(shadow_geometry.x+shadow_geometry.width)*scaleX:0);
+  const bottom=Math.max(displayHeight+Math.max(0,dy),shadow_geometry?(shadow_geometry.y+shadow_geometry.height)*scaleY:0);
   return {x:x+left,y:y+top,width:right-left,height:bottom-top};
 }
 
@@ -167,7 +166,7 @@ export function mapPresentation({scene,world,role,action,view,
       anchor_x:actorRole.anchor.x,anchor_y:actorRole.anchor.y}:npc.resource;
     const anchor=npcMapDrawAnchor(npc,resource);
     const frame=actorAction?.bitmap?motion.frame:Math.floor(time/(resource.interval_ms??180))%resource.frames_per_direction;
-    queue.push({key:`npc:${npc.id??npc.slot_zero_based??npcIndex}`,character:true,layer:npc.layer??2,sort_y:position.y+32,ground:position,
+    queue.push({key:`npc:${npc.id??npc.slot_zero_based??npcIndex}`,layer:npc.layer??2,sort_y:position.y+32,ground:position,
       pose:{image:bitmap,light:actorAction?.intrinsic_bitmap,
         shadow:actorAction?.bitmap?actorAction.shadow_bitmap:npc.shadow_bitmap,
         shadow_geometry:actorAction?.bitmap?actorAction.shadow_geometry:resource.shadow_geometry,
@@ -177,7 +176,7 @@ export function mapPresentation({scene,world,role,action,view,
   if(opening)queue.push(...openingQueue);
   else {
     const offset=playerMapDrawOffset(role);
-    queue.push({key:'leader',character:true,layer:scene.data.role_layer_preview??2,sort_y:at.y+32,ground:at,
+    queue.push({key:'leader',layer:scene.data.role_layer_preview??2,sort_y:at.y+32,ground:at,
       pose:{image:action.bitmap,light:action.intrinsic_bitmap,shadow:action.shadow_bitmap,shadow_geometry:action.shadow_geometry,
         sx:(view.frame??0)*role.frame_width,sy:at.direction*role.frame_height,
         width:role.frame_width,height:role.frame_height,x:at.x+offset.x,y:at.y+offset.y,

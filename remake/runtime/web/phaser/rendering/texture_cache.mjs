@@ -21,35 +21,6 @@ export class TextureCache {
     this.stats={created:0,removed:0,frames_created:0,uploads:0,uploaded_bytes:0};
   }
   begin(){this.frame++;}
-  // Padding is virtual: the shader treats samples outside bounds as transparent.
-  // A pose stays on its atlas page, including when smoothing is switched off.
-  actorFrame(source,sx,sy,sw,sh,patches=imageRegions(source,sx,sy,sw,sh)){
-    if(!patches.length)return null;
-    if(patches.length!==1)throw new Error('人物帧必须在构建时完整放入同一纹理页');
-    const p=patches[0];
-    let bitmap=p.bitmap,px=p.sx,py=p.sy;
-    // Compatibility for developer PNG exports made before offline pagination.
-    // Catalog-backed production frames never enter this raster-cut branch.
-    if(!source.packed&&(bitmap.width>this.maxSize||bitmap.height>this.maxSize)){
-      const frame=this.region(bitmap,px,py,p.width,p.height);
-      bitmap=this.scene.textures.get(frame.key).getSourceImage();px-=Math.floor(px);py-=Math.floor(py);
-    }
-    return {bitmap,sx:px-2,sy:py-2,x:p.x-sx-2,y:p.y-sy-2,
-      width:p.width+4,height:p.height+4,bounds:{x:px,y:py,width:p.width,height:p.height}};
-  }
-  actorRegion(source,x,y,width,height){
-    if(!source.packed)return this.region(source,x,y,width,height);
-    const patches=imageRegions(source,x,y,width,height);
-    if(patches[0]?.pixelScale>1)return this.region(source,x,y,width,height);
-    const pose=this.actorFrame(source,x,y,width,height,patches);
-    if(!pose)return {key:'__WHITE',frame:'__BASE',empty:true};
-    const entry=this.texture(pose.bitmap),id=`actor:${pose.sx},${pose.sy},${pose.width},${pose.height},${pose.x},${pose.y},${width},${height}`;
-    if(!entry.texture.has(id)){
-      entry.texture.add(id,0,pose.sx,pose.sy,pose.width,pose.height).setTrim(width,height,pose.x,pose.y,pose.width,pose.height);
-      this.stats.frames_created++;
-    }
-    entry.frames.set(id,this.frame);return {key:entry.key,frame:id,bounds:pose.bounds};
-  }
   texture(source){
     if(!source)throw new Error('Phaser 素材尚未准备');
     if(source.width>this.maxSize||source.height>this.maxSize)throw new Error('纹理超过分页上限，请通过区域缓存加载');

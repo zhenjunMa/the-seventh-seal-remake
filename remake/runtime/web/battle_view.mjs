@@ -934,18 +934,17 @@ export class BattleView {
     const drawWidth=width*scaleX,drawHeight=height*scaleY;
     if(appearanceScan&&ctx.supportsNativeAppearance)ctx.nativeAppearance={...appearanceScan,
       x:dx,y:dy,width:drawWidth,height:drawHeight,native_width:rasterWidth,native_height:rasterHeight};
-    const drawActor=(image,sx,sy,sw,sh,tx,ty,tw,th,smooth=true)=>{
+    const drawActor=(image,sx,sy,sw,sh,tx,ty,tw,th)=>{
       if(appearanceScan&&!ctx.supportsNativeAppearance&&globalThis.document?.createElement){
         const source=this._appearanceRaster(image,sx,sy,sw,sh,rasterWidth,rasterHeight,appearanceScan);
         drawBattleImage(ctx,source,0,0,source.width,source.height,tx,ty,tw,th);
-      }else if(smooth&&ctx.drawActorImage)ctx.drawActorImage(image,sx,sy,sw,sh,tx,ty,tw,th);
-      else drawBattleImage(ctx,image,sx,sy,sw,sh,tx,ty,tw,th);
+      }else drawBattleImage(ctx,image,sx,sy,sw,sh,tx,ty,tw,th);
     };
     if (pair) {
       drawActor(this.images.get('/' + pair.main.path), 0, 0, width, height, dx, dy, drawWidth, drawHeight);
       if (pair.intrinsic.active) {
         ctx.globalCompositeOperation = 'lighter';
-        drawActor(this.images.get('/' + pair.intrinsic.path), 0, 0, width, height, dx, dy, drawWidth, drawHeight,false);
+        drawActor(this.images.get('/' + pair.intrinsic.path), 0, 0, width, height, dx, dy, drawWidth, drawHeight);
       }
     } else {
       drawActor(this.images.get(action.sheet), frame * width, role.direction * height,
