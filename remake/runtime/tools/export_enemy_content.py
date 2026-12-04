@@ -27,7 +27,6 @@ from export_battle_view import sequence
 
 # 女神护盾、女神庇护在运行时启用全属性加护图示。
 PARTY_RESISTANCE_STATUS = 47
-SIDAAS_ROLE_IDS = ('031A', '031A1', '031A2', '031B', '031B1', '031B2', '031C')
 ALL_STATUS_DEFENSE_ITEM = 347
 ALL_STATUS_DEFENSE_EFFECT = 39
 
@@ -107,7 +106,7 @@ def item_status_blocks():
     return blocks
 
 
-def export_sidaas_status_defense(actors, status, sources, original_dir):
+def export_enemy_status_defense(actors, status, sources, original_dir):
     # 4452CB -> 47A900 visits the six CHR entries at +E8 and applies
     # each Object.ITM +2A8 block through the ordinary 508BB0 status path.
     item_path = 'SYSTEM/Object.ITM'
@@ -118,15 +117,12 @@ def export_sidaas_status_defense(actors, status, sources, original_dir):
     if (len(effect) != 0xc6 or effect[1] != ALL_STATUS_DEFENSE_EFFECT
             or struct.unpack_from('<i', effect, 2)[0] != -1 or effect[0xb] != 7
             or any(effect[0xc:])):
-        raise ValueError('原版沙帝斯全状态防御记录不符')
+        raise ValueError('原版全状态防御记录不符')
     sources[item_path] = sha(path)
-    for ident in SIDAAS_ROLE_IDS:
-        if ident not in actors:
-            continue
-        actor = actors[ident]
+    for actor in actors.values():
         entries = struct.unpack_from('<6I', bytes.fromhex(actor['header_raw_hex']), 0xe8)
         if ALL_STATUS_DEFENSE_ITEM not in entries:
-            raise ValueError(f'{ident}: 原版沙帝斯装备缺少全状态防御')
+            continue
         actor['equipment_passives'] = [dict(
             kind='status-immunity', item_id=ALL_STATUS_DEFENSE_ITEM, group_index=entries.index(ALL_STATUS_DEFENSE_ITEM),
             entry_index=0, effect_id_raw=effect[1], mode_raw=effect[0xb], effect_raw_hex=effect.hex(),
@@ -334,7 +330,7 @@ def export():
         # Use the same independently audited image/layer implementation as players.
         banks.append(export_role_assets(view, c, d, sources, checks, group='enemy'))
         meta['roles'].append(view)
-    export_sidaas_status_defense(data['actors'], status, sources, ROOT)
+    export_enemy_status_defense(data['actors'], status, sources, ROOT)
     export_effect_assets(meta, sources, checks, asset_group='enemy')
     for name, value in [('forest_ai', ai), ('forest_combat', data), ('forest_status', status), ('battle_scheduler', scheduler)]:
         # Existing fields/evidence remain, while CHR provenance is refreshed.

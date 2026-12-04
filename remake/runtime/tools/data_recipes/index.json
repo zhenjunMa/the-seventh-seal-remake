@@ -4195,7 +4195,7 @@
     },
     "forest_combat.json": {
       "root": [
-        891784
+        895931
       ],
       "format": {
         "indent": 2,
@@ -4203,8 +4203,8 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "86ce6acfcd81cdaa0eb3412394395a108c98d37cd0b16b937405816ff864396f",
-      "bytes": 2127839
+      "sha256": "f38c1e2c1767965e36a3fb0f182573c604ea5e4ba8d790d6f3ad5463f87e3786",
+      "bytes": 2155389
     },
     "forest_full_battle_view.json": {
       "root": [
@@ -19983,6 +19983,6 @@
     "0106": "8a4a95235ec6e32eec3451ff860e75afdbc7375c771d984faca84d4b2d9b7c4f",
     "0107": "d268b9a1ec7ab7aeb78121bc42d0c8b0ff63d8c0a509378b06cd4ea53cca74d6",
     "0108": "a7acffcf9f66e3379f6ccbbbd95542e46a5e66cd0fcfde64f7d89806fde03fac",
-    "0109": "64fc3849114c1a8f49b48a79ec66ab77fcdfce9e5bc54ae9b98f57efd2f89594"
+    "0109": "cb9c939fc993aaecdebeda4bbecd178c52f81a847663a95c0d83b407ec9a1398"
   }
 }
