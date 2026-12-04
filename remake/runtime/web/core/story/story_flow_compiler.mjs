@@ -40,6 +40,32 @@ function addSunPedestalClose(table,choices,commands,id,end){
   }
 }
 
+function addWindFailureChoice(table,commands,id,end){
+  if(!/^WING-B01-[ABC]$/.test(table.id))return;
+  const index=table.map_flag_index;
+  const prefix=`${id}:wind-retry`;
+  const wrong=commands.find(command=>command.record_id===12&&command.op==='jump');
+  const correct=commands.find(command=>command.record_id===11&&command.op==='jump');
+  const match=commands.find(command=>command.record_id===10&&command.op==='test_native_condition');
+  // 第 1 位是原版的通路开启标记。第 2 至 4 位只保存本层本轮的失败次数。
+  const failureBits=[2,3,4];
+  const clearFailures=(branch)=>failureBits.map(bit=>({
+    id:`${prefix}:${branch}:${bit}`,op:'clear_flag_bit',index,bit,
+  }));
+  wrong.target=`${prefix}:closed`;
+  correct.target=`${prefix}:solved:2`;
+  commands.push(
+    {id:wrong.target,op:'test_flag_bit',index,bit:1,if_true:end,if_false:`${prefix}:increment`},
+    {id:`${prefix}:increment`,op:'add_flag',index,value:2},
+    {id:`${prefix}:threshold`,op:'test_all_flag_bits',conditions:[{index,bit:2},{index,bit:4}],
+      if_true:`${prefix}:offer:2`,if_false:end},
+    ...clearFailures('offer'),
+    {id:`${prefix}:choice`,op:'choice',record_id:match.record_id,text:'已连续答错五次。要直接开启机关吗？',
+      choices:[{index:0,text:'开启',target:match.if_true},{index:1,text:'暂不开启',target:end}]},
+    ...clearFailures('solved'),
+  );
+}
+
 export function compileNativeTriggerFlow(table,descriptor){
   if(descriptor?.state_raw!==1||!Number.isInteger(descriptor.id)||descriptor.id<1||descriptor.id>32
     ||!/^[-a-z0-9_]+\.anm$/i.test(descriptor.filename_raw)
@@ -119,6 +145,7 @@ export function compileTlkFlow(table,{choices}){
     add('jump',{target:at(record.next)});
   }
   addSunPedestalClose(table,choices,commands,id,end);
+  addWindFailureChoice(table,commands,id,end);
   commands.push({id:end,op:'end'});
   return validateStoryFlow({schema:'seventh-seal-story-flow',version:1,id,map_id:table.id,entry:entries[table.records[0].id],entries,commands});
 }
