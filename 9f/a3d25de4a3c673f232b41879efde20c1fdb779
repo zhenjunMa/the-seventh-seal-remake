@@ -1,0 +1,16 @@
+remake/runtime/web/core/resources/image_regions.mjs
+  h_6487f5ff6d1000 3-5,26
+remake/runtime/web/phaser/rendering/texture_cache.mjs
+  h_6487f5ff6d1000 2,29,34-36,38,72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "9fa3d25de4a3c673f232b41879efde20c1fdb779",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
