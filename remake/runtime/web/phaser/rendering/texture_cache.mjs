@@ -1,5 +1,5 @@
 import {bitmapResident,onBitmapEvicted} from '../../core/resources/bitmap_residency.mjs';
-import {imageRegions} from '../../core/resources/image_regions.mjs';
+import {imageRegions,isHdBitmap,markHdBitmap} from '../../core/resources/image_regions.mjs';
 let serial=0;
 const cutKey=(left,top,width,height)=>`${left},${top},${width},${height}`;
 
@@ -26,14 +26,16 @@ export class TextureCache {
     if(source.width>this.maxSize||source.height>this.maxSize)throw new Error('纹理超过分页上限，请通过区域缓存加载');
     let entry=this.sources.get(source);
     if(entry&&source.gpuRasterRevision!==undefined&&(entry.texture.source[0].width!==source.width||entry.texture.source[0].height!==source.height)){this.remove(entry);entry=null;}
+    const filter=(source.gpuPixelScale??1)>1||isHdBitmap(source)?0:1;
     if(!entry){
       const key=`seal:${++serial}`;
       const texture=source.gpuRasterRevision!==undefined?this.scene.textures.addCanvas(key,source):this.scene.textures.addImage(key,source);
       if(!texture)throw new Error(`Phaser 无法建立纹理：${key}`);
-      texture.setFilter(1); // Phaser.Textures.FilterMode.NEAREST; preserve source pixels.
-      entry={key,texture,source,used:this.frame,revision:source.gpuRasterRevision,frames:new Map(),bytes:source.width*source.height*4};this.sources.set(source,entry);this.entries.add(entry);this.byTexture.set(texture,entry);this.stats.created++;
+      // LINEAR (0) for HD textures; NEAREST (1) preserves original pixel art.
+      texture.setFilter(filter);
+      entry={key,texture,source,filter,used:this.frame,revision:source.gpuRasterRevision,frames:new Map(),bytes:source.width*source.height*4};this.sources.set(source,entry);this.entries.add(entry);this.byTexture.set(texture,entry);this.stats.created++;
       this.stats.uploads++;this.stats.uploaded_bytes+=entry.bytes;
-    }
+    }else if(entry.filter!==filter){entry.texture.setFilter(filter);entry.filter=filter;}
     if(source.gpuRasterRevision!==undefined&&entry.revision!==source.gpuRasterRevision){entry.texture.refresh();entry.revision=source.gpuRasterRevision;this.stats.uploads++;this.stats.uploaded_bytes+=entry.bytes;}
     entry.used=this.frame;return entry;
   }
@@ -67,6 +69,7 @@ export class TextureCache {
       let cuts=this.cuts.get(source);if(!cuts){cuts=new Map();this.cuts.set(source,cuts);}
       const key=cutKey(left,top,w,h);let bitmap=cuts.get(key);
       if(!bitmap){bitmap=document.createElement('canvas');bitmap.width=w;bitmap.height=h;
+        if((source.gpuPixelScale??1)>1||isHdBitmap(source))markHdBitmap(bitmap);
         bitmap.getContext('2d').drawImage(source,left,top,w,h,0,0,w,h);cuts.set(key,bitmap);this.cutOwners.set(bitmap,{cuts,key});}
       return this.region(bitmap,x-left,y-top,width,height,name);
     }

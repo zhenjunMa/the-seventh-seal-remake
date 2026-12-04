@@ -1,5 +1,8 @@
 // Cache geometry only; decoded pixels continue to belong to resource scopes.
 const selections=new WeakMap();
+const hdBitmaps=new WeakSet();
+export const isHdBitmap=bitmap=>Boolean(bitmap&&hdBitmaps.has(bitmap));
+export const markHdBitmap=bitmap=>{if(bitmap)hdBitmaps.add(bitmap);return bitmap;};
 // Logical image coordinates remain stable when pixels move to texture pages.
 export function imageRegions(image,sx=0,sy=0,sw=image.width,sh=image.height){
   const result=[];
@@ -20,6 +23,7 @@ export function imageRegions(image,sx=0,sy=0,sw=image.width,sh=image.height){
     const entry=image.packed?image.pool.pages.get(page):null,bitmap=image.packed?entry?.bitmap:image;
     if(!bitmap)throw new Error('图片所需纹理页尚未驻留');
     if(entry)entry.used=image.pool.clock=(image.pool.clock??0)+1;
+    if(pixelScale>1)hdBitmaps.add(bitmap);
     result.push({bitmap,x:left,y:top,width:right-left,height:bottom-top,
       sx:px+(left-x)*pixelScale,sy:py+(top-y)*pixelScale,pixelScale});
   }
