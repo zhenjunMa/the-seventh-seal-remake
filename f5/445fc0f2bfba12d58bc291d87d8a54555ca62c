@@ -1,0 +1,21 @@
+remake/runtime/tools/export_enemy_content.py
+  s_d9fb7c262accb0::t_cbe85ce7f7b7da 109,120,122,125,333
+remake/runtime/tools/data_recipes/index.json
+  s_d9fb7c262accb0::t_9ab071141e94e9 4198,4206-4207,19986
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "f5445fc0f2bfba12d58bc291d87d8a54555ca62c",
+  "prompts": {},
+  "sessions": {
+    "s_d9fb7c262accb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24075-e240-70a3-a743-9aaebb9dac3c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
