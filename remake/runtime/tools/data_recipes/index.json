@@ -2960,7 +2960,7 @@
     },
     "chapter_map_resources.json": {
       "root": [
-        322434
+        895586
       ],
       "format": {
         "indent": 2,
@@ -2968,12 +2968,12 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "a1824404e8f1b0b70c527b97e0b5560370f4df856e47e1b75e56a56d28491076",
+      "sha256": "0c5b29169597ec732d5e84301442a15f6c16b67afda154754d66b809dd29824f",
       "bytes": 12704442
     },
     "chapter_story.json": {
       "root": [
-        385639
+        895646
       ],
       "format": {
         "indent": 2,
@@ -2981,7 +2981,7 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "a0df81077a848f56e4c63b07e07965a7efd6014374d885f72852af35a93970a4",
+      "sha256": "440535bd65785c76bff888dee98110af41bcc49476c4f518e94009ad1f88bae0",
       "bytes": 66825388
     },
     "combat_rules.json": {
@@ -3012,7 +3012,7 @@
     },
     "dialogue_fonts.json": {
       "root": [
-        392769
+        895312
       ],
       "format": {
         "indent": 2,
@@ -3020,8 +3020,8 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "7fb7f95421aaa9a32788b50959086eafcefce39f9fcd7ca714758ad30ce96405",
-      "bytes": 2240425
+      "sha256": "e7da339b1a9ab7e8ef71a5f0a191836213aa5bd628f1be60f9c88a142579a814",
+      "bytes": 2241364
     },
     "dialogue_ui.json": {
       "root": [
@@ -10149,7 +10149,7 @@
     },
     "maps/silence-a01.json": {
       "root": [
-        613443
+        895782
       ],
       "format": {
         "indent": 2,
@@ -10157,12 +10157,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "b6ba92590db7315ac7dd43bfd2c85b2fdf02fdbd1233abcb4ff8ebd880a8baa5",
+      "sha256": "0113a3e5bea3909d3f179a566fd853736a5d3a324f2323a36760ac1750ac3b31",
       "bytes": 25319
     },
     "maps/silence-a02.json": {
       "root": [
-        613486
+        895783
       ],
       "format": {
         "indent": 2,
@@ -10170,12 +10170,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "f126cedeeae740aa2a04f8eb172ce471324379e39aa8639ffde8a40124cfa9b4",
+      "sha256": "fc7afedf758b14af9f020a3f5c24af492f60f983e6acd89db61da8c6a65741a1",
       "bytes": 30897
     },
     "maps/silence-a03.json": {
       "root": [
-        613528
+        895784
       ],
       "format": {
         "indent": 2,
@@ -10183,12 +10183,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "7a26d01054d06412a25b968f2b67aacb0d00ce14baea94831d75b786c2d67da1",
+      "sha256": "037fc86016e94770632e0604a1cf5d5a04ec077cf0b50526d5ad140e8d76b925",
       "bytes": 30558
     },
     "maps/silence-a04.json": {
       "root": [
-        613560
+        895785
       ],
       "format": {
         "indent": 2,
@@ -10196,12 +10196,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "c22c3396b6218a02bf97f1c3da0cdbe07a2754c7728a0df4759d6c648091603c",
+      "sha256": "bc220a4f6501aaa5d68a03dc6c6c7884353459e29231011711dbd417e78184bc",
       "bytes": 31236
     },
     "maps/silence-a05.json": {
       "root": [
-        613599
+        895786
       ],
       "format": {
         "indent": 2,
@@ -10209,12 +10209,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "aba77fe676933e348fa28c4d8475a562cce68bfaef153fac042850e4f0f18127",
+      "sha256": "a364e914d53f89a993e08421b490a1781ebc13a8acb961520ce599abfc4f82c1",
       "bytes": 30359
     },
     "maps/silence-a06.json": {
       "root": [
-        613629
+        895787
       ],
       "format": {
         "indent": 2,
@@ -10222,12 +10222,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "49d4c865e2c6ff5ba1cc742bbeb2119fb0fe8aad5a301b4853d06c27e31d9d73",
+      "sha256": "6b1a1507aaca3155a1b574a09384be382e63763f4d297977ecd27da982e0ae24",
       "bytes": 30558
     },
     "maps/silence-a07.json": {
       "root": [
-        613668
+        895788
       ],
       "format": {
         "indent": 2,
@@ -10235,12 +10235,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "8b1c57c225f4d5ddc5a15bd36bcf84a8016e3135903e87ba666ca5b90cae93d2",
+      "sha256": "eb7f00fa6275782d68b402c9068bca017ff29a2fb022d349ae3e20897f6cb974",
       "bytes": 30359
     },
     "maps/silence-a08.json": {
       "root": [
-        613708
+        895789
       ],
       "format": {
         "indent": 2,
@@ -10248,12 +10248,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "6bb4cafcd81463d0d64ed0417c8e385b822a6f6794929bf134dc73063f3187d0",
+      "sha256": "67b619312490f70c9d25522f59513478c3088afb477526a39e04952ca4ccc423",
       "bytes": 30697
     },
     "maps/silence-a09.json": {
       "root": [
-        613747
+        895790
       ],
       "format": {
         "indent": 2,
@@ -10261,12 +10261,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "df4cc2ba2e0e37ba66fe4d5ddf69fc45e60b8fe30d431f7aeeb794af52ed14ae",
+      "sha256": "f661f052479a19e3fc2e39f8b24b90736965f50c27bcf16ba1a508d9d27f9249",
       "bytes": 30359
     },
     "maps/silence-a10.json": {
       "root": [
-        613786
+        895791
       ],
       "format": {
         "indent": 2,
@@ -10274,12 +10274,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "732dcbf6dbe2163ea5a92765a5be8b70edca7ff090bb0a51288b659fafd9a34e",
+      "sha256": "4a01120caf7f937ee5310d4c1e0c6679633afdad81fea049c022495ed7f91f1e",
       "bytes": 30359
     },
     "maps/silence-a11.json": {
       "root": [
-        613825
+        895792
       ],
       "format": {
         "indent": 2,
@@ -10287,12 +10287,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "19ee3af1716f1248bfa13554c475d133ca1f9026d96645a98a668a70dc0bcf06",
+      "sha256": "e51ef21101bd2b3093b21b267ca90b7abe213ae83c1cb2fc9ce8fdb919cf3646",
       "bytes": 30359
     },
     "maps/silence-b01.json": {
       "root": [
-        613859
+        895793
       ],
       "format": {
         "indent": 2,
@@ -10300,12 +10300,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "a3a28710d3d53fe2d1f8092502a1412a7ac8a64ad579b97c15f3bf52c041656a",
+      "sha256": "1c1cc3883eff682c4164d5900b5054b4b5db84abe282cb133966f46462c91a62",
       "bytes": 23711
     },
     "maps/silence-b02.json": {
       "root": [
-        613907
+        895794
       ],
       "format": {
         "indent": 2,
@@ -10313,12 +10313,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "f3b6b2121fe777111c2b1193a6fc397ac7901a5f31ffc31f54f7dc65893e830f",
+      "sha256": "6b25fc1fb8b35dc15a0ad3bd902edfc88813ac40f6e677bc10b22643bf807704",
       "bytes": 21112
     },
     "maps/silence-b03.json": {
       "root": [
-        613941
+        895795
       ],
       "format": {
         "indent": 2,
@@ -10326,12 +10326,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "56445b9b7dbd91bb737fd347c919273f3360586454597255ef9f817907d64b09",
+      "sha256": "2c19d482fb327a30f1d2844d14b312dbe0e0140c87d0393c5534c42495964178",
       "bytes": 23651
     },
     "maps/silence-b04.json": {
       "root": [
-        613972
+        895796
       ],
       "format": {
         "indent": 2,
@@ -10339,12 +10339,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "dca677b2edd5a4e7b03f804ef13a032948cd43a89250b2b0326a21d1f07c113b",
+      "sha256": "dfec737ec362ebd5ee1650c0caf75f21b50bfa6486acdd1d435c29f96cbef83b",
       "bytes": 21877
     },
     "maps/silence-b05.json": {
       "root": [
-        614003
+        895797
       ],
       "format": {
         "indent": 2,
@@ -10352,12 +10352,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "612d4be4b2a2158bae7f88ece527b7079e12ea5333decd51a370b56e0351380d",
+      "sha256": "04f33953dd1e5c8b1bc4758742d47fce1633fbf8f8c163a50bd783be2a6fffd7",
       "bytes": 21877
     },
     "maps/silence-b06.json": {
       "root": [
-        614032
+        895798
       ],
       "format": {
         "indent": 2,
@@ -10365,12 +10365,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "6356e7783ca101350f044c9705db9b368026b1d90359f4cd1692cf1a9d4d9a49",
+      "sha256": "578cdcda091d544e1a8e0a627c80a6358bed124d84fc7028e4615ab4641415a6",
       "bytes": 20992
     },
     "maps/silence-b07.json": {
       "root": [
-        614063
+        895799
       ],
       "format": {
         "indent": 2,
@@ -10378,12 +10378,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "57b81814269ea6e31b11a6da07b3a081d2a5fa82deeb73808de6b381295863c9",
+      "sha256": "304543d4180697465d5ca9027ef9ebfbe80793d0beecedab6490f53d49ac81a9",
       "bytes": 21877
     },
     "maps/silence-b08.json": {
       "root": [
-        614092
+        895800
       ],
       "format": {
         "indent": 2,
@@ -10391,12 +10391,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "e17ab69c4ca9cf5bd85c9a721b650e1dcb2e37804c9e6436062d1ad51f681558",
+      "sha256": "52b134762521d3e981989ec3f18179d329d6530d2a2856f5260ea9e15f7d21c1",
       "bytes": 20992
     },
     "maps/silence-b09.json": {
       "root": [
-        614121
+        895801
       ],
       "format": {
         "indent": 2,
@@ -10404,12 +10404,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "b638324c4fc33132fcee83bb411a26d43b712ce84e76d13f9381c291d0226ad7",
+      "sha256": "006a5ed45d68da1da530d0722292ff77dda0eb4356ad5fa4ee9d632b2444121e",
       "bytes": 20992
     },
     "maps/silence-b10.json": {
       "root": [
-        614152
+        895802
       ],
       "format": {
         "indent": 2,
@@ -10417,12 +10417,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "15f8a327e0f70ade64916aed6a4a085385094efc3784772e35d85fb7173aa15e",
+      "sha256": "93e21c3350e4c35cf2dd3e2b85c5ec7dfe35158312808e67aa25eaba748166f4",
       "bytes": 21877
     },
     "maps/silence-b11.json": {
       "root": [
-        614181
+        895803
       ],
       "format": {
         "indent": 2,
@@ -10430,12 +10430,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "bfdf209683c23c5527f3f4b278449a926e477ce3cb49a8863370fb7aac6f7470",
+      "sha256": "cce7cb41f24bb27637d23a128497205b776942a19e2e583d1821d442df7ca3c9",
       "bytes": 20992
     },
     "maps/silence-b12.json": {
       "root": [
-        614210
+        895804
       ],
       "format": {
         "indent": 2,
@@ -10443,12 +10443,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "c1e086d1bf59a76f225190534b7faf82ebccf424845b0765337555036b66ca3b",
+      "sha256": "171c2181277b116d89b72b60327a493e89e1bf3c1e49051363797e45b3b66f31",
       "bytes": 20992
     },
     "maps/silence-b13.json": {
       "root": [
-        614254
+        895805
       ],
       "format": {
         "indent": 2,
@@ -10456,12 +10456,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "18ed4702d1b1922a2e4a59b604e80944b847d2f39872eda781c0bf4fa20cfe76",
+      "sha256": "52120f0556c8a5a1238e23457702cf70a6fc732d76de83461f2ac36725d79dc0",
       "bytes": 26881
     },
     "maps/silence-e01.json": {
       "root": [
-        614295
+        895806
       ],
       "format": {
         "indent": 2,
@@ -10469,12 +10469,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "33975cb170a2c7ce0c145679655df624f48b04dd0e96db02d10f60ba3e753c56",
+      "sha256": "fa1677b9c9937d96f02f8b19714fd4a01a78be13d02ae41e505bf9118a4f30d2",
       "bytes": 26259
     },
     "maps/silence-g01.json": {
       "root": [
-        614330
+        895807
       ],
       "format": {
         "indent": 2,
@@ -10482,12 +10482,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "6ca71870972daad33dc76f33594bc0b63d5e5eaf1a908e4336f5c206afb21758",
+      "sha256": "8864b8c59a641685d527b7b259364c5581de39315048ad62613ca4cc23f6cbf2",
       "bytes": 23611
     },
     "maps/silence-k01.json": {
       "root": [
-        614364
+        895808
       ],
       "format": {
         "indent": 2,
@@ -10495,12 +10495,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "c5558faa3c860dd001025fa5880589e406d9d38d66fe657b043def679819e5bc",
+      "sha256": "e7a0a9e961f7062f41c7abb36426454cc700c4c4ba9361fb0f7e30ef8f9923d2",
       "bytes": 26666
     },
     "maps/silence-k02.json": {
       "root": [
-        614398
+        895809
       ],
       "format": {
         "indent": 2,
@@ -10508,12 +10508,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "c178685d72bd4d5abfb4ce97e55ca0a6a63bf5fbeef2e987c830abf92730b3f9",
+      "sha256": "f3b6aa1683435a848a5d6391d05faea263d6897a6999cf07ccfb92a8652c7099",
       "bytes": 24672
     },
     "maps/silence-k03.json": {
       "root": [
-        614432
+        895810
       ],
       "format": {
         "indent": 2,
@@ -10521,12 +10521,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "15d759850ea08fc0fa1968a470b92bf47c68330476e64bb193875e2e936bcd87",
+      "sha256": "096cf8d7df6afc50eb5d5c3a4525ebfd5f611bd8c2c5471346aec8929fe389da",
       "bytes": 23974
     },
     "maps/silence-k04.json": {
       "root": [
-        614466
+        895811
       ],
       "format": {
         "indent": 2,
@@ -10534,12 +10534,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "9a0fbe97dc6a6886c32d5e3469d8154c323220801b74270c0cf2928e23a8980f",
+      "sha256": "035b25735ad512e5288cca69770b0fce20daadd7eb1876df8cc1f7fbde14f5fb",
       "bytes": 23974
     },
     "maps/silence-k05.json": {
       "root": [
-        614500
+        895812
       ],
       "format": {
         "indent": 2,
@@ -10547,12 +10547,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "81ede92c3e1c2ad432e4493ee951e5a34e3db5ab9f5c2356724f5df34d7cc7bc",
+      "sha256": "fdd647af3d30b9291bd82d6d2f5e905789b9906aaaba98d88eebbf0ae27f1570",
       "bytes": 24672
     },
     "maps/silence-k06.json": {
       "root": [
-        614534
+        895813
       ],
       "format": {
         "indent": 2,
@@ -10560,12 +10560,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "3c45a95cb862c727d294228aa20157ab5289ddca8c0fa043f6729604441ca5e4",
+      "sha256": "ecfd5bc5e239fb1ffefb82f8edb88b76ab443ffa81823ee89263ff225aaed962",
       "bytes": 23974
     },
     "maps/silence-k07.json": {
       "root": [
-        614568
+        895814
       ],
       "format": {
         "indent": 2,
@@ -10573,12 +10573,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "ac0b5c10aa8d3ba8248ce7076e37518f1e8ce335ec57d94bbc7900fccd2dfaf9",
+      "sha256": "496b09622072b34ee8a5021e9e9e9da1c6721412931ece509e0c405b1ad05174",
       "bytes": 23974
     },
     "maps/silence-k08.json": {
       "root": [
-        614602
+        895815
       ],
       "format": {
         "indent": 2,
@@ -10586,12 +10586,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "b0360bf4b0ee26dce0f39a95a98c7f7c3161fba921ba329a5920a2e0ff113f35",
+      "sha256": "99d21af93c7bdcfab129affc68cffc298014ed718a2035eb8cccc71eb78671ee",
       "bytes": 23974
     },
     "maps/silence-k09.json": {
       "root": [
-        614636
+        895816
       ],
       "format": {
         "indent": 2,
@@ -10599,12 +10599,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "4cdca69e873d344c796a855bd7bd47b43a441f141f6fb0b827d4cc22cf101f2f",
+      "sha256": "b63829a6b6ba0cf02b89cfcb6e6ef568ab54f58fd61703359a6d90e0c388459e",
       "bytes": 23974
     },
     "maps/silence-k10.json": {
       "root": [
-        614670
+        895817
       ],
       "format": {
         "indent": 2,
@@ -10612,12 +10612,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "f0209d9a605b4abd246e6441a13a183cb32f0b299d015b9e96c3db58614437ba",
+      "sha256": "577cac6c5871b6d730a5c6c274a100eaf085108027a48b469dee0c3c38388337",
       "bytes": 23974
     },
     "maps/silence-k11.json": {
       "root": [
-        614704
+        895818
       ],
       "format": {
         "indent": 2,
@@ -10625,12 +10625,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "411b7c21890d4ff04adea7ce1e8e4d6e188974c5c912b9c82c490e8152b1ddc2",
+      "sha256": "df3ba7b6ca95f610d902c01303454494a956879cc64c16d6d0a8f190f5e048f8",
       "bytes": 23974
     },
     "maps/silence-k12.json": {
       "root": [
-        614738
+        895819
       ],
       "format": {
         "indent": 2,
@@ -10638,12 +10638,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "63b43caf7c3902861578ebc4601ad8d76a7aa2e56dc11fe94d617b32abf0c087",
+      "sha256": "ba65d8ce8a604a364a9a793dabded6c44150a8e3bcb420e464d152b3b3df430d",
       "bytes": 23974
     },
     "maps/silence-l01.json": {
       "root": [
-        614772
+        895820
       ],
       "format": {
         "indent": 2,
@@ -10651,12 +10651,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "b597f9396bb1d063a372129b70398ba245158af1320dccc23f71389cd752d812",
+      "sha256": "69aa024c97ce5574a159e5d6a29b91dd37dbf55c28cdfd8f66281e4e55bb15f1",
       "bytes": 23994
     },
     "maps/silence-l02.json": {
       "root": [
-        614806
+        895821
       ],
       "format": {
         "indent": 2,
@@ -10664,12 +10664,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "9a2c73ef3961f0a39ee4a0f4101a48b34d9c1524e52a2b5ce39ee8c85d2d85aa",
+      "sha256": "01a5f524e44cf40804f5c793b895cf67fd2005782b40e57933bc9050f457eac7",
       "bytes": 23994
     },
     "maps/silence-l03.json": {
       "root": [
-        614840
+        895822
       ],
       "format": {
         "indent": 2,
@@ -10677,12 +10677,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "d638b70ebf503e61857e1786fe29a14f28e986cf2d3e2707d09c4147f8c29cab",
+      "sha256": "16a9bc113a722dbd76e7272b467c697360f7d83c98f1b015cddd8cafd8bf0226",
       "bytes": 23994
     },
     "maps/silence-l04.json": {
       "root": [
-        614874
+        895823
       ],
       "format": {
         "indent": 2,
@@ -10690,12 +10690,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "5845ddc815e9c4c2b6b23e2679ec784d73c636c95209619ae395e64e900441eb",
+      "sha256": "4e412a32f2888a807eea4b5ec5a33a5cd784fe5e6dbc036b13cb851c02890e9e",
       "bytes": 23994
     },
     "maps/silence-l05.json": {
       "root": [
-        614908
+        895824
       ],
       "format": {
         "indent": 2,
@@ -10703,12 +10703,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "411a7455ff28507862fb3760dec430664f88fd2389e3fc5a1dba20df1630663a",
+      "sha256": "ed7406249ba831b36323cf7b658233d251edeff3c4f702967247a51ef31fd2dc",
       "bytes": 23994
     },
     "maps/silence-l06.json": {
       "root": [
-        614942
+        895825
       ],
       "format": {
         "indent": 2,
@@ -10716,12 +10716,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "3d481be8fc34252888c5a1d5181f5bbe46f1f38d86e30b56f4ba8eb1c1c8d3ed",
+      "sha256": "b3d2998d3f5b49fff639d61ab2960020059a498b89936c6915cc2f14e05c8ecc",
       "bytes": 23994
     },
     "maps/silence-l07.json": {
       "root": [
-        614976
+        895826
       ],
       "format": {
         "indent": 2,
@@ -10729,12 +10729,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "4b401bf44cb8c07845aadab3d6717db82081e65b3c326671de36ad8fa62c340a",
+      "sha256": "6b7bc090ac0b45d019ad1921ac8694e2d29c2937f14b827c9e893487ad73567b",
       "bytes": 23994
     },
     "maps/silence-l08.json": {
       "root": [
-        615010
+        895827
       ],
       "format": {
         "indent": 2,
@@ -10742,12 +10742,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "66bc2be4fd03388a2ab6bbf0447f6ac5dda9cade785e06f2541f51408b01f77f",
+      "sha256": "6bd5ed645a03516682054f7bb2c64d59cc09a7a329d63ec8866e6db1182a58ec",
       "bytes": 23994
     },
     "maps/silence-l09.json": {
       "root": [
-        615044
+        895828
       ],
       "format": {
         "indent": 2,
@@ -10755,12 +10755,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "7eaabd24d73bf8ff1d8a46a91c5ae1df358efdf4df9a59bdd01a6fdb7b11b27a",
+      "sha256": "ca0dfcd2a30577ab49579d5e50f5e482a959d8d99231024c3f0006e31d608a46",
       "bytes": 23994
     },
     "maps/silence-l10.json": {
       "root": [
-        615078
+        895829
       ],
       "format": {
         "indent": 2,
@@ -10768,12 +10768,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "b4d4895364e8a8c0278a3c91b4929a03281c160f19264a0f1b87a315f2cbdc71",
+      "sha256": "215d932991b37d92fd26f63d6a3ecfce0e94f9e1c116ccaa35fb684a374e53ae",
       "bytes": 23994
     },
     "maps/silence-l11.json": {
       "root": [
-        615112
+        895830
       ],
       "format": {
         "indent": 2,
@@ -10781,12 +10781,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "c37ef3a7dd54a3afe0fc7eb5f641e0d0b26f7b3671f141015f7cb69b1ae0c739",
+      "sha256": "a727c87c900227dde33a2ff6e4d82042db3a80bea81de456a87873aa6438b177",
       "bytes": 23994
     },
     "maps/silence-l12.json": {
       "root": [
-        615146
+        895831
       ],
       "format": {
         "indent": 2,
@@ -10794,12 +10794,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "6c7e2bae3ea37eb29f35e86bedeb646cfec01c89071dc24996991f946b87f296",
+      "sha256": "75c9978810afd365d3e23155b2ad526bc07250ffc57945178dabc73a39c8e360",
       "bytes": 23994
     },
     "maps/silence-m01.json": {
       "root": [
-        615181
+        895832
       ],
       "format": {
         "indent": 2,
@@ -10807,12 +10807,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "44fc5615d79d0050159f291fcf5c992688a22d6894bd455059e166c338a81ee5",
+      "sha256": "87e4d0fb5f9bc20f1cdab818ebe6a3ff9c92a7aef42c6050680e1ffc91871a22",
       "bytes": 24219
     },
     "maps/silence-n01.json": {
       "root": [
-        615215
+        895833
       ],
       "format": {
         "indent": 2,
@@ -10820,12 +10820,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "bc77665680c87f3b3e9a07851fc203a6f61d0a84415af42e3274668cee30704c",
+      "sha256": "0e4f5f9b2e3a276bdaad946ae150b056c7f0c47f8a1be4a0a733beee6ad8aa72",
       "bytes": 23947
     },
     "maps/silence-s01.json": {
       "root": [
-        615268
+        895834
       ],
       "format": {
         "indent": 2,
@@ -10833,7 +10833,7 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "6c5319dbff36c2b448f2ebe56bc13befd36375cd91e20c0376b4b25cbf7436ef",
+      "sha256": "1e5714a105a71db0146e1f3ecc4efee93a4efa2aa1ec491f5b830779db76f7d0",
       "bytes": 33988
     },
     "maps/wing-a01-a.json": {
@@ -12450,7 +12450,7 @@
     },
     "story/index.json": {
       "root": [
-        696060
+        895781
       ],
       "format": {
         "indent": 2,
@@ -12458,7 +12458,7 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "42b87cd0f08ebd9a458235d427e5460f43f9e51e39f474d9caefc2c46ffa4a75",
+      "sha256": "fed30162ba311a223745ef08fc780b3efadc50d9ec35c07efeb20e262eccb198",
       "bytes": 89167
     },
     "story/maps/elf-forest-a.json": {
@@ -18014,7 +18014,7 @@
     },
     "story/maps/silence-a01.json": {
       "root": [
-        684863
+        895835
       ],
       "format": {
         "indent": 2,
@@ -18022,12 +18022,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "9eef1951b2c25634c0719df9c2faf34111939e044b2d76522fddbf9a29500d82",
+      "sha256": "5dca4687f19195f34d02b3fca053ed4ddde3d36a9bbc6ad360c39fe869ac6bc1",
       "bytes": 20951
     },
     "story/maps/silence-a02.json": {
       "root": [
-        684931
+        895837
       ],
       "format": {
         "indent": 2,
@@ -18035,12 +18035,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "9761000c015128e3793b76a6db38fc7cb2623a36b415068de8ae2f1aee8a0fee",
+      "sha256": "8169fe6cd602318eb55cfff4f984bdcec6709afbc633c07fd818ee789d04accd",
       "bytes": 61226
     },
     "story/maps/silence-a03.json": {
       "root": [
-        684992
+        895839
       ],
       "format": {
         "indent": 2,
@@ -18048,12 +18048,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "ec4144e108d179bbb1ca9da5bf52eac241fdcaf9dcd179521bd56ddf4a1839f9",
+      "sha256": "ccc4441df3a90de79a70f673c90f182255b62aaf42397abc4b299a5729df35ad",
       "bytes": 58825
     },
     "story/maps/silence-a04.json": {
       "root": [
-        685053
+        895841
       ],
       "format": {
         "indent": 2,
@@ -18061,12 +18061,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "0f51feb3907e3779d949b3568b9fe2fcd0307cfbe3cf9ec135f1ba9a7a742e6d",
+      "sha256": "fb5d31bbf46cc0ba79a8b8bcb1947df92b232060dda68c71cda576f58496779e",
       "bytes": 59149
     },
     "story/maps/silence-a05.json": {
       "root": [
-        685055
+        895842
       ],
       "format": {
         "indent": 2,
@@ -18074,12 +18074,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "2bdc9f2f42423259be32a162a9b9c4933bad3060b1abccefd41812aa34365f83",
+      "sha256": "1145d8852a8aa9c59dc3094c021d37a25f0e7d8b7536f3296815c6b392345c67",
       "bytes": 26485
     },
     "story/maps/silence-a06.json": {
       "root": [
-        685116
+        895844
       ],
       "format": {
         "indent": 2,
@@ -18087,12 +18087,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "26721757dbd7acd7fc052b6f073892e634e4835e1ddea49f090575a9481c4015",
+      "sha256": "a61b7e3f01f2504c191c5631e954a82d5e734b022eb87a05da685c5bb900a5da",
       "bytes": 58797
     },
     "story/maps/silence-a07.json": {
       "root": [
-        685118
+        895845
       ],
       "format": {
         "indent": 2,
@@ -18100,12 +18100,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "7ea893c34c1a50b93d93ae0541f633ec56d5cb6f595f38e45614caec030c5928",
+      "sha256": "b6eb501ee3348c4548d22f7caed9725408e2cfe62c5af06aabd14fff1cdba649",
       "bytes": 26485
     },
     "story/maps/silence-a08.json": {
       "root": [
-        685120
+        895846
       ],
       "format": {
         "indent": 2,
@@ -18113,12 +18113,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "8caaed7aa10851ac9f3a05a5612c712ffbca42f4304ff010b60654706199cf79",
+      "sha256": "8b29c6dd75cde9831fd25e4fc9510c13d25b9d89fc008bed933a5d4d3614be89",
       "bytes": 26647
     },
     "story/maps/silence-a09.json": {
       "root": [
-        685122
+        895847
       ],
       "format": {
         "indent": 2,
@@ -18126,12 +18126,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "dd455dbfda20e2e7b7e2aff30b364a760f95fca47389b59c9de9559a308b871f",
+      "sha256": "1f6dca4889c71ca219e14e5d32aa734a7ff4f4a75398dc436155a2dee6ffeccc",
       "bytes": 26485
     },
     "story/maps/silence-a10.json": {
       "root": [
-        685124
+        895848
       ],
       "format": {
         "indent": 2,
@@ -18139,12 +18139,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "475bb5328c191a25cce97f85b3fece52018494b128ab0f80bf50c3e2736c11bb",
+      "sha256": "604693de8391f9abd33a73deaad67273991a3804d56ce708a3157e594b939fe0",
       "bytes": 26483
     },
     "story/maps/silence-a11.json": {
       "root": [
-        685126
+        895849
       ],
       "format": {
         "indent": 2,
@@ -18152,12 +18152,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "7827f07c5f02e5129b863f8f9208655a6c902d51d15ba8bdc7ce205cf036d200",
+      "sha256": "459be7a52d994c23a092e8154b61a1b568c90ef0e893a687636df6d6f9d657b3",
       "bytes": 26485
     },
     "story/maps/silence-b01.json": {
       "root": [
-        685128
+        895850
       ],
       "format": {
         "indent": 2,
@@ -18165,12 +18165,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "38704861396ba7e3eccf225e840367fededc5b351a37ff3521023c83f411fe5e",
+      "sha256": "38679d02bb5c1f2fa74c811fc185722007cd015a0f12f1b1de0ab4ec321afe6c",
       "bytes": 40792
     },
     "story/maps/silence-b02.json": {
       "root": [
-        685130
+        895851
       ],
       "format": {
         "indent": 2,
@@ -18178,12 +18178,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "1f3d81aabb8277b66b129f0eddbb35612050f183550da03f98c4d929b262aeb6",
+      "sha256": "3a645fc2162ddea98873460d024e42a2664d5da4316a38b0d7b618c111d59437",
       "bytes": 16875
     },
     "story/maps/silence-b03.json": {
       "root": [
-        685132
+        895852
       ],
       "format": {
         "indent": 2,
@@ -18191,12 +18191,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "79636ce2e3dfb3daf7bf6058c291b48f706246298de50e1de92aca4f87d92a67",
+      "sha256": "62d6cc25e1f4f48f767befe1be55e2787cce5761c0b8bd8acb6e8168bcb675cd",
       "bytes": 40792
     },
     "story/maps/silence-b04.json": {
       "root": [
-        685134
+        895853
       ],
       "format": {
         "indent": 2,
@@ -18204,12 +18204,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "85445c2d4805ee3d550c8872b7e867a9e41e0f11ce5abc78e40a54cff5fb6085",
+      "sha256": "3e9218688199b157ba154eab770afa222217315f8efb325ad649c3a1f9b6fea8",
       "bytes": 23983
     },
     "story/maps/silence-b05.json": {
       "root": [
-        685136
+        895854
       ],
       "format": {
         "indent": 2,
@@ -18217,12 +18217,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "9d000a467af3521b8fbf0a6fab645cfd2de6b7a1b4c64141c4b254a992a6ee37",
+      "sha256": "986d916d986c43e0400e3c6ca85b09d5ff165c8784c82530d1b16315d3049441",
       "bytes": 23983
     },
     "story/maps/silence-b06.json": {
       "root": [
-        685138
+        895855
       ],
       "format": {
         "indent": 2,
@@ -18230,12 +18230,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "5eb615ca297f9b609975cf6445ec61cbcb6ca367b49d941994dbe2dcfb60597e",
+      "sha256": "6d362a5ea3f4097cee2cc5d11fd77828605a95c6d7f0ca67cd00e33ec0e2ecd1",
       "bytes": 16875
     },
     "story/maps/silence-b07.json": {
       "root": [
-        685140
+        895856
       ],
       "format": {
         "indent": 2,
@@ -18243,12 +18243,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "53a9620a0d3166dca3bd2506cbaa85027cdbe4d492f4284b792bcca90864809e",
+      "sha256": "ddb963e203212965541f0cedf16ff7939f5c62dbdf6c7690e23ccd9600b4d7a9",
       "bytes": 23983
     },
     "story/maps/silence-b08.json": {
       "root": [
-        685142
+        895857
       ],
       "format": {
         "indent": 2,
@@ -18256,12 +18256,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "d76df33aeb9fdc232ba77fa5f39c0282a90d9012ac152ca8e315852dc31ff777",
+      "sha256": "a6c33afbf7bf356634c35bb10d28ab307653422422dd6614f0dfac0662223406",
       "bytes": 16875
     },
     "story/maps/silence-b09.json": {
       "root": [
-        685144
+        895858
       ],
       "format": {
         "indent": 2,
@@ -18269,12 +18269,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "cc8eaaeafa2e33a959c22fa21828e9516309e64d7a4c47d277557c5cbfb4b7e5",
+      "sha256": "666476f4784eecefeb19fd292837d49c3375559315b32750dad03b11fbff6766",
       "bytes": 16875
     },
     "story/maps/silence-b10.json": {
       "root": [
-        685146
+        895859
       ],
       "format": {
         "indent": 2,
@@ -18282,12 +18282,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "f1198169b4e1bff45e7d52e6195dcb22824055f4a0a35c9fd4f17af083304758",
+      "sha256": "7d8406d38c10b3598c8ff01dedf08bb311d0ddfc7b92e9be8c96b736f29e9b0a",
       "bytes": 23983
     },
     "story/maps/silence-b11.json": {
       "root": [
-        685148
+        895860
       ],
       "format": {
         "indent": 2,
@@ -18295,12 +18295,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "5a95b436b9d4d4af40f01f45d2bafb078aed600077d344f175cf6c7e8d162c33",
+      "sha256": "64702a125626578da73a4c9732cc9332edcfbccb076ef237a4359ab59a401a21",
       "bytes": 16875
     },
     "story/maps/silence-b12.json": {
       "root": [
-        685150
+        895861
       ],
       "format": {
         "indent": 2,
@@ -18308,12 +18308,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "e83843ea93851e9b624dac087798c0b57cd30d52d66c578690dc346d291d091b",
+      "sha256": "0a693a6681708f7202e71b8b60b898d705a175b18e97043128039dbf64bb2b74",
       "bytes": 16875
     },
     "story/maps/silence-b13.json": {
       "root": [
-        685169
+        895863
       ],
       "format": {
         "indent": 2,
@@ -18321,12 +18321,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "94ad3a1638fe112d61e5de6d8f709b259764ced74f30b9c3d1632ca14a4fdc0c",
+      "sha256": "b84c5c3d95c7ac7588cdb3c9bfe8617e3fd9938ab4ce9cd2ab3c4f50ae1e5298",
       "bytes": 32051
     },
     "story/maps/silence-e01.json": {
       "root": [
-        685172
+        895865
       ],
       "format": {
         "indent": 2,
@@ -18334,12 +18334,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "b31bc9dc8b7cffec3ac83b54262eed77753ee39d234736ae63aa88d0c798ba3e",
+      "sha256": "b9e62db068512bbaae610b4983879dbdb9d6b42cc7441accfffc55a65a0a0279",
       "bytes": 21674
     },
     "story/maps/silence-g01.json": {
       "root": [
-        685174
+        895866
       ],
       "format": {
         "indent": 2,
@@ -18347,12 +18347,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "78b5dc4899d061dbe2b8dd4cbb375e5e2559e6c42ca4abda9d0563c79e1bd372",
+      "sha256": "a8cb0ce00cc709538ca2489af037d7a915b8eadd85a31801ae2aac3febefeece",
       "bytes": 18962
     },
     "story/maps/silence-k01.json": {
       "root": [
-        685176
+        895867
       ],
       "format": {
         "indent": 2,
@@ -18360,12 +18360,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "3c4ec610f0f0b579005324b65f935bfec9224d3200489bd20b0c653f234dd3e1",
+      "sha256": "4cd73bf55de457086d87e8953fdafe6de39cf8c61c183adba4123cf8e05c38c6",
       "bytes": 23529
     },
     "story/maps/silence-k02.json": {
       "root": [
-        685178
+        895868
       ],
       "format": {
         "indent": 2,
@@ -18373,12 +18373,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "01a66f8e92e69f4b639f2d195f745d0746aa2f7e70d6b656b46367563ffc812b",
+      "sha256": "f662c506fae88ab203d852fe8d9233aa94610b0cf0f0d1de4ff29705be7f6218",
       "bytes": 19777
     },
     "story/maps/silence-k03.json": {
       "root": [
-        685180
+        895869
       ],
       "format": {
         "indent": 2,
@@ -18386,12 +18386,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "c7a4b509adc1ba4079530b7504f6bf09de8552c72aa6d3477bf35b31e0d9b72a",
+      "sha256": "323932a3ef91d8cfc0eade84a2563b990545053dfb51301717d548d598ed58ea",
       "bytes": 19807
     },
     "story/maps/silence-k04.json": {
       "root": [
-        685182
+        895870
       ],
       "format": {
         "indent": 2,
@@ -18399,12 +18399,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "f8c5c9a8465908417c51808d7929d7fcfa9bd34b9d11b01faffd0e4580e21893",
+      "sha256": "639b67d1ad4e17d1c2c881b752962de2f7a9571071353b9dfae799cbd962e974",
       "bytes": 19807
     },
     "story/maps/silence-k05.json": {
       "root": [
-        685184
+        895871
       ],
       "format": {
         "indent": 2,
@@ -18412,12 +18412,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "b62007895ead95bcb0c17352c70004e6a2e1ed60b6b228ef07278c0776259433",
+      "sha256": "5436e5534c8d6bfc26bf6675f4c205dba99944d9fffac605c7d62579108dc508",
       "bytes": 19777
     },
     "story/maps/silence-k06.json": {
       "root": [
-        685186
+        895872
       ],
       "format": {
         "indent": 2,
@@ -18425,12 +18425,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "b251fa2fe5d4772ee3df6ff79c05d4025e467ac0ab48a4da016a7cbbd1494a40",
+      "sha256": "da1d39fe48a5210ac3b7faff5381324325e52010f0c36a693d695789e4abcf5f",
       "bytes": 19807
     },
     "story/maps/silence-k07.json": {
       "root": [
-        685188
+        895873
       ],
       "format": {
         "indent": 2,
@@ -18438,12 +18438,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "70af66c354f2285d2d587ddd905c5885b3178fe63383a1138f7a45833a07c8b2",
+      "sha256": "7bf48e1af6f4840bae64e95ca9940b1e8999de48826ce49ba14ba346d1bf8608",
       "bytes": 19807
     },
     "story/maps/silence-k08.json": {
       "root": [
-        685190
+        895874
       ],
       "format": {
         "indent": 2,
@@ -18451,12 +18451,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "fe7f8e64790bd03a9d0e897696d179aafdaaaaac3113d4793e5d8e957bb7bd36",
+      "sha256": "70b6147cc21aa9b357e64989de6abbff7943f98f463f9eec58aebfc327460884",
       "bytes": 19807
     },
     "story/maps/silence-k09.json": {
       "root": [
-        685192
+        895875
       ],
       "format": {
         "indent": 2,
@@ -18464,12 +18464,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "90571231a83390cfceb2ea042fea6996374b5149f48ef24a09e1f9948cc0bcc4",
+      "sha256": "776306fe74fcfec53a02f858a8f724f4e858e2b7478f33656910689dd333d3fe",
       "bytes": 19807
     },
     "story/maps/silence-k10.json": {
       "root": [
-        685194
+        895876
       ],
       "format": {
         "indent": 2,
@@ -18477,12 +18477,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "507b1b6300c27bcf9aa690ec9b06cf93944e80bc33004a265ea3de2a0b0b838d",
+      "sha256": "46f3acde9d8e3982693a0c78d5d09423a6083b2670c664dd5a4db38c39964094",
       "bytes": 19807
     },
     "story/maps/silence-k11.json": {
       "root": [
-        685196
+        895877
       ],
       "format": {
         "indent": 2,
@@ -18490,12 +18490,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "7e0cd4d75336b30abe4de6c1e4b9a372d66c674fbafb99d781ef13c50e880d87",
+      "sha256": "421b03e1e6e44962fd996adfaf6712f93b47aacc48b84b68e0d1c05a38e24f80",
       "bytes": 19807
     },
     "story/maps/silence-k12.json": {
       "root": [
-        685198
+        895878
       ],
       "format": {
         "indent": 2,
@@ -18503,12 +18503,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "f43c4bfb76740fd0b5d81194026b0361fff52878de98336cbd572772d075aead",
+      "sha256": "ea8356fbe122cf46b0ca71f8a9a586060b899eb19761ead896b1f41c3d9d1fce",
       "bytes": 19807
     },
     "story/maps/silence-l01.json": {
       "root": [
-        685200
+        895879
       ],
       "format": {
         "indent": 2,
@@ -18516,12 +18516,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "08e6cc454d3875e8a861f0b2188510da29281ce49a9b5e20e7f7587b491ea761",
+      "sha256": "13536a4d6eb54606356fb342848b811ef3b164ab5e3080155ebc2c402a0a6b2d",
       "bytes": 19807
     },
     "story/maps/silence-l02.json": {
       "root": [
-        685202
+        895880
       ],
       "format": {
         "indent": 2,
@@ -18529,12 +18529,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "f18a8d0178f127b3da2b3ad02ce74f83f339d4eb2756ba4e0d136a7404e5ef46",
+      "sha256": "6e7a320776a1ed14b5336269922f4afb38c1247473e66e79c713c970ae6daccb",
       "bytes": 19807
     },
     "story/maps/silence-l03.json": {
       "root": [
-        685204
+        895881
       ],
       "format": {
         "indent": 2,
@@ -18542,12 +18542,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "145c1f0a0e390a1c213dd7f2a073db6820fbd713ab790922077c801cb651ed2a",
+      "sha256": "9392937a866dfb533f3a666f3b5cb99e88c1b55f4ccb03e52d6be00fc6c8b89f",
       "bytes": 19807
     },
     "story/maps/silence-l04.json": {
       "root": [
-        685206
+        895882
       ],
       "format": {
         "indent": 2,
@@ -18555,12 +18555,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "0b8ce7fe589becc40fab4d3915ebf7788ebcbf042a52c1a3894ca69b40396e23",
+      "sha256": "ca47ec966a529d6c283d3058564cba7953bb5da451915b6cbf9432246d5d79bf",
       "bytes": 19807
     },
     "story/maps/silence-l05.json": {
       "root": [
-        685208
+        895883
       ],
       "format": {
         "indent": 2,
@@ -18568,12 +18568,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "e0ef5c146a75be2641d0e8fd3580df36aad56a559b419148a029ea93ff50d128",
+      "sha256": "9c591fb9fde331820bafb49e3288a30296cd15e4fb4fd10e57540d191dd42d4d",
       "bytes": 19807
     },
     "story/maps/silence-l06.json": {
       "root": [
-        685210
+        895884
       ],
       "format": {
         "indent": 2,
@@ -18581,12 +18581,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "142fb05cf609eeb1de122fe356e14fe11e1b6faf87304ef56301b4c68b4dab1e",
+      "sha256": "b2beb5a91c3ca2b236c1bc3a93dd5b1c7faf435fee81daf53c3ab4a5e5123fc6",
       "bytes": 19807
     },
     "story/maps/silence-l07.json": {
       "root": [
-        685212
+        895885
       ],
       "format": {
         "indent": 2,
@@ -18594,12 +18594,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "d249911854333c8a393cc49b34ce6b3ab9d3108f5463e5eae5f9de325ef0f088",
+      "sha256": "7ba13a4a2c7f45d211e5745ff6689feef4151521e572ffe5f8ddd126abdcf0d5",
       "bytes": 19807
     },
     "story/maps/silence-l08.json": {
       "root": [
-        685214
+        895886
       ],
       "format": {
         "indent": 2,
@@ -18607,12 +18607,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "fe2e5f1b3c1d701cc7aa840fe8b78e093e23263773e07120dcba9a2b23aae9a7",
+      "sha256": "06cb16678fe3d8b2dcf93ab17b3120c2414fccc8a81a65945730fe7916343ce2",
       "bytes": 19807
     },
     "story/maps/silence-l09.json": {
       "root": [
-        685216
+        895887
       ],
       "format": {
         "indent": 2,
@@ -18620,12 +18620,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "21d70c6b38ec8a23bd8f803a163dc01e68eafed48822cfbc848e27dc483a2380",
+      "sha256": "b61122e886e3f8169d3fe4f2231e68a9d6d1640b5ae73b3488135f9325d9e045",
       "bytes": 19807
     },
     "story/maps/silence-l10.json": {
       "root": [
-        685218
+        895888
       ],
       "format": {
         "indent": 2,
@@ -18633,12 +18633,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "82287c02a316b10ecab1b4c97c48e5c8ab283898926a081868c8e93068135b4a",
+      "sha256": "0069e385a16de6000c0eedda9b36ae959ce8a0fe102c43c36d43f78dd806696a",
       "bytes": 19807
     },
     "story/maps/silence-l11.json": {
       "root": [
-        685220
+        895889
       ],
       "format": {
         "indent": 2,
@@ -18646,12 +18646,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "323b355346466867cd2d238183793573f2a06aad668118b1a9728101f6661343",
+      "sha256": "14273d218652d384e4dced42cbabe00e1d202ddde7e424052ce0ccbeaa00e235",
       "bytes": 19807
     },
     "story/maps/silence-l12.json": {
       "root": [
-        685222
+        895890
       ],
       "format": {
         "indent": 2,
@@ -18659,12 +18659,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "761cf38a3d476b3895c95d9b247d18bd31bacf32ca9308f66d1f17b388480d1a",
+      "sha256": "8887205e17a319d140c56442c37a8cc37e0fd8eaf1278315a19fd2c35a12df9b",
       "bytes": 19807
     },
     "story/maps/silence-m01.json": {
       "root": [
-        685224
+        895891
       ],
       "format": {
         "indent": 2,
@@ -18672,12 +18672,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "a313468dfdf9dee11c9a9b2953f242ffaf7726c23a6ed1500e855711b59aa0ff",
+      "sha256": "3fa747665bda2bac0edf07f13263d6d6286c4ab369ac76f7ca84609ac54532eb",
       "bytes": 19922
     },
     "story/maps/silence-n01.json": {
       "root": [
-        685226
+        895892
       ],
       "format": {
         "indent": 2,
@@ -18685,12 +18685,12 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "f42da875889c235c1e8c2ac10199292cccc801c3cc97f5c420831f4882fc3e18",
+      "sha256": "6ddc5a9fa20ed644ff5dce125e2cee9eb2b311b440452a6d7aefcdf31e2c5e09",
       "bytes": 19760
     },
     "story/maps/silence-s01.json": {
       "root": [
-        685229
+        895894
       ],
       "format": {
         "indent": 2,
@@ -18698,7 +18698,7 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "0b83c9e67fe3143e19c0092f23bed754d398e11c9034b74a46a084f12ec022a5",
+      "sha256": "8bacde02ac0836cd1e576715c056f28bff32384d4c77d4e6d6a1d71b81a7a210",
       "bytes": 30007
     },
     "story/maps/wing-a01-a.json": {
@@ -19983,6 +19983,6 @@
     "0106": "8a4a95235ec6e32eec3451ff860e75afdbc7375c771d984faca84d4b2d9b7c4f",
     "0107": "d268b9a1ec7ab7aeb78121bc42d0c8b0ff63d8c0a509378b06cd4ea53cca74d6",
     "0108": "a7acffcf9f66e3379f6ccbbbd95542e46a5e66cd0fcfde64f7d89806fde03fac",
-    "0109": "2e898518558d9e306697bcd6429540d7adbfca4f56a8c88b0ffc4fce4c1e0e2a"
+    "0109": "64fc3849114c1a8f49b48a79ec66ab77fcdfce9e5bc54ae9b98f57efd2f89594"
   }
 }

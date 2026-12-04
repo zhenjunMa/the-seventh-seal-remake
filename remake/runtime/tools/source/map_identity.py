@@ -21,3 +21,9 @@ def native_map_id_from_filename(value):
         return None
     ident = value[:-4].upper()
     return ident if is_native_map_id(ident) else None
+
+
+def map_display_name(map_id, source_name):
+    if map_id.startswith('SILENCE-') and source_name == '沈寂之梦':
+        return '沉寂之梦'
+    return source_name

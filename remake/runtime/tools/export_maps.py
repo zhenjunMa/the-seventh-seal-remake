@@ -22,6 +22,7 @@ sys.path.insert(0, str(SOURCE_TOOLS))
 from incremental import resource, recipe_hash, write_json as incremental_json, save_png
 from source.dgp import DGP, DGPError, u32
 from source.map_data import MapBackground
+from source.map_identity import map_display_name
 from source.map_objects import MapObjects
 from PIL import Image
 
@@ -288,7 +289,7 @@ def _export_map(map_id: str, parsed: dict, output_files: dict) -> dict:
     # alongside display text; the name never selects a resource or transition.
     name_bytes = bg.data[0x1C:0x7C].split(b"\0")[0]
     result = dict(schema="seventh-seal-runtime-map", version=1, id=map_id,
-                  name=name_bytes.decode("gbk", "strict"), name_bytes_hex=name_bytes.hex(),
+                  name=map_display_name(map_id, name_bytes.decode("gbk", "strict")), name_bytes_hex=name_bytes.hex(),
                   width=image.width, height=image.height,
                   background=dict(image=web_url(background_png), width=image.width, height=image.height,
                                   sources=[dict(path=source_path(path), sha256=dgp.sha256)

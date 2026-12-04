@@ -20,7 +20,7 @@ from route_extract_resources import anm_record, map_record, tlk_record
 from source.native_item_init import VALUE_PAIRS
 from source.combat_resources import CHR
 from source.save_format import character_at_header
-from source.map_identity import native_map_id_from_filename
+from source.map_identity import map_display_name, native_map_id_from_filename
 from source.special_services import reward_ids as special_reward_ids
 from incremental import write_json
 
@@ -173,7 +173,7 @@ def export():
                 interaction_record_raw_f6=u32(raw, 0xF6),
                 object_type_raw_ce=raw[0xCE], behavior_raw_cf=raw[0xCF],
                 source=source(dat["path"], dat["sha256"], offset, bytes=0x112)))
-        maps[ident] = dict(id=ident, name=dat["name"], flag_index=dat["flag_index"],
+        maps[ident] = dict(id=ident, name=map_display_name(ident, dat["name"]), flag_index=dat["flag_index"],
             map_flag_index=dat["flag_index"],
             source=source(tlk["path"], tlk["sha256"], bytes=tlk["bytes"]) if tlk_path.is_file() else None,
             dialogue_status="parsed" if tlk_path.is_file() else "source-file-absent",
