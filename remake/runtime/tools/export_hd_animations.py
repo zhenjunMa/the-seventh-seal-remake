@@ -20,6 +20,7 @@ CACHE = WEB.parent / '.cache/hd_animations'
 MODEL = 'RealESRGAN_x4plus_anime_6B'
 SCALE = 2
 MAX_TILE = 1023  # 2046 physical pixels and a one-pixel gutter on both sides.
+SKIP_FX_LAYER = re.compile(r'(?:^/assets/map_shadows/|(?:^|[_/])shadow\.png$|_intrinsic\.png$)', re.IGNORECASE)
 
 
 def read(path):
@@ -97,11 +98,13 @@ def stage_inventory(manifests):
                         yield canonical(row['path']), layer['source']['width'], layer['source']['height']
 
 
-def sources(catalog, battle, patterns=(), *, skip_action_effects=False):
+def sources(catalog, battle, patterns=(), *, include_fx_layers=False):
     images = catalog['images']
     records = {}
 
     def add(path, width, height, *, sha=None, map_sprite=False, effect_group=None):
+        if not include_fx_layers and SKIP_FX_LAYER.search(path):
+            return
         if patterns and not any(fnmatchcase(path, pattern) for pattern in patterns):
             return
         original = images[path]
@@ -123,7 +126,7 @@ def sources(catalog, battle, patterns=(), *, skip_action_effects=False):
         path, group = row['path'], row['group']
         if not group.startswith(('role-', 'effect-')) or Path(path).stem.endswith('_mask'):
             continue
-        if skip_action_effects and group.startswith('effect-') and not group.startswith('effect-status-'):
+        if not include_fx_layers and group.startswith('effect-') and not group.startswith('effect-status-'):
             continue
         add(path, row['tile_width'], row['tile_height'], sha=row['sha256'],
             effect_group=group if group.startswith('effect-') else None)
@@ -472,7 +475,7 @@ def main():
     parser.add_argument('--weights', type=Path, help=f'{MODEL}.pth 的本地路径')
     parser.add_argument('--out', type=Path, default=OUT)
     parser.add_argument('--cache', type=Path, default=CACHE)
-    parser.add_argument('--skip-action-effects', action='store_true', help='招式和道具的施放特效沿用原帧，仍导出角色动作和状态特效')
+    parser.add_argument('--include-fx-layers', action='store_true', help='额外导出招式/道具施放特效、阴影层和自发光层（默认沿用原版帧）')
     parser.add_argument('--include', action='append', default=[], help='按原素材路径筛选，可重复，可用通配符')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--plan', action='store_true', help='只统计现有素材范围')
@@ -482,7 +485,8 @@ def main():
     if not (args.plan or args.install_from or args.repack_effects) and not (args.weights and args.weights.is_file()):
         parser.error('生成图集需要 --weights 指向本地模型文件')
     catalog = read('assets/image_catalog.json')
-    images, groups = sources(catalog, inventory(['--plan']), args.include, skip_action_effects=args.skip_action_effects)
+    images, groups = sources(catalog, inventory(['--plan']), args.include,
+                             include_fx_layers=args.include_fx_layers or args.repack_effects)
     if not groups:
         parser.error('所选范围没有可用的动画帧')
     print(f'选中 {len(images)} 个图条或独立帧 · {sum(map(len, groups.values()))} 个非空帧 · {len(groups)} 组', flush=True)
