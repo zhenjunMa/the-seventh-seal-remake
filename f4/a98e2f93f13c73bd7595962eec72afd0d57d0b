@@ -1,0 +1,23 @@
+remake/runtime/web/startup_help_view.mjs
+  s_8071dbc61c5756::t_cbc17f940f9e13 82,90,106
+remake/runtime/web/startup_view.mjs
+  s_8071dbc61c5756::t_cbc17f940f9e13 48,54
+remake/runtime/web/controllers/boot.mjs
+  s_8071dbc61c5756::t_cbc17f940f9e13 85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "f4a98e2f93f13c73bd7595962eec72afd0d57d0b",
+  "prompts": {},
+  "sessions": {
+    "s_8071dbc61c5756": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f90-5db9-7e23-8fee-abc66e22bcf5",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
