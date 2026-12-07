@@ -1,0 +1,21 @@
+README.md
+  s_8772d89fdb2819::t_8a042297a3faab 72
+remake/runtime/tools/export_hd_animations.py
+  s_8772d89fdb2819::t_133c7008781972 23,101,106-107,129,478,488-489
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "237cf728177074c3f42c9fe2f29d1ea64bd05431",
+  "prompts": {},
+  "sessions": {
+    "s_8772d89fdb2819": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e98-1e42-7343-b41a-3d4c9152d647",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
