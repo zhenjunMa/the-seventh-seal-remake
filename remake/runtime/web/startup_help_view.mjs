@@ -31,7 +31,6 @@ export async function loadStartupHelpText(json){
     [ascii_font_key]:fonts[ascii_font_key],
     dialogue13:fonts.dialogue13,
     requested_black19_mnu:menu.fonts.requested_black19_mnu,
-    requested_black14_mnu:menu.fonts.requested_black14_mnu,
   }});
   const ink={...dialogue.colors.party,advanceOverride:character_step,hdShadow:null,shadowOffsets:[[1,1]]};
   return {textRenderer,bodyInk:{...ink,font:font_key},keyInk:{...ink,font:ascii_font_key}};
@@ -80,7 +79,7 @@ export async function loadStartupHelpResources(json,image){
 }
 
 export class StartupHelpView {
-  constructor({$,loadText,onChangeHd,onClose}){
+  constructor({$,loadText,getMenuTextRenderer,onChangeHd,onClose}){
     this.root=$('startupHelp');
     this.pages=[$('startupRemake'),$('startupControls'),$('startupSettings')];
     this.hdButton=$('startupHelpHd');
@@ -88,7 +87,7 @@ export class StartupHelpView {
     this.hdState=$('startupHelpHdState');
     this.hdHint=$('startupHelpHdHint');
     this.back=$('startupHelpBack');
-    this.loadText=loadText;this.onChangeHd=onChangeHd;
+    this.loadText=loadText;this.getMenuTextRenderer=getMenuTextRenderer;this.onChangeHd=onChangeHd;
     this.hdButton.onclick=()=>this.onChangeHd(!hdImagesPreference());
     this.back.onclick=onClose;
   }
@@ -104,7 +103,7 @@ export class StartupHelpView {
     return this.textReady;
   }
   paintResume(node,text,selected){
-    paintInk(node,text,this.textRenderer,{
+    paintInk(node,text,this.getMenuTextRenderer?.(),{
       font:selected?'requested_black19_mnu':'requested_black14_mnu',advanceOverride:selected?18:15,
       foreground:selected?'#fff':'#eee',shadow:'#080e09',
     });

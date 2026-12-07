@@ -45,13 +45,13 @@ export class StartupView {
     this.ctx??=drawingContext(this.canvas);
     if(this.sequence.stage==='menu')this.changeStage(this.sequence.snapshot());
   }
-  constructor({manifest,media,$,image,audio,onNew,onLoad,onResume,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,onChangeHd,isBusy=()=>false,status,log}) {
+  constructor({manifest,media,$,image,audio,onNew,onLoad,onResume,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,getMenuTextRenderer,onChangeHd,isBusy=()=>false,status,log}) {
     Object.assign(this,{manifest,media,$,image,audio,onNew,onLoad,onResume,onStage,refreshSaves,loadHelpResources,isBusy,status,log});
     this.readSaves=getSaves??(()=>{const summary=getSave?.();return summary?[{slot:'manual',label:'普通存档',summary}]:[];});
     this.root=$('startMenu');this.canvas=$('startupCanvas');this.ctx=manifest?drawingContext(this.canvas):null;
     this.video=$('startupVideo');this.pressVideo=$('startupPressVideo');
     this.bonusVideo=$('startupBonusVideo');
-    this.helpView=new StartupHelpView({$,loadText:loadHelpText,onChangeHd,onClose:()=>this.closeSubmenu()});
+    this.helpView=new StartupHelpView({$,loadText:loadHelpText,getMenuTextRenderer,onChangeHd,onClose:()=>this.closeSubmenu()});
     this.extraCategories=extras.filter(({key})=>key==='music'||media.extras?.[key]?.length);
     this.images=new Map();this.allowResume=false;this.pending=false;
     this.sequence=new StartupSequence(snapshot=>this.changeStage(snapshot));
@@ -196,9 +196,6 @@ export class StartupView {
     this.cue('rotate');this.rotation={from:this.frame,to:1+index*9,started:performance.now(),direction:(index-this.selected+4)%4<=2?1:-1};
     this.selected=index;this.plaqueIndex=0;this.helpX=-432;this.plaqueX=[640,690,740];this.lastTick=performance.now();
     this.announce(labels[index]);this.renderOptions();this.updateButtons();
-    if(index===3&&!this.helpView.textRenderer)this.helpView.prepareText()?.then(()=>{
-      if(this.sequence.stage==='menu'&&this.selected===3)this.renderOptions();
-    }).catch(error=>this.status(error.message,true));
   }
   key(key,repeat=false){
     if(this.sequence.stage==='closed')return false;

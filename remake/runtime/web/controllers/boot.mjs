@@ -82,6 +82,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
       onNew:()=>actions.beginOpening(),onLoad:(_summary,slot)=>actions.loadProgress(slot),onResume:()=>actions.resumeExploration(),
       loadHelpResources:async()=>{await pictures;await loadFullCatalog();return loadStartupHelpResources(actions.json,actions.image);},
       loadHelpText:()=>loadStartupHelpText(actions.json),
+      getMenuTextRenderer:()=>state.operationMenu?.textRenderer,
       onChangeHd:enabled=>actions.guarded(()=>actions.setHdPreference(enabled))(),
       getSaves:()=>actions.saveEntries().filter(row=>row.summary),
       refreshSaves:()=>actions.refreshSaveSlots(),isBusy:()=>Boolean(state.saveOperation),status:actions.status,log:actions.log});
