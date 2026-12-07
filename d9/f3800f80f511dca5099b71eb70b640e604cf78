@@ -1,0 +1,25 @@
+remake/runtime/web/startup_view.mjs
+  s_8772d89fdb2819::t_5983545b7c1804 10,35-36,66,80,96,99-100,168-171,180-184,241,275-282,284,302-303,305-313,315-316,338,342,351-357,360-373,375-382,384-387
+  s_8772d89fdb2819::t_9b7133f6dc4201 11,246-253,314,383
+  s_8772d89fdb2819::t_83fa506a0891da 287,296,304,374
+remake/runtime/web/index.html
+  s_8772d89fdb2819::t_d6a030cf6ffcc6 62-65
+remake/runtime/web/startup.css
+  s_8772d89fdb2819::t_2e4e0872dc4850 13-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "d9f3800f80f511dca5099b71eb70b640e604cf78",
+  "prompts": {},
+  "sessions": {
+    "s_8772d89fdb2819": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e98-1e42-7343-b41a-3d4c9152d647",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
