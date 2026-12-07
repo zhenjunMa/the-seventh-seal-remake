@@ -7,6 +7,8 @@ import {renderSaveSlotText} from './save_slot_view.mjs';
 const labels=['游戏读取','开始游戏','特典','离开'];
 const buttonIds=['menuLoad','menuNew','menuExtras','menuExit'];
 const visibleSaveRows=3;
+const extrasLabels={music:'音乐欣赏',showcase:'精彩画面',animation:'动画欣赏'};
+const extrasArtwork={showcase:['menuspecial10','menuspecial11'],animation:['menuspecial20','menuspecial21']};
 
 // The view owns media, menu focus and transient animation. World replacement
 // remains in the session controller and only happens after an explicit confirm.
@@ -30,6 +32,8 @@ export class StartupView {
     this.readSaves=getSaves??(()=>{const summary=getSave?.();return summary?[{slot:'manual',label:'普通存档',summary}]:[];});
     this.root=$('startMenu');this.canvas=$('startupCanvas');this.ctx=manifest?drawingContext(this.canvas):null;
     this.video=$('startupVideo');this.pressVideo=$('startupPressVideo');
+    this.bonusPanel=$('startupBonus');this.bonusVideo=$('startupBonusVideo');
+    $('startupBonusBack').onclick=()=>this.finishBonus();
     this.images=new Map();this.allowResume=false;this.pending=false;
     this.sequence=new StartupSequence(snapshot=>this.changeStage(snapshot));
     this.root.addEventListener('pointerdown',event=>{
@@ -59,7 +63,7 @@ export class StartupView {
   start(){this.allowResume=false;this.sequence.start();}
   showMenu({allowResume=false}={}){this.allowResume=allowResume;this.sequence.enter('menu');}
   hide(){this.sequence.close();}
-  get activeVideo(){return this.sequence.stage==='openpress'?this.pressVideo:this.video;}
+  get activeVideo(){return this.bonusClip?this.bonusVideo:this.sequence.stage==='openpress'?this.pressVideo:this.video;}
   stopMedia(video){
     video.onended=null;
     video.onerror=null;
@@ -73,6 +77,7 @@ export class StartupView {
     }
   }
   changeStage({stage,epoch}) {
+    if(this.bonusClip){this.bonusClip=null;this.stopMedia(this.bonusVideo);this.bonusPanel.hidden=true;}
     if(stage!=='openpress'){
       this.stopMedia(this.video);
       this.stopMedia(this.pressVideo);
@@ -88,10 +93,11 @@ export class StartupView {
     this.$('startupButtons').hidden=!isMenu;this.$('startupOptions').hidden=true;
     this.$('menuResume').hidden=!isMenu||!this.allowResume;
     if(isMenu){
-      this.selected=0;this.frame=0;this.plaqueIndex=0;this.submenu=null;this.subIndex=0;this.listTop=0;
+      this.selected=0;this.frame=0;this.plaqueIndex=0;this.submenu=null;this.subIndex=0;this.listTop=0;this.extraCategory='music';
       this.panelX=-432;this.panelType=null;this.helpX=-432;this.plaqueX=[640,690];this.lastTick=performance.now();
       this.rotation={from:0,to:1,started:performance.now(),direction:1};
-      this.audio.setMusic(this.manifest.audio.music);
+      this.menuTrack=this.manifest.audio.music;
+      this.audio.setMusic(this.menuTrack);
       this.announce(labels[0]);this.draw();this.renderOptions();this.updateButtons();
       this.log({type:'startup-main-menu',background:this.backgroundIndex,allow_resume:this.allowResume});
       return;
@@ -159,6 +165,10 @@ export class StartupView {
   key(key,repeat=false){
     if(this.sequence.stage==='closed')return false;
     this.syncVideoAudio(true);
+    if(this.bonusClip){
+      if(key==='Escape'&&!repeat)this.finishBonus();
+      return key==='Escape';
+    }
     if(this.sequence.stage!=='menu')return this.sequence.key(key,repeat);
     if(!this.ctx||repeat||this.pending||this.isBusy()||this.rotation)return true;
     if(key==='Escape'){if(this.submenu){this.cue('cancel');this.submenu=null;this.draw();this.renderOptions();this.updateButtons();}return true;}
@@ -167,7 +177,11 @@ export class StartupView {
         const next={ArrowUp:this.subIndex-1,ArrowDown:this.subIndex+1,PageUp:this.subIndex-visibleSaveRows,PageDown:this.subIndex+visibleSaveRows,Home:0,End:this.optionCount()-1}[key];
         this.selectRead(next);
       }
-      else if(['ArrowUp','ArrowDown'].includes(key)){const count=this.optionCount();if(count>1){const next=Math.max(0,Math.min(count-1,this.subIndex+(key==='ArrowUp'?-1:1)));if(next!==this.subIndex){this.subIndex=next;this.listTop=this.galleryTop(next);this.cue('move');this.draw();this.renderOptions();}}}
+      else if(this.submenu==='extras'&&['ArrowLeft','ArrowRight'].includes(key)){
+        const categories=this.extraCategories(),current=categories.indexOf(this.extraCategory);
+        this.selectExtra(categories[(current+(key==='ArrowLeft'?-1:1)+categories.length)%categories.length]);
+      }
+      else if(['ArrowUp','ArrowDown'].includes(key)){const count=this.optionCount();if(count>1){const next=Math.max(0,Math.min(count-1,this.subIndex+(key==='ArrowUp'?-1:1)));if(next!==this.subIndex){this.subIndex=next;if(this.extraCategory==='music')this.listTop=this.galleryTop(next);this.cue('move');this.draw();this.renderOptions();}}}
       else if(key===' ')this.confirm();
       return true;
     }
@@ -224,10 +238,18 @@ export class StartupView {
       if(this.submenu==='read'&&y!==undefined&&this.visibleSaves()[row])
         this.asset('menulbx',0,this.panelX+layout.selection_x,y);
     }
-    if(this.panelType==='extras'&&this.panelX>-432){
+    if(this.panelType==='extras'&&this.panelX>-432&&this.extraCategory==='music'){
       this.asset('specialback',0,this.panelX-8,70);
       this.asset('menuspecial30',this.subIndex<18?0:1,this.panelX+16,60);
       for(let i=0;i<7;i++){const index=this.listTop+i;if(index>=this.optionCount())break;this.asset(index===this.subIndex?'menuspecial00':'menuspecial01',index,this.panelX+3,117+39*i);}
+    }
+    if(this.panelType==='extras'&&this.panelX>-432&&this.extraCategory!=='music'){
+      const artwork=extrasArtwork[this.extraCategory];
+      this.extraEntries().forEach((_,index)=>{
+        const frame=this.manifest.assets[artwork[index===this.subIndex?0:1]]?.frames[index];
+        const image=frame&&this.images.get(frame.path);
+        if(image)drawImageRegion(c,image,0,0,34,34,this.panelX+25,110+53*index,34,34);
+      });
     }
     this.root.dataset.selection=['read','start','special','exit'][this.selected];
     this.root.dataset.submenu=this.submenu??'';this.root.dataset.frame=String(this.frame);
@@ -250,12 +272,19 @@ export class StartupView {
     this.cue('move');this.draw();this.renderOptions();
   }
   getSave(){return this.saveEntries()[this.subIndex]?.summary??null;}
-  optionCount(){return this.submenu==='read'?this.saveEntries().length:this.submenu==='extras'?(this.manifest.audio.gallery?.length??0):0;}
+  extraCategories(){return ['music',...['showcase','animation'].filter(key=>this.media.extras?.[key]?.length)];}
+  extraEntries(){return this.extraCategory==='music'?this.manifest.audio.gallery??[]:this.media.extras[this.extraCategory];}
+  selectExtra(category){
+    if(this.submenu!=='extras'||this.extraCategory===category||this.panelX!==0)return;
+    this.extraCategory=category;this.subIndex=0;this.listTop=0;
+    this.cue('move');this.announce(extrasLabels[category]);this.draw();this.renderOptions();
+  }
+  optionCount(){return this.submenu==='read'?this.saveEntries().length:this.submenu==='extras'?this.extraEntries().length:0;}
   renderOptions(){
-    const holder=this.$('startupOptions');holder.replaceChildren();holder.hidden=false;
+    const holder=this.$('startupOptions');holder.replaceChildren();holder.hidden=Boolean(this.bonusClip);
     const add=(text,x,y,w,h,index,handler)=>{const button=document.createElement('button');button.textContent=text;button.type='button';button.tabIndex=-1;
       button.setAttribute('aria-current',String(index===this.subIndex));Object.assign(button.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
-      button.onclick=()=>{this.subIndex=index;handler();};holder.append(button);return button;};
+      button.onclick=handler;holder.append(button);return button;};
     const captions=this.selected===3?['离开','回到游戏']:[labels[this.selected]];
     for(let i=0;i<this.plaqueCount();i++){
       const button=add('',450,100+50*i,184,51,i,()=>{if(!this.submenu){this.plaqueIndex=i;this.confirm();}});
@@ -264,15 +293,27 @@ export class StartupView {
     if(this.submenu==='read'){
       const entries=this.saveEntries();
       for(const [row,entry] of this.visibleSaves().entries()){const index=this.listTop+row,summary=entry.summary;
-        const button=add('',147,99+108*row,265,78,index,()=>{this.draw();this.renderOptions();this.confirm();});button.className='startup-save panel-row';
+        const button=add('',147,99+108*row,265,78,index,()=>{this.subIndex=index;this.draw();this.renderOptions();this.confirm();});button.className='startup-save panel-row';
         renderSaveSlotText(button,{label:entry.label,summary});
         appendSavePreview(holder,summary,17,97+108*row);
       }
       if(!entries.length)this.announce('尚无重制存档，Esc返回');
     }else if(this.submenu==='extras'){
-      for(let i=0;i<7;i++){const index=this.listTop+i;if(index>=this.optionCount())break;
-        const button=add('',3,117+39*i,419,35,index,()=>{this.subIndex=index;this.draw();this.renderOptions();this.confirm();});
-        button.className='startup-gallery panel-row';button.setAttribute('aria-label','播放音乐 '+(index+1));
+      const categories=this.extraCategories();
+      if(categories.length>1)categories.forEach((category,index)=>{
+        const button=add(extrasLabels[category],465,164+43*index,148,36,index,()=>this.selectExtra(category));
+        button.className='startup-extras-choice';button.setAttribute('aria-current',String(category===this.extraCategory));
+      });
+      if(this.extraCategory==='music'){
+        for(let i=0;i<7;i++){const index=this.listTop+i;if(index>=this.optionCount())break;
+          const button=add('',3,117+39*i,419,35,index,()=>{this.subIndex=index;this.draw();this.renderOptions();this.confirm();});
+          button.className='startup-gallery panel-row';button.setAttribute('aria-label','播放音乐 '+(index+1));
+        }
+      }else{
+        this.extraEntries().forEach((clip,index)=>{
+          const button=add(clip.title,70,105+53*index,350,44,index,()=>{this.subIndex=index;this.confirm();});
+          button.className='startup-film-row';button.setAttribute('aria-label','播放'+clip.title);
+        });
       }
     }
     this.updateOptionPositions();
@@ -294,10 +335,11 @@ export class StartupView {
         return;
       }
       this.submenu=['read',null,'extras'][this.selected];this.subIndex=0;this.listTop=0;this.panelType=this.submenu;this.cue('open');
+      if(this.submenu==='extras')this.extraCategory='music';
       let refreshErrors;
       if(this.submenu==='read'&&this.refreshSaves){await this.run(async()=>{refreshErrors=await this.refreshSaves();});if(this.sequence.stage!=='menu'||this.submenu!=='read')return;}
       this.draw();this.renderOptions();this.updateButtons();
-      if(this.submenu==='extras')this.status('上下选择音乐，空格播放，Esc返回主菜单。');
+      if(this.submenu==='extras')this.status(this.extraCategories().length>1?'左右切换特典，上下选择，空格播放，Esc返回。':'上下选择音乐，空格播放，Esc返回主菜单。');
       if(this.submenu==='read'&&!this.getSave()&&!refreshErrors?.length)this.status('尚无重制存档；可从侧栏导入重制存档，Esc返回。');
       return;
     }
@@ -306,8 +348,42 @@ export class StartupView {
       const save=this.getSave();if(!save){this.cue('cancel');return;}
       this.cue('confirm');await this.run(()=>this.onLoad(save,this.saveEntries()[this.subIndex].slot));
     }else if(this.submenu==='extras'&&this.panelX===0){
-      const track=this.manifest.audio.gallery?.[this.subIndex];if(track){this.cue('confirm');this.audio.setMusic(track.clip??track);this.log({type:'startup-gallery-play',index:this.subIndex,clip:track.clip??track});}
+      const entry=this.extraEntries()[this.subIndex];
+      if(!entry)return;
+      this.cue('confirm');
+      if(this.extraCategory==='music'){
+        this.menuTrack=entry.clip??entry;this.audio.setMusic(this.menuTrack);
+        this.log({type:'startup-gallery-play',index:this.subIndex,clip:this.menuTrack});
+      }else this.playBonus(entry);
     }
+  }
+  playBonus(clip){
+    if(this.bonusClip)return;
+    this.bonusClip=clip;
+    this.audio.suspend();
+    this.$('startupOptions').hidden=true;
+    this.bonusPanel.hidden=false;
+    this.$('startupBonusTitle').textContent=clip.title;
+    const video=this.bonusVideo;
+    video.hidden=false;
+    video.src=clip.url;
+    this.syncVideoAudio();
+    video.onended=()=>this.finishBonus();
+    video.onerror=()=>this.finishBonus('影片加载失败');
+    this.$('startupBonusBack').focus({preventScroll:true});
+    this.log({type:'startup-bonus-play',category:this.extraCategory,url:clip.url});
+    video.play()?.catch(error=>{if(this.bonusClip===clip&&error.name!=='AbortError')this.finishBonus('影片播放失败');});
+  }
+  finishBonus(message){
+    if(!this.bonusClip)return;
+    this.bonusClip=null;
+    this.stopMedia(this.bonusVideo);
+    this.bonusPanel.hidden=true;
+    this.audio.setMusic(this.menuTrack);
+    this.draw();
+    this.renderOptions();
+    this.root.focus({preventScroll:true});
+    if(message)this.status(message,true);
   }
   async run(action){
     const epoch=this.sequence.epoch;this.pending=true;this.updateButtons();this.updateOptionPositions();
