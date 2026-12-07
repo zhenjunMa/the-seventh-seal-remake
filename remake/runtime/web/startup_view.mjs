@@ -3,9 +3,11 @@ import {drawingContext} from './phaser/rendering/recorded_surface.mjs';
 import {StartupSequence} from './core/ui/startup.mjs';
 import {appendSavePreview} from './save_preview_view.mjs';
 import {renderSaveSlotText} from './save_slot_view.mjs';
+import {bakeHelpWheelFrame} from './startup_help_label.mjs';
+import {bakeHelpPlaque,helpSections,loadHelpPlaquePatches,StartupHelpView} from './startup_help_view.mjs';
 
-const labels=['游戏读取','开始游戏','特典','离开'];
-const buttonIds=['menuLoad','menuNew','menuExtras','menuExit'];
+const labels=['游戏读取','开始游戏','特典','说明'];
+const buttonIds=['menuLoad','menuNew','menuExtras','menuHelp'];
 const visibleSaveRows=3;
 const extras=[
   {key:'music',label:'音乐欣赏',frame:0,selected:'menuspecial00',normal:'menuspecial01'},
@@ -27,16 +29,29 @@ export class StartupView {
     const assets=manifest.assets;
     this.backgroundIndex=Math.floor(Math.random()*assets.menuback.frames.length);
     const frames=Object.entries(assets).flatMap(([key,asset])=>key==='menuback'?[asset.frames[this.backgroundIndex]]:asset.frames);
-    await Promise.all(frames.map(async frame=>this.images.set(frame.path,await this.image(frame.path))));
+    const [helpFace,helpPlaquePatches]=await Promise.all([
+      this.image('/content/startup/help-wheel-label.png'),
+      loadHelpPlaquePatches(this.image),
+      ...frames.map(async frame=>this.images.set(frame.path,await this.image(frame.path))),
+    ]);
+    for(const [index,frame] of assets.menubtn.frames.entries()){
+      this.images.set(frame.path,bakeHelpWheelFrame(this.images.get(frame.path),helpFace,index));
+    }
+    this.helpPlaques={};
+    for(const key of ['menusub2','menusub22']){
+      this.helpPlaques[key]=assets[key].frames.map((frame,index)=>
+        bakeHelpPlaque(this.images.get(frame.path),helpPlaquePatches,key==='menusub2',index));
+    }
     this.ctx??=drawingContext(this.canvas);
     if(this.sequence.stage==='menu')this.changeStage(this.sequence.snapshot());
   }
-  constructor({manifest,media,$,image,audio,onNew,onLoad,onResume,onStage,getSave,getSaves,refreshSaves,isBusy=()=>false,status,log}) {
-    Object.assign(this,{manifest,media,$,image,audio,onNew,onLoad,onResume,onStage,refreshSaves,isBusy,status,log});
+  constructor({manifest,media,$,image,audio,onNew,onLoad,onResume,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,onChangeHd,isBusy=()=>false,status,log}) {
+    Object.assign(this,{manifest,media,$,image,audio,onNew,onLoad,onResume,onStage,refreshSaves,loadHelpResources,isBusy,status,log});
     this.readSaves=getSaves??(()=>{const summary=getSave?.();return summary?[{slot:'manual',label:'普通存档',summary}]:[];});
     this.root=$('startMenu');this.canvas=$('startupCanvas');this.ctx=manifest?drawingContext(this.canvas):null;
     this.video=$('startupVideo');this.pressVideo=$('startupPressVideo');
     this.bonusVideo=$('startupBonusVideo');
+    this.helpView=new StartupHelpView({$,loadText:loadHelpText,onChangeHd,onClose:()=>this.closeSubmenu()});
     this.extraCategories=extras.filter(({key})=>key==='music'||media.extras?.[key]?.length);
     this.images=new Map();this.allowResume=false;this.pending=false;
     this.sequence=new StartupSequence(snapshot=>this.changeStage(snapshot));
@@ -58,9 +73,12 @@ export class StartupView {
     $('menuResume').onclick=()=>{if(this.allowResume)this.onResume();};
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(this.root);
   }
-  asset(key,index=0,x=0,y=0) {
-    const frame=this.manifest.assets[key]?.frames[index];if(!frame)return;
-    const image=this.images.get(frame.path);if(image)drawImageRegion(this.ctx,image,x,y);
+  assetImage(key,index){
+    const frame=this.manifest.assets[key]?.frames[index];
+    return frame&&this.images.get(frame.path);
+  }
+  asset(key,index=0,x=0,y=0){
+    const image=this.assetImage(key,index);if(image)drawImageRegion(this.ctx,image,x,y);
   }
   announce(text){this.$('startupAnnouncement').textContent=text;}
   resize(){const rect=this.root.getBoundingClientRect();this.root.style.setProperty('--startup-scale',String(Math.min(rect.width/640,rect.height/480)));}
@@ -95,6 +113,7 @@ export class StartupView {
     this.resize();this.root.focus({preventScroll:true});
     const isMenu=stage==='menu';this.canvas.hidden=!isMenu;
     this.$('startupButtons').hidden=!isMenu;this.$('startupOptions').hidden=true;
+    this.helpView.show(null);
     this.$('menuResume').hidden=!isMenu||!this.allowResume;
     if(isMenu){
       this.selected=0;this.frame=0;this.plaqueIndex=0;this.submenu=null;this.subIndex=0;this.listTop=0;
@@ -159,11 +178,27 @@ export class StartupView {
     if(retry&&video.paused&&['gametitle','preopenpress','openpress'].includes(this.sequence.stage))video.play().catch(()=>{});
   }
   cue(name){const id=this.manifest.audio.cues[name];if(id)this.audio.playClip(id);}
+  closeSubmenu(){
+    if(!this.submenu)return;
+    this.cue('cancel');this.submenu=null;
+    this.draw();this.renderOptions();this.updateButtons();
+    this.announce(labels[this.selected]);
+    this.root.focus({preventScroll:true});
+  }
+  showHelpPage(index){
+    this.plaqueIndex=index;this.submenu='help';this.panelType='help';
+    this.draw();this.renderOptions();this.updateButtons();
+    this.helpView.focus(index);
+    this.announce(helpSections[index]+'，按 Esc 返回。');
+  }
   select(index){
     if(this.submenu||this.rotation||index===this.selected)return;
     this.cue('rotate');this.rotation={from:this.frame,to:1+index*9,started:performance.now(),direction:(index-this.selected+4)%4<=2?1:-1};
     this.selected=index;this.plaqueIndex=0;this.helpX=-432;this.plaqueX=[640,690,740];this.lastTick=performance.now();
     this.announce(labels[index]);this.renderOptions();this.updateButtons();
+    if(index===3&&!this.helpView.textRenderer)this.helpView.prepareText()?.then(()=>{
+      if(this.sequence.stage==='menu'&&this.selected===3)this.renderOptions();
+    }).catch(error=>this.status(error.message,true));
   }
   key(key,repeat=false){
     if(this.sequence.stage==='closed')return false;
@@ -174,8 +209,17 @@ export class StartupView {
     }
     if(this.sequence.stage!=='menu')return this.sequence.key(key,repeat);
     if(!this.ctx||repeat||this.pending||this.isBusy()||this.rotation)return true;
-    if(key==='Escape'){if(this.submenu){this.cue('cancel');this.submenu=null;this.draw();this.renderOptions();this.updateButtons();}return true;}
+    if(key==='Escape'){this.closeSubmenu();return true;}
     if(this.submenu){
+      if(this.submenu==='help'){
+        if(key==='ArrowUp'||key==='ArrowDown'){
+          const next=Math.max(0,Math.min(helpSections.length-1,this.plaqueIndex+(key==='ArrowUp'?-1:1)));
+          if(next!==this.plaqueIndex){this.cue('move');this.showHelpPage(next);}
+        }else if(this.plaqueIndex!==helpSections.length-1||!this.helpView.settingsKey(key)){
+          if(key===' ')this.closeSubmenu();
+        }
+        return true;
+      }
       if(this.submenu==='read'&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(key)){
         const next={ArrowUp:this.subIndex-1,ArrowDown:this.subIndex+1,PageUp:this.subIndex-visibleSaveRows,PageDown:this.subIndex+visibleSaveRows,Home:0,End:this.optionCount()-1}[key];
         this.selectRead(next);
@@ -222,13 +266,13 @@ export class StartupView {
   }
   updateButtons(){
     if(!this.ctx||this.sequence.stage!=='menu')return;
-    // Native MenuBtn is a single rotating image. Transparent semantic targets
-    // follow the four visible plaques, while the canvas retains source pixels.
+    // Transparent hit targets follow the visible plaques after each rotation.
     const spots=[{x:440,y:380,w:95,h:85},{x:540,y:367,w:80,h:75},{x:525,y:333,w:65,h:35},{x:465,y:340,w:62,h:35}];
     buttonIds.forEach((id,index)=>{const button=this.$(id),spot=spots[(index-this.selected+4)%4];
       Object.assign(button.style,{left:spot.x+'px',top:spot.y+'px',width:spot.w+'px',height:spot.h+'px'});
       button.tabIndex=-1;button.disabled=this.pending||this.isBusy()||Boolean(this.rotation)||Boolean(this.submenu);
       button.setAttribute('aria-pressed',String(index===this.selected));
+      if(id==='menuHelp')button.setAttribute('aria-expanded',String(this.submenu==='help'));
     });
   }
   draw(){
@@ -236,11 +280,20 @@ export class StartupView {
     this.asset('menuback',this.backgroundIndex);
     this.asset('menubtn',this.frame,420,320);
     for(let i=0;i<this.plaqueCount();i++){
+      const x=this.plaqueX?.[i]??450,y=100+50*i;
+      if(this.selected===3){
+        if(i>=helpSections.length)continue;
+        const key=i===this.plaqueIndex?'menusub2':'menusub22';
+        const image=this.helpPlaques?.[key]?.[i];
+        if(image)drawImageRegion(c,image,x,y);
+        continue;
+      }
       const frame=this.selected===2?this.extraCategories[i].frame:i;
-      this.asset('menusub'+this.selected+(i===this.plaqueIndex?'':'2'),frame,this.plaqueX?.[i]??450,100+50*i);
+      this.asset('menusub'+this.selected+(i===this.plaqueIndex?'':'2'),frame,x,y);
     }
     const helpFrame=this.selected===2?this.extraCategories[this.plaqueIndex].frame:this.plaqueIndex;
-    this.asset('menuhlp'+this.selected+helpFrame,0,this.helpX??0,400);
+    if(this.selected!==3)this.asset('menuhlp'+this.selected+helpFrame,0,this.helpX??0,400);
+    if(this.submenu==='help')this.helpView.drawBoard(c,this.panelX,this.plaqueIndex);
     if(this.panelType==='read'&&this.panelX>-432){
       this.asset('menulbk',0,this.panelX-8,60);
       const row=this.subIndex-this.listTop,layout=this.manifest.layout?.read;
@@ -256,12 +309,13 @@ export class StartupView {
         this.asset(index===this.subIndex?this.extra.selected:this.extra.normal,index,this.panelX+extraRows.x,extraRows.y+extraRows.stepY*row);
       });
     }
-    this.root.dataset.selection=['read','start','special','exit'][this.selected];
+    this.root.dataset.selection=['read','start','special','help'][this.selected];
     this.root.dataset.submenu=this.submenu??'';this.root.dataset.frame=String(this.frame);
   }
   plaqueCount(){
     if(this.selected===2)return this.extraCategories.length;
-    return this.selected===3&&this.allowResume?2:1;
+    if(this.selected===3)return helpSections.length+Number(this.allowResume);
+    return 1;
   }
   galleryTop(index){return index<18?Math.max(0,Math.min(11,index-3)):Math.max(18,Math.min(23,index-3));}
   extraEntries(){
@@ -288,18 +342,26 @@ export class StartupView {
   optionCount(){return this.submenu==='read'?this.saveEntries().length:this.submenu==='extras'?this.extraEntries().length:0;}
   renderOptions(){
     const holder=this.$('startupOptions');holder.replaceChildren();holder.hidden=false;
+    this.helpView.show(this.submenu==='help'?this.plaqueIndex:null);
     const add=(text,x,y,w,h,index,handler)=>{const button=document.createElement('button');button.textContent=text;button.type='button';button.tabIndex=-1;
       button.setAttribute('aria-current',String(index===this.subIndex));Object.assign(button.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
       button.onclick=handler;holder.append(button);return button;};
-    const captions=this.selected===2?this.extraCategories.map(({label})=>label):this.selected===3?['离开','回到游戏']:[labels[this.selected]];
+    const captions=this.selected===2?this.extraCategories.map(({label})=>label):this.selected===3?[...helpSections,'回到游戏']:[labels[this.selected]];
     for(let i=0;i<this.plaqueCount();i++){
-      const button=add('',450,100+50*i,184,51,i,()=>{
+      const help=this.selected===3&&i<helpSections.length,resume=this.selected===3&&!help;
+      const caption=resume?captions[i]:'';
+      const button=add(caption,450,resume?263:100+50*i,184,resume?27:51,i,()=>{
+        if(this.submenu==='help'&&help){
+          if(this.plaqueIndex!==i){this.cue('move');this.showHelpPage(i);}
+          return;
+        }
         if(this.submenu)return;
         if(this.plaqueIndex!==i)this.helpX=-432;
         this.plaqueIndex=i;this.confirm();
       });
       button.setAttribute('aria-current',String(i===this.plaqueIndex));
-      button.setAttribute('aria-label','确认'+captions[i]);button.className='startup-plaque';button.dataset.row=String(i);
+      button.setAttribute('aria-label','确认'+captions[i]);button.className=help?'startup-plaque startup-help-plaque':resume?'startup-plaque startup-resume':'startup-plaque';button.dataset.row=String(i);
+      if(resume)this.helpView.paintResume(button,captions[i],i===this.plaqueIndex);
     }
     if(this.submenu==='read'){
       const entries=this.saveEntries();
@@ -322,10 +384,12 @@ export class StartupView {
     this.updateOptionPositions();
   }
   updateOptionPositions(){
+    this.helpView.root.style.transform=`translateX(${this.panelX}px)`;
     for(const node of this.$('startupOptions').children??[]){
       const plaque=node.classList.contains('startup-plaque');
       node.style.transform=`translateX(${plaque?(this.plaqueX[Number(node.dataset.row)]??450)-450:this.panelX}px)`;
-      if(node.tagName==='BUTTON')node.disabled=this.pending||this.isBusy()||Boolean(this.rotation)||(plaque?Boolean(this.submenu):this.panelX!==0);
+      const helpTab=this.submenu==='help'&&node.classList.contains('startup-help-plaque');
+      if(node.tagName==='BUTTON')node.disabled=this.pending||this.isBusy()||Boolean(this.rotation)||(plaque?Boolean(this.submenu)&&!helpTab:this.panelX!==0);
     }
   }
   async confirm(){
@@ -333,9 +397,14 @@ export class StartupView {
     if(!this.submenu){
       if(this.selected===1){this.cue('confirm');await this.run(this.onNew);return;}
       if(this.selected===3){
-        if(this.plaqueIndex===1&&this.allowResume){this.cue('confirm');this.onResume();}
-        else this.status('可关闭此浏览器标签页。Esc可继续留在主菜单。');
-        return;
+        if(this.plaqueIndex===helpSections.length&&this.allowResume){this.cue('confirm');this.onResume();return;}
+        const epoch=this.sequence.epoch;
+        if(!this.helpView.resources)await this.run(async()=>{
+          const [resources]=await Promise.all([this.loadHelpResources(),this.helpView.prepareText()]);
+          this.helpView.resources=resources;
+        });
+        if(this.sequence.epoch!==epoch||!this.helpView.resources)return;
+        this.cue('open');this.showHelpPage(this.plaqueIndex);return;
       }
       this.submenu=['read',null,'extras'][this.selected];this.subIndex=0;this.listTop=0;this.panelType=this.submenu;this.cue('open');
       if(this.submenu==='extras')this.extra=this.extraCategories[this.plaqueIndex];

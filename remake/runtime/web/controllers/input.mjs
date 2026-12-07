@@ -7,7 +7,7 @@ import {effectiveSkillSource} from "../core/battle/battle_skill_access.mjs";
 import {createContentSample} from "../core/content/content_sample.mjs";
 import {createPartySkillSample,PARTY_SKILL_SAMPLE_ROSTERS} from "../core/party/party_skill_sample.mjs";
 import {createFullscreenController} from "./fullscreen.mjs";
-import {hdImagesPreference,saveHdImagesPreference} from '../core/resources/hd_images.mjs';
+import {hdImagesEnabled,hdImagesPreference,saveHdImagesPreference} from '../core/resources/hd_images.mjs';
 
 export function createInputController({state, actions, $, canvas, focusTarget=canvas}) {
   const listeners=new AbortController(),options={signal:listeners.signal};
@@ -60,6 +60,17 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
       if(state.startupView?.key(key,event.repeat))event.preventDefault();
     },options);
   }
+  function showHdPreference(){
+    const enabled=hdImagesPreference(),hd=$('hdImages');
+    hd.textContent=`高清素材：${enabled?'开':'关'}${enabled!==hdImagesEnabled()?'（刷新生效）':''}`;
+    hd.setAttribute('aria-pressed',String(enabled));
+  }
+  function setHdPreference(enabled){
+    saveHdImagesPreference(enabled);
+    showHdPreference();
+    state.startupView?.helpView?.refreshSettings();
+    if(enabled!==hdImagesEnabled())actions.status('高清素材设置已保存，刷新页面后生效。');
+  }
   function wire(){
     $('partyMenuOpen').onclick=()=>actions.openPartyMenu();
     $('menuActor').onchange=()=>{$('menuShortcutEditor').hidden=true;actions.refreshPartyMenu();};$('menuSlot').onchange=actions.refreshPartyMenu;$('menuItem').onchange=()=>actions.selectMenuItem($('menuItem').value,{showInfo:true});
@@ -101,19 +112,8 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
     });
     $('role').onchange=()=>selectMapActor($('role').value);
     $('zoomOut').onclick=()=>{state.view.zoom=Math.max(.15,state.view.zoom/1.2);};$('zoomIn').onclick=()=>{state.view.zoom=Math.min(3,state.view.zoom*1.2);};$('fit').onclick=actions.fit;$('follow').onclick=()=>{state.view.zoom=1;state.view.follow=true;focusTarget.focus();};
-    const hd=$('hdImages');
-    const currentHd=hdImagesPreference();
-    const showHd=enabled=>{
-      hd.textContent=`高清素材：${enabled?'开':'关'}${enabled!==currentHd?'（刷新生效）':''}`;
-      hd.setAttribute('aria-pressed',String(enabled));
-    };
-    showHd(currentHd);
-    hd.onclick=actions.guarded(()=>{
-      const enabled=!hdImagesPreference();
-      saveHdImagesPreference(enabled);
-      showHd(enabled);
-      if(enabled!==currentHd)actions.status('高清素材设置已保存，刷新页面后生效。');
-    });
+    showHdPreference();
+    $('hdImages').onclick=actions.guarded(()=>setHdPreference(!hdImagesPreference()));
     $('fullscreen').onclick=actions.guarded(fullscreen.toggle);
     $('fullscreenExit').onclick=actions.guarded(fullscreen.toggle);
     document.addEventListener('fullscreenchange',fullscreen.changed,options);
@@ -190,5 +190,5 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
     pointerTarget.addEventListener('wheel',event=>{event.preventDefault();if(!state.engine?.paused&&state.scenes.phase==='map')state.view.zoom=Math.min(3,Math.max(.15,state.view.zoom*(event.deltaY<0?1.1:1/1.1)));},{...options,passive:false});
   }
   function disposeInput(){listeners.abort();fullscreen.dispose();setFastForward(false);state.keys.clear();}
-  return {wire,wireStartupInput,disposeInput,saveKey,isGameFastForwarding,releaseGameInput};
+  return {wire,wireStartupInput,setHdPreference,disposeInput,saveKey,isGameFastForwarding,releaseGameInput};
 }

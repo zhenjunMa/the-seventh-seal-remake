@@ -14,6 +14,7 @@ import {OperationMenuView} from "../operation_menu_view.mjs";
 import {createMenuTextRenderer} from "../core/ui/menu_text.mjs";
 import {createMenuSettings} from "../core/ui/menu_settings.mjs";
 import {StartupView} from "../startup_view.mjs";
+import {loadStartupHelpResources,loadStartupHelpText} from '../startup_help_view.mjs';
 import {CaptionView} from "../caption_view.mjs";
 import {LoadingView} from "../loading_view.mjs";
 import {BattleTransitionView} from "../battle_transition_view.mjs";
@@ -68,6 +69,8 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
     const startupMedia=await actions.json('data/startup_media.json');
     signal.throwIfAborted();
     let phase='boot';
+    let fullCatalog;
+    const loadFullCatalog=()=>fullCatalog??=loadImageCatalog();
     let finishIntro;
     const introReady=new Promise(resolve=>{finishIntro=resolve;});
     const view=state.startupView=new StartupView({media:startupMedia,$,image:actions.image,
@@ -77,6 +80,9 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
         if(state.scenes)state.scenes.setPhase(phase);else actions.busy(phase);
       },
       onNew:()=>actions.beginOpening(),onLoad:(_summary,slot)=>actions.loadProgress(slot),onResume:()=>actions.resumeExploration(),
+      loadHelpResources:async()=>{await pictures;await loadFullCatalog();return loadStartupHelpResources(actions.json,actions.image);},
+      loadHelpText:()=>loadStartupHelpText(actions.json),
+      onChangeHd:enabled=>actions.guarded(()=>actions.setHdPreference(enabled))(),
       getSaves:()=>actions.saveEntries().filter(row=>row.summary),
       refreshSaves:()=>actions.refreshSaveSlots(),isBusy:()=>Boolean(state.saveOperation),status:actions.status,log:actions.log});
     actions.wireStartupInput();
@@ -97,9 +103,8 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
     let interacted=false;
     const rememberGesture=event=>{if(event.isTrusted)interacted=true;};
     for(const type of ['pointerdown','keydown'])document.addEventListener(type,rememberGesture,{capture:true,signal:earlyAudio.signal});
-    let fullCatalog;
     const pictures=afterIntro.then(async()=>{
-      if(!await loadImageCatalog(undefined,{startup:true}))fullCatalog=loadImageCatalog();
+      if(!await loadImageCatalog(undefined,{startup:true}))await loadFullCatalog();
       await fullCatalog;
     });
     const audioReady=Promise.all([
@@ -130,7 +135,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
       const path='data/prologue_presentation.json';
       let presentation=await actions.json(path);
       if(!imageDescriptor(presentation.loading.frame)){
-        if(await (fullCatalog??=loadImageCatalog()))presentation=await actions.json(path);
+        if(await loadFullCatalog())presentation=await actions.json(path);
       }
       state.prologuePresentation=presentation;
       state.loadingView=await LoadingView.create({manifest:state.prologuePresentation.loading,
@@ -146,7 +151,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
       while(introRotation&&view.rotation===introRotation&&!signal.aborted)await new Promise(resolve=>requestAnimationFrame(resolve));
       await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
       signal.throwIfAborted();
-      const [imageCatalog,catalog]=await Promise.all([fullCatalog??=loadImageCatalog(),actions.json('data/catalog.json')]);
+      const [imageCatalog,catalog]=await Promise.all([loadFullCatalog(),actions.json('data/catalog.json')]);
       if(catalog.schema!=='seventh-seal-runtime-catalog'||catalog.version!==1)throw new Error('运行清单版本不兼容');
       return {catalog,manifests:imageCatalog?.manifests};
     });

@@ -29,7 +29,7 @@ export function createSessionController({state, actions, $, canvas, focusTarget=
     if(state.nativeMenuCodeUnlocked&&hasNativeStoryCompletion(state.world?.value))allowResume=false;
     $('menuResume').hidden=!allowResume;
     state.startupView.showMenu({allowResume});
-    actions.status(allowResume?'左右选择，空格确认；离开选项可继续当前游戏。':'左右选择，空格确认，Esc返回上一层。');
+    actions.status(allowResume?'左右选择，空格确认；在说明下方可选择回到游戏。':'左右选择，空格确认，Esc返回上一层。');
   }
   async function exitOperationMenu(){
     const context=state.menuContext;
