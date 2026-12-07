@@ -10,10 +10,3 @@
 #startupOptions button[aria-current=true]{color:#ffff60}
 #startupOptions button.startup-save{color:#fff;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
 #startupOptions button.startup-save[aria-current=true]{color:#ffff60}
-#startupOptions button.startup-extras-choice,#startupOptions button.startup-film-row{border:1px solid #6a604e;border-radius:4px;background:#161923;color:#f5e8cc;font:16px system-ui,sans-serif;text-shadow:none}
-#startupOptions button.startup-film-row{text-align:left;padding:0 18px}
-#startupOptions button.startup-film-row::after{content:'▶';float:right;color:#dbbd79;font-size:12px;margin-top:3px}
-#startupOptions button:is(.startup-extras-choice,.startup-film-row):is(:hover,:focus-visible,[aria-current=true]){background:#302a25;border-color:#dbbd79;color:#fff3d6}
-.startup-bonus{position:absolute;inset:0;z-index:3;background:#101116;color:#f5e8cc}
-.startup-bonus header{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font:16px system-ui,sans-serif}
-.startup-bonus video{display:block;width:100%;height:calc(100% - 48px);object-fit:contain;background:#000}

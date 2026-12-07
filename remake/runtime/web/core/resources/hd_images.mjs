@@ -10,7 +10,7 @@ const supported = [
   /^(?:stages\/stage\d+|forest_stage|skill_test_stage)\/[a-z\d_]+\/(?:frame|intrinsic)_000\.png$/i,
   /^startup\/(?:(?:menulbk|menulbx|specialback)\/frame_000|menuback\/frame_00[0-5])\.png$/i,
   /^startup\/(?:(?:menubtn|menusub[0-3]2?)\/frame_\d{3}|menuhlp[0-3][0-2]\/frame_000)\.png$/i,
-  /^startup\/menuspecial(?:0[01]|30)\/frame_\d{3}\.png$/i,
+  /^startup\/menuspecial(?:[012][01]|30)\/frame_\d{3}\.png$/i,
   /^menu\/(?:[a-z\d_]+\/)*[a-z\d_]+\.png$/i,
   /^battle_result\/[a-z\d_]+\/image_000\.png$/i,
   /^battle_result\/(?:fight_report_01\/frame_000_inverse_mask|fight_report_02\/frame_\d{3}|victor\/frame_\d{3}(?:_indexed)?)\.png$/i,
