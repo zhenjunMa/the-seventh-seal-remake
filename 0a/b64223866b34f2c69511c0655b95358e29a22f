@@ -1,0 +1,32 @@
+.gitignore
+  s_8071dbc61c5756::t_7884e50612c707 111
+  s_8071dbc61c5756::t_70ae293238fa50 110
+remake/runtime/web/startup.css
+  s_8071dbc61c5756::t_da25b1bd423609 5-7,11-12,14-19
+  s_8071dbc61c5756::t_5843fbee07900d 8-9,13
+  s_8071dbc61c5756::t_0553af830724bb 10
+remake/runtime/web/index.html
+  s_8071dbc61c5756::t_6a9d1a7550756e 61
+remake/runtime/web/startup_view.mjs
+  s_8071dbc61c5756::t_140ae2cfc867f7 32-33,38,43-44,48-49,51
+  s_8071dbc61c5756::t_7884e50612c707 7,34-37,39-40,47,50,52-57
+remake/runtime/web/startup_help_view.mjs
+  s_8071dbc61c5756::t_7884e50612c707 48
+  s_8071dbc61c5756::t_140ae2cfc867f7 39-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "0ab64223866b34f2c69511c0655b95358e29a22f",
+  "prompts": {},
+  "sessions": {
+    "s_8071dbc61c5756": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f90-5db9-7e23-8fee-abc66e22bcf5",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
