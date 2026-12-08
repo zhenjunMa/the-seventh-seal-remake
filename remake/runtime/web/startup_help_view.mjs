@@ -36,16 +36,16 @@ export async function loadStartupHelpText(json){
   return {textRenderer,bodyInk:{...ink,font:font_key},keyInk:{...ink,font:ascii_font_key}};
 }
 
-export async function loadHelpPlaquePatches(image){
-  const path='/content/startup/help-plaques';
-  if(hdImagesEnabled()){
-    const hd=await image(path+'-2x.png').catch(()=>null);
-    if(hd)return hd;
-  }
-  return image(path+'.png');
+export async function loadHelpArtwork(image,sources,ordinaryFile,hdFile){
+  const isHd=source=>(source.pixelScale??1)>1;
+  const load=file=>image('/content/startup/'+file);
+  // 高清包可以逐帧回退，面板文字应跟随实际载入的底图。
+  const hd=sources.some(isHd)?await load(hdFile).catch(()=>null):null;
+  const ordinary=!hd||sources.some(source=>!isHd(source))?await load(ordinaryFile):null;
+  return source=>isHd(source)&&hd?hd:ordinary;
 }
 
-export function bakeHelpPlaque(source,patches,selected,index){
+export function bakeStartupPlaque(source,patches,row){
   const pixelScale=source.pixelScale??1;
   const image=document.createElement('canvas');
   image.width=source.width*pixelScale;
@@ -56,8 +56,6 @@ export function bakeHelpPlaque(source,patches,selected,index){
   context.imageSmoothingEnabled=false;
   drawImageRegion(context,source,0,0);
 
-  // Rows 0–2 replace the selected captions and rows 3–5 the inactive ones.
-  const row=selected?index:index+helpSections.length;
   const patchScale=patches.width/plaquePatchWidth;
   context.globalCompositeOperation='source-atop';
   drawImageRegion(context,patches,0,row*plaquePatchHeight*patchScale,patches.width,plaquePatchHeight*patchScale,

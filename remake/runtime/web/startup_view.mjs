@@ -4,7 +4,7 @@ import {StartupSequence} from './core/ui/startup.mjs';
 import {appendSavePreview} from './save_preview_view.mjs';
 import {renderSaveSlotText} from './save_slot_view.mjs';
 import {bakeHelpWheelFrame} from './startup_help_label.mjs';
-import {bakeHelpPlaque,helpSections,loadHelpPlaquePatches,StartupHelpView} from './startup_help_view.mjs';
+import {bakeStartupPlaque,helpSections,loadHelpArtwork,StartupHelpView} from './startup_help_view.mjs';
 
 const labels=['游戏读取','开始游戏','特典','说明'];
 const buttonIds=['menuLoad','menuNew','menuExtras','menuHelp'];
@@ -29,18 +29,32 @@ export class StartupView {
     const assets=manifest.assets;
     this.backgroundIndex=Math.floor(Math.random()*assets.menuback.frames.length);
     const frames=Object.entries(assets).flatMap(([key,asset])=>key==='menuback'?[asset.frames[this.backgroundIndex]]:asset.frames);
-    const [helpFace,helpPlaquePatches]=await Promise.all([
-      this.image('/content/startup/help-wheel-label.png'),
-      loadHelpPlaquePatches(this.image),
-      ...frames.map(async frame=>this.images.set(frame.path,await this.image(frame.path))),
+    await Promise.all(frames.map(async frame=>this.images.set(frame.path,await this.image(frame.path))));
+    const sourceFor=frame=>this.images.get(frame.path);
+    const helpPlaqueKeys=['menusub2','menusub22'];
+    // 图集前五行是选中态，后五行按相同顺序排列未选中态。
+    const menuPlaques=['menusub0','menusub1','menusub2','menusub02','menusub12','menusub22'].flatMap(key=>assets[key].frames);
+    const [wheelFace,helpPatches,menuPatches]=await Promise.all([
+      loadHelpArtwork(this.image,assets.menubtn.frames.map(sourceFor),'help-wheel-label-1x.png','help-wheel-label.png'),
+      loadHelpArtwork(this.image,helpPlaqueKeys.flatMap(key=>assets[key].frames.map(sourceFor)),'help-plaques.png','help-plaques-2x.png'),
+      menuPlaques.some(frame=>sourceFor(frame).pixelScale>1)?this.image('/content/startup/menu-plaques-2x.png').catch(()=>null):null,
     ]);
     for(const [index,frame] of assets.menubtn.frames.entries()){
-      this.images.set(frame.path,bakeHelpWheelFrame(this.images.get(frame.path),helpFace,index));
+      const source=sourceFor(frame);
+      this.images.set(frame.path,bakeHelpWheelFrame(source,wheelFace(source),index));
     }
     this.helpPlaques={};
-    for(const key of ['menusub2','menusub22']){
-      this.helpPlaques[key]=assets[key].frames.map((frame,index)=>
-        bakeHelpPlaque(this.images.get(frame.path),helpPlaquePatches,key==='menusub2',index));
+    for(const [state,key] of helpPlaqueKeys.entries()){
+      this.helpPlaques[key]=assets[key].frames.map((frame,index)=>{
+        const source=sourceFor(frame);
+        return bakeStartupPlaque(source,helpPatches(source),index+state*helpSections.length);
+      });
+    }
+    if(menuPatches){
+      for(const [row,frame] of menuPlaques.entries()){
+        const source=sourceFor(frame);
+        if(source.pixelScale>1)this.images.set(frame.path,bakeStartupPlaque(source,menuPatches,row));
+      }
     }
     this.ctx??=drawingContext(this.canvas);
     if(this.sequence.stage==='menu')this.changeStage(this.sequence.snapshot());
