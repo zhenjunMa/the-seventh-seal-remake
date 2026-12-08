@@ -65,7 +65,7 @@ export class StartupView {
     this.root=$('startMenu');this.canvas=$('startupCanvas');this.ctx=manifest?drawingContext(this.canvas):null;
     this.video=$('startupVideo');this.pressVideo=$('startupPressVideo');
     this.bonusVideo=$('startupBonusVideo');
-    this.helpView=new StartupHelpView({$,loadText:loadHelpText,getMenuTextRenderer,onChangeHd,onClose:()=>this.closeSubmenu()});
+    this.helpView=new StartupHelpView({$,loadText:loadHelpText,getMenuTextRenderer,onChangeHd});
     this.extraCategories=extras.filter(({key})=>key==='music'||media.extras?.[key]?.length);
     this.images=new Map();this.allowResume=false;this.pending=false;
     this.sequence=new StartupSequence(snapshot=>this.changeStage(snapshot));
@@ -304,7 +304,7 @@ export class StartupView {
     }
     const helpFrame=this.selected===2?this.extraCategories[this.plaqueIndex].frame:this.plaqueIndex;
     if(this.selected!==3)this.asset('menuhlp'+this.selected+helpFrame,0,this.helpX??0,400);
-    if(this.submenu==='help')this.helpView.drawBoard(c,this.panelX,this.plaqueIndex);
+    if(this.submenu==='help')this.helpView.drawBoard(c,this.panelX);
     if(this.panelType==='read'&&this.panelX>-432){
       this.asset('menulbk',0,this.panelX-8,60);
       const row=this.subIndex-this.listTop,layout=this.manifest.layout?.read;

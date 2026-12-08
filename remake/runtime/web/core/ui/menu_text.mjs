@@ -38,14 +38,17 @@ export async function createMenuTextRenderer(manifest, options = {}) {
     }
     return tinted.get(cacheKey);
   }
-  function runs(text,key,{advanceOverride=null,layout='textout',lineHeight=null}={}) {
+  function runs(text,key,{advanceOverride=null,layout='textout',lineHeight=null,proportionalHdAscii=false}={}) {
     const font=manifest.fonts[key];
     if(!font)throw new Error('菜单字形来源不存在');
     if(!['textout','mnu'].includes(layout))throw new Error('菜单文本布局无效');
     const characters=[...String(text)],result=[],unit=advanceOverride??lineHeight??font.height+1;
     const glyph=char=>{const g=font.glyphs[char];if(!g)throw new Error('菜单字形未导出: '+char);return g;};
+    const hd=proportionalHdAscii?hdAtlases.get(key):null;
     if(layout==='textout')return characters.map(char=>{
-      const g=glyph(char),advance=advanceOverride!==null&&char.codePointAt(0)>127?advanceOverride:g.advance;
+      const g=glyph(char),ascii=char.codePointAt(0)<128,ink=ascii?hd?.glyphs[char]:null;
+      let advance=ascii?g.advance:advanceOverride??g.advance;
+      if(ink?.width)advance=Math.ceil((ink.offset_x+ink.width)/hd.scale)+1;
       return {text:char,advance,wrapWidth:advance};
     });
     // 0x5341A1/0x53434C measure an ASCII word with GetCharWidthA, while
@@ -80,9 +83,9 @@ export async function createMenuTextRenderer(manifest, options = {}) {
   function paint(canvas,text,options={}) {
     const {font:key='simsun18',foreground='#ffffff',shadow:baseShadow='#222222',hdShadow=baseShadow,
       maxWidth=null,maxLines=Infinity,lineHeight=null,align='left',advanceOverride=null,boxHeight=null,verticalAlign='top',layout='textout',shadowOffsets=[[-1,-1],[1,1]],
-      composite=true,embedded=false}=options;
+      composite=true,embedded=false,proportionalHdAscii=false}=options;
     const hd=hdAtlases.get(key),shadow=hd?hdShadow:baseShadow;
-    text=String(text);const signature=JSON.stringify([text,key,foreground,shadow,maxWidth,maxLines,lineHeight,align,advanceOverride,boxHeight,verticalAlign,layout,shadowOffsets,composite,embedded]);
+    text=String(text);const signature=JSON.stringify([text,key,foreground,shadow,maxWidth,maxLines,lineHeight,align,advanceOverride,boxHeight,verticalAlign,layout,shadowOffsets,composite,embedded,proportionalHdAscii]);
     const font=manifest.fonts[key];
     if(!font)throw new Error('菜单字形来源不存在');
     if(maxWidth!==null&&(!Number.isFinite(maxWidth)||maxWidth<=0))throw new Error('菜单文本宽度无效');
@@ -98,7 +101,7 @@ export async function createMenuTextRenderer(manifest, options = {}) {
     const rows=[];
     for(const original of text.split('\n')) {
       let row=[],length=0;
-      for(const run of runs(original,key,{advanceOverride,layout,lineHeight})) {
+      for(const run of runs(original,key,{advanceOverride,layout,lineHeight,proportionalHdAscii})) {
         if(maxWidth!==null&&row.length&&length+run.wrapWidth>maxWidth){rows.push({runs:row,width:length});row=[];length=0;}
         row.push({...run,x:length});length+=run.advance;
       }

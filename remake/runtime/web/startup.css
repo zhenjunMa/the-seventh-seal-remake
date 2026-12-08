@@ -51,43 +51,17 @@
 .startup-help dd { margin:0; }
 .startup-help kbd { font:inherit; }
 .startup-help button { pointer-events:auto; }
-#startupHelpBack {
-  position:absolute;
-  left:36px;
-  bottom:18px;
-  padding:2px 4px;
-  border:1px solid transparent;
-  background:none;
-  color:#5b2417;
-  font:13px SimSun,"Songti SC",serif;
-}
-#startupHelpBack:hover { border-color:currentColor; }
-#startupHelpBack kbd { margin-left:4px; }
-.startup-settings {
-  position:absolute;
-  left:24px;
-  top:31px;
-  width:360px;
-  min-height:98px;
-  padding:14px 20px;
-  border:1px solid #9e8052;
-  background:#151411ed;
-  color:#fff87a;
-  font:18px SimSun,"Songti SC",serif;
-}
 .startup-setting-row { display:flex; align-items:center; justify-content:space-between; }
 #startupHelpHd {
   display:flex;
   align-items:center;
-  gap:5px;
-  padding:3px 5px;
-  border:1px solid transparent;
-  background:none;
-  color:#fff;
+  gap:4px;
+  padding:2px 4px;
+  border:0;
+  background:transparent;
+  color:inherit;
   font:inherit;
 }
-#startupHelpHd[aria-checked=true] { color:#fff87a; }
 #startupHelpHdMark { width:24px;height:24px;image-rendering:pixelated; }
 .startup-help-ink { display:block;image-rendering:pixelated;pointer-events:none; }
-#startupHelpHdHint { margin:8px 0 0; color:#dfd3af; font-size:13px; }
-.startup-settings:not([hidden]) ~ #startupHelpBack { top:136px;bottom:auto;color:#f3dfb1;background:#151411ed; }
+#startupHelpHdHint { margin:8px 0 0; color:#5b2417; font-size:13px; }

@@ -63,7 +63,7 @@
             <section id="startupHelp" class="startup-help" aria-label="说明" tabindex="-1" hidden>
               <p id="startupRemake" class="startup-help-copy" data-help-ink="body" aria-label="重制说明" hidden>你好</p>
               <dl id="startupControls" class="startup-help-copy startup-help-controls" aria-label="游戏操作" hidden>
-                <div><dt data-help-ink="body">移动</dt><dd data-help-ink="body"><kbd>方向键</kbd> / <kbd>WASD</kbd></dd></div>
+                <div><dt data-help-ink="body">移动</dt><dd data-help-ink="body"><kbd>方向键</kbd></dd></div>
                 <div><dt data-help-ink="body">走路 / 跑步切换</dt><dd data-help-ink="key"><kbd>Shift</kbd></dd></div>
                 <div><dt data-help-ink="body">交互、确认、推进对白</dt><dd data-help-ink="body"><kbd>空格</kbd></dd></div>
                 <div><dt data-help-ink="body">打开游戏选项 / 返回</dt><dd data-help-ink="key"><kbd>Esc</kbd></dd></div>
@@ -72,14 +72,13 @@
                 <div><dt data-help-ink="body">快速读档</dt><dd data-help-ink="key"><kbd>F5</kbd></dd></div>
                 <div><dt data-help-ink="body">开启 / 关闭双倍加速</dt><dd data-help-ink="key"><kbd>Ctrl</kbd></dd></div>
               </dl>
-              <section id="startupSettings" class="startup-settings" aria-label="游戏设置" hidden>
+              <section id="startupSettings" class="startup-help-copy" aria-label="游戏设置" hidden>
                 <div class="startup-setting-row">
-                  <span id="startupHelpHdLabel" data-help-ink="setting">高清素材</span>
+                  <span id="startupHelpHdLabel" data-help-ink="body">高清素材</span>
                   <button id="startupHelpHd" type="button" role="switch" aria-checked="false" aria-labelledby="startupHelpHdLabel"><canvas id="startupHelpHdMark" width="24" height="24" aria-hidden="true"></canvas><span id="startupHelpHdState" aria-hidden="true">关</span></button>
                 </div>
                 <p id="startupHelpHdHint" data-help-ink="hint" role="status" hidden>重新载入页面后生效</p>
               </section>
-              <button id="startupHelpBack" type="button">返回 <kbd>Esc</kbd></button>
             </section>
             <video id="startupBonusVideo" class="startup-video" playsinline preload="none" hidden></video>
             <button id="menuResume" class="sr-only" hidden>继续游戏</button>
