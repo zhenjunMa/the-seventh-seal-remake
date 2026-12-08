@@ -1,0 +1,9 @@
+{
+  "name": "seventh-seal",
+  "productName": "第七封印",
+  "windowTitle": "第七封印 重制 一 免费分享 | B站 @凌风郎少",
+  "titleBarHeight": 38,
+  "version": "0.8.0",
+  "private": true,
+  "main": "main.js"
+}

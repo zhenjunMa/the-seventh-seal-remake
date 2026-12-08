@@ -327,10 +327,17 @@ class RuntimeServer(ThreadingHTTPServer):
             self.runtime_items_cache = (fingerprint, response)
             return response
 
+
+def stop_on_stdin_close(server):
+    sys.stdin.buffer.read()
+    server.shutdown()
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=8767)
     parser.add_argument('--save-dir', type=Path, help='独立验收存档目录；默认使用 remake/saves')
+    parser.add_argument('--exit-on-stdin-close', action='store_true', help='启动器关闭输入管道时停止服务')
     args = parser.parse_args()
     server = RuntimeServer(('127.0.0.1', args.port), RuntimeHandler, save_dir=args.save_dir)
     try:
@@ -338,7 +345,9 @@ if __name__ == '__main__':
     except (OSError, ValueError):
         # The runtime endpoint reports missing or invalid data when requested.
         pass
-    print(f'Seventh Seal runtime: http://127.0.0.1:{args.port}/', flush=True)
+    if args.exit_on_stdin_close:
+        threading.Thread(target=stop_on_stdin_close, args=(server,), daemon=True).start()
+    print(f'Seventh Seal runtime: http://127.0.0.1:{server.server_port}/', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

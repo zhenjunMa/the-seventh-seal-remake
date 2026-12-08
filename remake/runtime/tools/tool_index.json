@@ -1005,6 +1005,12 @@
       "imported_by": []
     },
     {
+      "path": "package_release.py",
+      "role": "daily-entry",
+      "build_targets": [],
+      "imported_by": []
+    },
+    {
       "path": "prepare_battle_loading_fixture.mjs",
       "role": "fixture-or-observation-preparation",
       "build_targets": [],

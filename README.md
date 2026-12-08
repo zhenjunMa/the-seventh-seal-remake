@@ -55,6 +55,22 @@ Windows 下用 `python -m venv .venv` 创建虚拟环境，并将 `.venv/bin/pyt
 | --- | --- |
 | `--port <端口>` | 修改服务端口，默认 `8767`。 |
 
+#### macOS 本机试玩包
+
+在 Apple Silicon Mac 上，先按前文导出运行素材，再用装有 Pillow 的独立 Python 3.12 环境（例如由 `uv` 管理的 Python）运行：
+
+```sh
+.venv/bin/python -B remake/runtime/tools/package_release.py
+```
+
+产物为 `dist/mac/第七封印.app`，可以从 Finder 双击启动，或复制到其他目录后启动。第一次构建会下载并校验 Electron，后续复用本地缓存。首版包使用原版画质，采用本机临时签名。图标取自项目根目录的 `第七封印简体中文版.exe`，也可以用 `--installer` 指定同版安装程序的路径。`F11` 或 `Control+Command+F` 切换全屏。
+
+试玩包使用本地端口 `48767`，存档位于 `~/Library/Application Support/SeventhSeal/saves`。关闭正在运行的试玩包后，可以用独立的应用数据目录同时隔离设置和存档：
+
+```sh
+open -n "dist/mac/第七封印.app" --args --user-data-dir="$(mktemp -d /tmp/seventh-seal.XXXXXX)"
+```
+
 ### 3. 生成高清素材（可选）
 
 用装有 Real-ESRGAN 的 Python 环境运行。第一条生成界面、静态场景和字库，第二条生成动画图集。

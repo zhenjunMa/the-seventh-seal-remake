@@ -73,6 +73,29 @@ export function validateAudioManifest(data) {
   return data;
 }
 
+const channelNames = ['master', 'music', 'effects'];
+const defaultStorageKey = 'seventh-seal-audio-v1';
+const volumeValue = value => { const number = Number(value); requireValue(Number.isFinite(number) && number >= 0 && number <= 1, '音量须在 0 至 1 之间'); return number; };
+
+export function readAudioChannels(options = {}) {
+  const {storage} = options;
+  const storageKey = options.storageKey ?? defaultStorageKey;
+  let saved = null;
+  try { saved = JSON.parse(storage?.getItem(storageKey) ?? 'null'); } catch {}
+  const savedVolume = (value, fallback) => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback;
+  return Object.fromEntries(channelNames.map(name => [name, {
+    volume: volumeValue(options.channels?.[name]?.volume ?? (name === 'master' ? options.volume : undefined)
+      ?? savedVolume(saved?.channels?.[name]?.volume, name === 'master' ? savedVolume(saved?.volume, 1) : 1)),
+    muted: Boolean(options.channels?.[name]?.muted ?? (name === 'master' ? options.muted : undefined)
+      ?? saved?.channels?.[name]?.muted ?? (name === 'master' && saved?.muted === true))
+  }]));
+}
+
+export function mixAudioVolume(channels, name) {
+  return Math.max(1, Math.min(127,
+    Math.floor(2 * Math.round(channels.master.volume * 64) * Math.round(channels[name].volume * 64) / 64))) / 127;
+}
+
 export function createAudioController(manifest, options = {}) {
   validateAudioManifest(manifest);
   const mapAmbience = options.mapAmbience;
@@ -83,20 +106,9 @@ export function createAudioController(manifest, options = {}) {
     ? manifest.clips[id] : clipsByName.get(id.toLowerCase()));
   const createMedia = options.createMedia ?? (path => new Audio(path));
   const getBattleEffectRate = options.getBattleEffectRate ?? (() => 1);
-  const storage = options.storage ?? null, storageKey = options.storageKey ?? 'seventh-seal-audio-v1';
-  let saved = null;
-  try { saved = JSON.parse(storage?.getItem(storageKey) ?? 'null'); } catch {}
-  const volumeValue = value => { const number = Number(value); requireValue(Number.isFinite(number) && number >= 0 && number <= 1, '音量须在 0 至 1 之间'); return number; };
-  const channelNames = ['master', 'music', 'effects'];
-  const savedVolume = (value, fallback) => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback;
-  const channels = Object.fromEntries(channelNames.map(name => [name, {
-    volume: volumeValue(options.channels?.[name]?.volume ?? (name === 'master' ? options.volume : undefined)
-      ?? savedVolume(saved?.channels?.[name]?.volume, name === 'master' ? savedVolume(saved?.volume, 1) : 1)),
-    muted: Boolean(options.channels?.[name]?.muted ?? (name === 'master' ? options.muted : undefined)
-      ?? saved?.channels?.[name]?.muted ?? (name === 'master' && saved?.muted === true))
-  }]));
-  const channelVolume = name => Math.max(1, Math.min(127,
-    Math.floor(2 * Math.round(channels.master.volume * 64) * Math.round(channels[name].volume * 64) / 64))) / 127;
+  const storage = options.storage ?? null, storageKey = options.storageKey ?? defaultStorageKey;
+  const channels = readAudioChannels(options);
+  const channelVolume = name => mixAudioVolume(channels, name);
   const channelMuted = name => channels.master.muted || channels[name].muted;
   let unlocked = false, disposed = false, storyMusicSuppressed=false;
   let positionalContext = null;

@@ -1,0 +1,72 @@
+html[data-release="1"], html[data-release="1"] body {
+  margin: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+html[data-release="1"] {
+  --titlebar-reserved-height: var(--desktop-titlebar-height);
+  --game-available-height: calc(100vh - var(--titlebar-reserved-height));
+}
+
+html[data-native-fullscreen] {
+  --titlebar-reserved-height: 0px;
+}
+
+.desktop-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--desktop-titlebar-height);
+  padding: 0 14px 0 82px;
+  background: #202125;
+  color: #f3f3f4;
+  font: 13px system-ui, sans-serif;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.desktop-titlebar img {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.desktop-titlebar span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-native-fullscreen] .desktop-titlebar {
+  display: none;
+}
+
+[data-release="1"] :is(.masthead, .scene-bar, .game-controls, #status, main > aside, body > footer) {
+  display: none;
+}
+
+[data-release="1"] main {
+  display: grid;
+  grid-template-columns: 1fr;
+  place-items: center;
+  gap: 0;
+  width: 100vw;
+  height: var(--game-available-height);
+  max-width: none;
+  margin: 0;
+}
+
+[data-release="1"] .game-shell {
+  border: 0;
+  border-radius: 0;
+  background: #000;
+  box-shadow: none;
+}
+
+[data-release="1"] #screen {
+  width: min(100vw, calc(var(--game-available-height) * 4 / 3));
+  height: min(var(--game-available-height), calc(100vw * 3 / 4));
+  min-height: 0;
+  background: #000;
+}

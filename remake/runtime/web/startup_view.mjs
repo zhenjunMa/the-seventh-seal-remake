@@ -1,4 +1,5 @@
 import {drawImageRegion} from './core/resources/image_regions.mjs';
+import {mixAudioVolume} from './core/resources/audio.mjs';
 import {drawingContext} from './phaser/rendering/recorded_surface.mjs';
 import {StartupSequence} from './core/ui/startup.mjs';
 import {appendSavePreview} from './save_preview_view.mjs';
@@ -59,19 +60,20 @@ export class StartupView {
     this.ctx??=drawingContext(this.canvas);
     if(this.sequence.stage==='menu')this.changeStage(this.sequence.snapshot());
   }
-  constructor({manifest,media,$,image,audio,onNew,onLoad,onResume,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,getMenuTextRenderer,onChangeHd,isBusy=()=>false,status,log}) {
-    Object.assign(this,{manifest,media,$,image,audio,onNew,onLoad,onResume,onStage,refreshSaves,loadHelpResources,isBusy,status,log});
+  constructor({manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onResume,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,getMenuTextRenderer,onChangeHd,hdAvailable=true,isBusy=()=>false,status,log}) {
+    Object.assign(this,{manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onResume,onStage,refreshSaves,loadHelpResources,isBusy,status,log});
     this.readSaves=getSaves??(()=>{const summary=getSave?.();return summary?[{slot:'manual',label:'普通存档',summary}]:[];});
     this.root=$('startMenu');this.canvas=$('startupCanvas');this.ctx=manifest?drawingContext(this.canvas):null;
     this.video=$('startupVideo');this.pressVideo=$('startupPressVideo');
     this.bonusVideo=$('startupBonusVideo');
     this.helpView=new StartupHelpView({$,loadText:loadHelpText,getMenuTextRenderer,onChangeHd});
+    this.helpSections=hdAvailable?helpSections:helpSections.slice(0,-1);
     this.extraCategories=extras.filter(({key})=>key==='music'||media.extras?.[key]?.length);
     this.images=new Map();this.allowResume=false;this.pending=false;
     this.sequence=new StartupSequence(snapshot=>this.changeStage(snapshot));
     this.root.addEventListener('pointerdown',event=>{
       if(this.sequence.stage==='menu')return;
-      this.syncVideoAudio(true);if(this.sequence.pointer(event.button)){event.preventDefault();event.stopPropagation();}
+      if(this.sequence.pointer(event.button)){event.preventDefault();event.stopPropagation();}
     });
     this.root.addEventListener('contextmenu',event=>event.preventDefault());
     this.root.addEventListener('wheel',event=>{
@@ -171,25 +173,14 @@ export class StartupView {
     }
     this.announce(stage==='gametitle'?'片头电影，Esc跳过':stage==='preopenpress'?'启动提示过渡':'按空格进入主菜单');
     this.log({type:'startup-media-enter',stage,source:clip.source,url:clip.url,loop:video.loop});
-    const playback=video.play();
-    playback?.catch(error=>{
-      if(this.sequence.epoch!==epoch)return;
-      if(error.name==='NotAllowedError'){
-        // A browser can block sound before a trusted gesture. Keep the source
-        // film running silently, then enable its sound on the first gesture.
-        video.muted=true;
-        video.play().catch(failure=>{if(this.sequence.epoch===epoch){this.status('点击启动画面以播放片头。');this.log({type:'startup-play-blocked',error:failure.message});}});
-      }else if(error.name!=='AbortError')this.sequence.fail(epoch);
-    });
+    video.play().catch(error=>{if(error.name!=='AbortError')this.sequence.fail(epoch);});
   }
-  syncVideoAudio(retry=false){
-    const video=this.activeVideo;
-    if(this.audio){
-      const settings=this.audio.snapshot(),channels=settings.channels;
-      video.muted=!settings.unlocked||channels.master.muted||channels.music.muted;
-      video.volume=Math.max(1,Math.min(127,Math.floor(2*Math.round(channels.master.volume*64)*Math.round(channels.music.volume*64)/64)))/127;
+  syncVideoAudio(){
+    const video=this.activeVideo,channels=this.audio?.snapshot().channels??this.initialAudioChannels;
+    if(channels){
+      video.muted=channels.master.muted||channels.music.muted;
+      video.volume=mixAudioVolume(channels,'music');
     }
-    if(retry&&video.paused&&['gametitle','preopenpress','openpress'].includes(this.sequence.stage))video.play().catch(()=>{});
   }
   cue(name){const id=this.manifest.audio.cues[name];if(id)this.audio.playClip(id);}
   closeSubmenu(){
@@ -203,7 +194,7 @@ export class StartupView {
     this.plaqueIndex=index;this.submenu='help';this.panelType='help';
     this.draw();this.renderOptions();this.updateButtons();
     this.helpView.focus(index);
-    this.announce(helpSections[index]+'，按 Esc 返回。');
+    this.announce(this.helpSections[index]+'，按 Esc 返回。');
   }
   select(index){
     if(this.submenu||this.rotation||index===this.selected)return;
@@ -213,7 +204,6 @@ export class StartupView {
   }
   key(key,repeat=false){
     if(this.sequence.stage==='closed')return false;
-    this.syncVideoAudio(true);
     if(this.bonusPlayback){
       if(key==='Escape'&&!repeat)this.finishBonus(this.bonusPlayback);
       return true;
@@ -224,7 +214,7 @@ export class StartupView {
     if(this.submenu){
       if(this.submenu==='help'){
         if(key==='ArrowUp'||key==='ArrowDown'){
-          const next=Math.max(0,Math.min(helpSections.length-1,this.plaqueIndex+(key==='ArrowUp'?-1:1)));
+          const next=Math.max(0,Math.min(this.helpSections.length-1,this.plaqueIndex+(key==='ArrowUp'?-1:1)));
           if(next!==this.plaqueIndex){this.cue('move');this.showHelpPage(next);}
         }else if(this.plaqueIndex!==helpSections.length-1||!this.helpView.settingsKey(key)){
           if(key===' ')this.closeSubmenu();
@@ -293,7 +283,7 @@ export class StartupView {
     for(let i=0;i<this.plaqueCount();i++){
       const x=this.plaqueX?.[i]??450,y=100+50*i;
       if(this.selected===3){
-        if(i>=helpSections.length)continue;
+        if(i>=this.helpSections.length)continue;
         const key=i===this.plaqueIndex?'menusub2':'menusub22';
         const image=this.helpPlaques?.[key]?.[i];
         if(image)drawImageRegion(c,image,x,y);
@@ -325,7 +315,7 @@ export class StartupView {
   }
   plaqueCount(){
     if(this.selected===2)return this.extraCategories.length;
-    if(this.selected===3)return helpSections.length+Number(this.allowResume);
+    if(this.selected===3)return this.helpSections.length+Number(this.allowResume);
     return 1;
   }
   galleryTop(index){return index<18?Math.max(0,Math.min(11,index-3)):Math.max(18,Math.min(23,index-3));}
@@ -357,9 +347,9 @@ export class StartupView {
     const add=(text,x,y,w,h,index,handler)=>{const button=document.createElement('button');button.textContent=text;button.type='button';button.tabIndex=-1;
       button.setAttribute('aria-current',String(index===this.subIndex));Object.assign(button.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
       button.onclick=handler;holder.append(button);return button;};
-    const captions=this.selected===2?this.extraCategories.map(({label})=>label):this.selected===3?[...helpSections,'回到游戏']:[labels[this.selected]];
+    const captions=this.selected===2?this.extraCategories.map(({label})=>label):this.selected===3?[...this.helpSections,'回到游戏']:[labels[this.selected]];
     for(let i=0;i<this.plaqueCount();i++){
-      const help=this.selected===3&&i<helpSections.length,resume=this.selected===3&&!help;
+      const help=this.selected===3&&i<this.helpSections.length,resume=this.selected===3&&!help;
       const caption=resume?captions[i]:'';
       const button=add(caption,450,resume?263:100+50*i,184,resume?27:51,i,()=>{
         if(this.submenu==='help'&&help){
@@ -408,7 +398,7 @@ export class StartupView {
     if(!this.submenu){
       if(this.selected===1){this.cue('confirm');await this.run(this.onNew);return;}
       if(this.selected===3){
-        if(this.plaqueIndex===helpSections.length&&this.allowResume){this.cue('confirm');this.onResume();return;}
+        if(this.plaqueIndex===this.helpSections.length&&this.allowResume){this.cue('confirm');this.onResume();return;}
         const epoch=this.sequence.epoch;
         if(!this.helpView.resources)await this.run(async()=>{
           const [resources]=await Promise.all([this.loadHelpResources(),this.helpView.prepareText()]);

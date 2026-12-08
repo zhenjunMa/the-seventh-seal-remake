@@ -8,7 +8,7 @@ import {createPartyActors} from "../core/party/party_attributes.mjs";
 import {validateForestReactionsData} from "../core/battle/battle_reactions.mjs";
 import {validateForestStatusData} from "../core/battle/battle_status.mjs";
 import {ChapterRunner} from "../core/story/chapter_runner.mjs";
-import {createAudioController} from "../core/resources/audio.mjs";
+import {createAudioController,readAudioChannels} from "../core/resources/audio.mjs";
 import {createMenuFeedback,operationFeedbackState} from "../core/ui/menu_feedback.mjs";
 import {OperationMenuView} from "../operation_menu_view.mjs";
 import {createMenuTextRenderer} from "../core/ui/menu_text.mjs";
@@ -64,7 +64,8 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
   }
   async function boot(startEngine,signal){
     actions.busy('boot');
-    configureHdImages(hdImagesPreference());
+    const hdAvailable=document.documentElement.dataset.release!=='1';
+    configureHdImages(hdAvailable&&hdImagesPreference());
     state.saveStorage=createSaveStorage();
     const startupMedia=await actions.json('data/startup_media.json');
     signal.throwIfAborted();
@@ -73,7 +74,8 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
     const loadFullCatalog=()=>fullCatalog??=loadImageCatalog();
     let finishIntro;
     const introReady=new Promise(resolve=>{finishIntro=resolve;});
-    const view=state.startupView=new StartupView({media:startupMedia,$,image:actions.image,
+    const view=state.startupView=new StartupView({media:startupMedia,$,image:actions.image,hdAvailable,
+      initialAudioChannels:readAudioChannels({storage:localStorage}),
       onStage:stage=>{
         if(stage!=='gametitle')finishIntro();
         phase=stage==='menu'?'menu':stage==='menu-loading'?'boot':'startup';
@@ -87,7 +89,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
       getSaves:()=>actions.saveEntries().filter(row=>row.summary),
       refreshSaves:()=>actions.refreshSaveSlots(),isBusy:()=>Boolean(state.saveOperation),status:actions.status,log:actions.log});
     actions.wireStartupInput();
-    actions.status('片头按Esc跳过；提示画面按空格进入主菜单。首次交互启用声音。');
+    actions.status('片头按 Esc 跳过；提示画面按空格进入主菜单。');
     view.start();
     // Let the video submit a frame before WebGL initialization competes for
     // the main thread. Skip and failed/slow media must also release boot.
@@ -117,7 +119,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
         {storage:localStorage,mapAmbience,getBattleEffectRate:()=>state.engine?.gameSpeed??1});
       state.audio.attachUnlock(document);
       if(interacted)state.audio.unlock();
-      view.audio=state.audio;view.syncVideoAudio(true);
+      view.audio=state.audio;view.syncVideoAudio();
       $('audioMuted').checked=state.audio.snapshot().muted;$('audioVolume').value=String(Math.round(state.audio.snapshot().volume*100));
       $('audioMuted').onchange=()=>state.audio.setMuted($('audioMuted').checked);
       $('audioVolume').oninput=()=>state.audio.setVolume(Number($('audioVolume').value)/100);
