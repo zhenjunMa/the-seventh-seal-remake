@@ -32,14 +32,18 @@ export class StartupView {
     const frames=Object.entries(assets).flatMap(([key,asset])=>key==='menuback'?[asset.frames[this.backgroundIndex]]:asset.frames);
     await Promise.all(frames.map(async frame=>this.images.set(frame.path,await this.image(frame.path))));
     const sourceFor=frame=>this.images.get(frame.path);
+    const hintSource=sourceFor(assets.menuhlp30.frames[0]);
     const helpPlaqueKeys=['menusub2','menusub22'];
     // 图集前五行是选中态，后五行按相同顺序排列未选中态。
     const menuPlaques=['menusub0','menusub1','menusub2','menusub02','menusub12','menusub22'].flatMap(key=>assets[key].frames);
-    const [wheelFace,helpPatches,menuPatches]=await Promise.all([
+    const [wheelFace,helpPatches,menuPatches,hintArtwork]=await Promise.all([
       loadHelpArtwork(this.image,assets.menubtn.frames.map(sourceFor),'help-wheel-label-1x.png','help-wheel-label.png'),
       loadHelpArtwork(this.image,helpPlaqueKeys.flatMap(key=>assets[key].frames.map(sourceFor)),'help-plaques.png','help-plaques-2x.png'),
       menuPlaques.some(frame=>sourceFor(frame).pixelScale>1)?this.image('/content/startup/menu-plaques-2x.png').catch(()=>null):null,
+      loadHelpArtwork(this.image,[hintSource],'help-hint.png','help-hint-2x.png'),
     ]);
+    this.helpHint=hintArtwork(hintSource);
+    this.helpHint.gpuPixelScale=this.helpHint.width/hintSource.width;
     for(const [index,frame] of assets.menubtn.frames.entries()){
       const source=sourceFor(frame);
       this.images.set(frame.path,bakeHelpWheelFrame(source,wheelFace(source),index));
@@ -293,7 +297,8 @@ export class StartupView {
       this.asset('menusub'+this.selected+(i===this.plaqueIndex?'':'2'),frame,x,y);
     }
     const helpFrame=this.selected===2?this.extraCategories[this.plaqueIndex].frame:this.plaqueIndex;
-    if(this.selected!==3)this.asset('menuhlp'+this.selected+helpFrame,0,this.helpX??0,400);
+    const hint=this.selected===3?this.helpHint:this.assetImage('menuhlp'+this.selected+helpFrame,0);
+    if(hint)drawImageRegion(c,hint,this.helpX??0,400);
     if(this.submenu==='help')this.helpView.drawBoard(c,this.panelX);
     if(this.panelType==='read'&&this.panelX>-432){
       this.asset('menulbk',0,this.panelX-8,60);
