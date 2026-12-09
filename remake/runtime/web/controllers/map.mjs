@@ -488,7 +488,7 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
         &&chapterObjectState(state.world.value,at.map_id,target.index,state.chapterStory)===3)
       label='机关已启动';
     else if(target.kind==='object'&&target.handler!=='tlk-object')label=`空格 · 查看${target.name}`;
-    if(hint.textContent!==label)inlineMenuText(hint,label,state.operationMenu.textRenderer,{fontSize:14,foreground:'#fff',shadow:'#000'});
+    if(hint.textContent!==label)inlineMenuText(hint,label,state.operationMenu.textRenderer,{fontSize:13,foreground:'#fff',shadow:'#000'});
   }
   async function approachConversation(npc,playback){
     const scene=state.scenes.current,map=scene.movement,world=state.world;

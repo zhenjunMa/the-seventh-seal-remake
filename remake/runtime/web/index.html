@@ -54,11 +54,11 @@
         <div id="sceneLoading" class="scene-loading" role="status" aria-label="正在加载场景" hidden><canvas width="640" height="480" aria-hidden="true"></canvas></div>
         <div id="startMenu" class="startup-screen" role="dialog" aria-modal="true" aria-label="第七封印启动界面" tabindex="0" hidden>
           <div id="startupViewport" class="startup-viewport">
-            <canvas id="startupCanvas" width="640" height="480" aria-label="原版主菜单"></canvas>
+            <canvas id="startupCanvas" width="640" height="480" aria-label="原版主菜单" aria-describedby="startupReleaseNotice"></canvas>
             <video id="startupPressVideo" class="startup-video" playsinline preload="auto" loop hidden></video>
             <video id="startupVideo" class="startup-video" playsinline preload="auto"></video>
             <nav id="startupButtons" aria-label="主菜单选项"><button id="menuLoad" aria-label="游戏读取"></button><button id="menuNew" aria-label="开始游戏"></button><button id="menuExtras" aria-label="特典"></button><button id="menuHelp" aria-controls="startupHelp" aria-expanded="false" aria-label="说明"></button></nav>
-            <p class="startup-release-notice">免费分享 唯一官方发布：B站 @凌风朗少 （UID 85618690） 付费购买请退款并举报</p>
+            <p id="startupReleaseNotice" hidden>免费分享 唯一官方发布：B站 @凌风朗少 （UID 85618690） 付费购买请退款并举报</p>
             <div id="startupOptions" aria-label="子菜单"></div>
             <section id="startupHelp" class="startup-help" aria-label="说明" tabindex="-1" hidden>
               <p id="startupRemake" class="startup-help-copy" data-help-ink="body" aria-label="重制说明" hidden>你好</p>
@@ -75,13 +75,12 @@
               <section id="startupSettings" class="startup-help-copy" aria-label="游戏设置" hidden>
                 <div class="startup-setting-row">
                   <span id="startupHelpHdLabel" data-help-ink="body">高清素材</span>
-                  <button id="startupHelpHd" type="button" role="switch" aria-checked="false" aria-labelledby="startupHelpHdLabel"><canvas id="startupHelpHdMark" width="24" height="24" aria-hidden="true"></canvas><span id="startupHelpHdState" aria-hidden="true">关</span></button>
+                  <button id="startupHelpHd" type="button" role="switch" aria-checked="false" aria-labelledby="startupHelpHdLabel"><span class="startup-help-hd-mark" aria-hidden="true"><canvas id="startupHelpHdMark" width="24" height="24"></canvas></span><span id="startupHelpHdState" aria-hidden="true">关</span></button>
                 </div>
                 <p id="startupHelpHdHint" data-help-ink="hint" role="status" hidden>重新载入页面后生效</p>
               </section>
             </section>
             <video id="startupBonusVideo" class="startup-video" playsinline preload="none" hidden></video>
-            <button id="menuResume" class="sr-only" hidden>继续游戏</button>
           </div>
           <span id="startupAnnouncement" class="sr-only" role="status"></span>
         </div>

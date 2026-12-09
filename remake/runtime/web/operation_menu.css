@@ -23,7 +23,7 @@
 .party-menu .roster-actor:hover{background:none}.roster-actor-image{left:0;top:0;width:480px;height:83px}.roster-actor-name{position:absolute;left:0;top:3px;color:#fff2bc;font-size:30px;font-weight:bold;text-shadow:2px 2px #000}
 .operation-summary,.actor-summary-values{position:absolute;left:20px;top:50px;width:480px;height:83px;font:18px SimSun,serif;line-height:18px;color:#fff;margin:0;text-shadow:-1px -1px #222,1px 1px #222}
 .actor-summary-values{left:0;top:0}.operation-summary div,.actor-summary-values div{position:absolute}.operation-summary dd,.actor-summary-values dd{margin:0;white-space:pre;letter-spacing:1px}
-.native-menu-number{position:relative;left:-1px;top:-1px;display:block;max-width:none;image-rendering:pixelated}
+.native-menu-number{position:relative;left:-1px;top:-1px;display:block;max-width:none}
 .summary-level{left:82px;top:44px;font-size:26px;line-height:26px}.summary-hp-current{left:178px;top:15px}.summary-hp-maximum{left:240px;top:15px}.summary-mp-current{left:178px;top:50px}.summary-mp-maximum{left:240px;top:50px}.summary-exp{left:372px;top:15px}.summary-next{left:372px;top:50px}
 .party-menu .operation-content{position:absolute;left:20px;top:145px;width:458px;height:269px;border:0;padding:0;margin:0;background:none}
 .party-menu .operation-content h3{margin:0}.party-menu .operation-content label{font:16px SimSun,serif;color:#dccb9a;margin:0}.party-menu .operation-content p{margin:0}

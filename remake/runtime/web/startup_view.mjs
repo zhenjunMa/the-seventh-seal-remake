@@ -4,7 +4,6 @@ import {drawingContext} from './phaser/rendering/recorded_surface.mjs';
 import {StartupSequence} from './core/ui/startup.mjs';
 import {appendSavePreview} from './save_preview_view.mjs';
 import {renderSaveSlotText} from './save_slot_view.mjs';
-import {inlineMenuText} from './menu_dom.mjs';
 import {bakeHelpWheelFrame} from './startup_help_label.mjs';
 import {bakeStartupPlaque,helpSections,loadHelpArtwork,StartupHelpView} from './startup_help_view.mjs';
 
@@ -27,8 +26,12 @@ export class StartupView {
     return view;
   }
   async prepareMenu(manifest) {
-    const notice=this.$('startupButtons').parentElement.querySelector('.startup-release-notice');
-    if(notice)inlineMenuText(notice,notice.textContent,this.textRenderer,{fontSize:10,foreground:'#fff2ce',shadow:'#201106'});
+    const notice=this.$('startupReleaseNotice');
+    if(notice){
+      const ink=notice.ownerDocument.createElement('canvas');
+      const {width}=this.textRenderer.paint(ink,notice.textContent,{fontSize:10,bold:true,foreground:'#fff2ce',shadow:'#201106',embedded:true});
+      this.releaseNotice={ink,x:(this.canvas.width-width)/2};
+    }
     this.manifest=manifest;
     const assets=manifest.assets;
     this.backgroundIndex=Math.floor(Math.random()*assets.menuback.frames.length);
@@ -67,15 +70,15 @@ export class StartupView {
     this.ctx??=drawingContext(this.canvas);
     if(this.sequence.stage==='menu')this.changeStage(this.sequence.snapshot());
   }
-  constructor({manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onResume,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,getMenuTextRenderer,onChangeHd,isBusy=()=>false,status,log}) {
-    Object.assign(this,{manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onResume,onStage,refreshSaves,loadHelpResources,isBusy,status,log});
+  constructor({manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,onChangeHd,isBusy=()=>false,status,log}) {
+    Object.assign(this,{manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onStage,refreshSaves,loadHelpResources,isBusy,status,log});
     this.readSaves=getSaves??(()=>{const summary=getSave?.();return summary?[{slot:'manual',label:'普通存档',summary}]:[];});
     this.root=$('startMenu');this.canvas=$('startupCanvas');this.ctx=manifest?drawingContext(this.canvas):null;
     this.video=$('startupVideo');this.pressVideo=$('startupPressVideo');
     this.bonusVideo=$('startupBonusVideo');
-    this.helpView=new StartupHelpView({$,loadText:loadHelpText,getMenuTextRenderer,onChangeHd});
+    this.helpView=new StartupHelpView({$,loadText:loadHelpText,onChangeHd});
     this.extraCategories=extras.filter(({key})=>key==='music'||media.extras?.[key]?.length);
-    this.images=new Map();this.allowResume=false;this.pending=false;
+    this.images=new Map();this.pending=false;
     this.sequence=new StartupSequence(snapshot=>this.changeStage(snapshot));
     this.root.addEventListener('pointerdown',event=>{
       if(this.sequence.stage==='menu')return;
@@ -92,7 +95,6 @@ export class StartupView {
       $(id).onclick=event=>{event.preventDefault();if(this.sequence.stage!=='menu'||this.pending||this.isBusy()||this.rotation)return;
         if(this.selected!==index)this.select(index);else this.confirm();};
     });
-    $('menuResume').onclick=()=>{if(this.allowResume)this.onResume();};
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(this.root);
   }
   assetImage(key,index){
@@ -104,8 +106,8 @@ export class StartupView {
   }
   announce(text){this.$('startupAnnouncement').textContent=text;}
   resize(){const rect=this.root.getBoundingClientRect();this.root.style.setProperty('--startup-scale',String(Math.min(rect.width/640,rect.height/480)));}
-  start(){this.allowResume=false;this.sequence.start();}
-  showMenu({allowResume=false}={}){this.allowResume=allowResume;this.sequence.enter('menu');}
+  start(){this.sequence.start();}
+  showMenu(){this.sequence.enter('menu');}
   hide(){this.sequence.close();}
   get activeVideo(){return this.bonusPlayback?this.bonusVideo:this.sequence.stage==='openpress'?this.pressVideo:this.video;}
   stopMedia(video){
@@ -136,14 +138,13 @@ export class StartupView {
     const isMenu=stage==='menu';this.canvas.hidden=!isMenu;
     this.$('startupButtons').hidden=!isMenu;this.$('startupOptions').hidden=true;
     this.helpView.show(null);
-    this.$('menuResume').hidden=!isMenu||!this.allowResume;
     if(isMenu){
       this.selected=0;this.frame=0;this.plaqueIndex=0;this.submenu=null;this.subIndex=0;this.listTop=0;
       this.extra=extras[0];this.panelX=-432;this.panelType=null;this.helpX=-432;this.plaqueX=[640,690,740];this.lastTick=performance.now();
       this.rotation={from:0,to:1,started:performance.now(),direction:1};
       this.menuTrack=this.manifest.audio.music;this.audio.setMusic(this.menuTrack);
       this.announce(labels[0]);this.draw();this.renderOptions();this.updateButtons();
-      this.log({type:'startup-main-menu',background:this.backgroundIndex,allow_resume:this.allowResume});
+      this.log({type:'startup-main-menu',background:this.backgroundIndex});
       return;
     }
     this.audio?.suspend();
@@ -285,11 +286,11 @@ export class StartupView {
   draw(){
     const c=this.ctx;c.clearRect(0,0,640,480);c.fillStyle='#000';c.fillRect(0,0,640,480);
     this.asset('menuback',this.backgroundIndex);
+    if(this.releaseNotice)drawImageRegion(c,this.releaseNotice.ink,this.releaseNotice.x,86);
     this.asset('menubtn',this.frame,420,320);
     for(let i=0;i<this.plaqueCount();i++){
       const x=this.plaqueX?.[i]??450,y=100+50*i;
       if(this.selected===3){
-        if(i>=helpSections.length)continue;
         const key=i===this.plaqueIndex?'menusub2':'menusub22';
         const image=this.helpPlaques?.[key]?.[i];
         if(image)drawImageRegion(c,image,x,y);
@@ -322,7 +323,7 @@ export class StartupView {
   }
   plaqueCount(){
     if(this.selected===2)return this.extraCategories.length;
-    if(this.selected===3)return helpSections.length+Number(this.allowResume);
+    if(this.selected===3)return helpSections.length;
     return 1;
   }
   galleryTop(index){return index<18?Math.max(0,Math.min(11,index-3)):Math.max(18,Math.min(23,index-3));}
@@ -351,14 +352,13 @@ export class StartupView {
   renderOptions(){
     const holder=this.$('startupOptions');holder.replaceChildren();holder.hidden=false;
     this.helpView.show(this.submenu==='help'?this.plaqueIndex:null);
-    const add=(text,x,y,w,h,index,handler)=>{const button=document.createElement('button');button.textContent=text;button.type='button';button.tabIndex=-1;
+    const add=(x,y,w,h,index,handler)=>{const button=document.createElement('button');button.type='button';button.tabIndex=-1;
       button.setAttribute('aria-current',String(index===this.subIndex));Object.assign(button.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
       button.onclick=handler;holder.append(button);return button;};
-    const captions=this.selected===2?this.extraCategories.map(({label})=>label):this.selected===3?[...helpSections,'回到游戏']:[labels[this.selected]];
+    const help=this.selected===3;
+    const captions=this.selected===2?this.extraCategories.map(({label})=>label):help?helpSections:[labels[this.selected]];
     for(let i=0;i<this.plaqueCount();i++){
-      const help=this.selected===3&&i<helpSections.length,resume=this.selected===3&&!help;
-      const caption=resume?captions[i]:'';
-      const button=add(caption,450,resume?263:100+50*i,184,resume?27:51,i,()=>{
+      const button=add(450,100+50*i,184,51,i,()=>{
         if(this.submenu==='help'&&help){
           if(this.plaqueIndex!==i){this.cue('move');this.showHelpPage(i);}
           return;
@@ -368,21 +368,25 @@ export class StartupView {
         this.plaqueIndex=i;this.confirm();
       });
       button.setAttribute('aria-current',String(i===this.plaqueIndex));
-      button.setAttribute('aria-label','确认'+captions[i]);button.className=help?'startup-plaque startup-help-plaque':resume?'startup-plaque startup-resume':'startup-plaque';button.dataset.row=String(i);
-      if(resume)this.helpView.paintResume(button,captions[i],i===this.plaqueIndex);
+      button.setAttribute('aria-label','确认'+captions[i]);button.className=help?'startup-plaque startup-help-plaque':'startup-plaque';button.dataset.row=String(i);
     }
     if(this.submenu==='read'){
       const entries=this.saveEntries();
+      const selectionY=this.manifest.layout?.read?.selection_y;
       for(const [row,entry] of this.visibleSaves().entries()){const index=this.listTop+row,summary=entry.summary;
-        const button=add('',147,99+108*row,265,78,index,()=>{this.subIndex=index;this.draw();this.renderOptions();this.confirm();});button.className='startup-save panel-row';
-        renderSaveSlotText(button,{label:entry.label,summary,textRenderer:this.textRenderer,foreground:index===this.subIndex?'#ffff60':'#fff'});
+        const selected=index===this.subIndex;
+        const frameTop=selectionY?.[row]??81+107*row;
+        // 两种边框的内框同高，选中边框的内框上移了 1 像素。
+        const textTop=frameTop+(selected?16:17);
+        const button=add(147,textTop,265,76,index,()=>{this.subIndex=index;this.draw();this.renderOptions();this.confirm();});button.className='startup-save panel-row';
+        renderSaveSlotText(button,{label:entry.label,summary,textRenderer:this.textRenderer,foreground:selected?'#ffff60':'#fff'});
         appendSavePreview(holder,summary,17,97+108*row);
       }
       if(!entries.length)this.announce('尚无重制存档，Esc返回');
     }else if(this.submenu==='extras'){
       this.visibleExtraEntries().forEach((entry,row)=>{
         const index=this.listTop+row;
-        const button=add('',extraRows.x,extraRows.y+extraRows.stepY*row,extraRows.width,extraRows.height,index,()=>{
+        const button=add(extraRows.x,extraRows.y+extraRows.stepY*row,extraRows.width,extraRows.height,index,()=>{
           this.subIndex=index;this.draw();this.renderOptions();this.confirm();
         });
         button.className='startup-gallery panel-row';
@@ -405,7 +409,6 @@ export class StartupView {
     if(!this.submenu){
       if(this.selected===1){this.cue('confirm');await this.run(this.onNew);return;}
       if(this.selected===3){
-        if(this.plaqueIndex===helpSections.length&&this.allowResume){this.cue('confirm');this.onResume();return;}
         const epoch=this.sequence.epoch;
         if(!this.helpView.resources)await this.run(async()=>{
           const [resources]=await Promise.all([this.loadHelpResources(),this.helpView.prepareText()]);

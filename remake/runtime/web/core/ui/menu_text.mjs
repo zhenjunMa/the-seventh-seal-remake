@@ -70,11 +70,12 @@ export async function createMenuTextRenderer(manifest, options = {}) {
     const {fontSize=18,foreground='#ffffff',shadow:baseShadow='#222222',hdShadow=baseShadow,
       maxWidth=null,maxLines=Infinity,lineHeight=null,align='left',advanceOverride=null,
       boxHeight=null,verticalAlign='top',layout='textout',shadowOffsets=[[-1,-1],[1,1]],
-      composite=true,embedded=false,smooth=false}=options;
+      composite=true,embedded=false,smooth=fontSize<manifest.size,bold=false}=options;
     const shadow=scale===2?hdShadow:baseShadow;
+    const boldOffset=bold?0.5:0;
     text=String(text);
     const signature=JSON.stringify([text,fontSize,foreground,shadow,maxWidth,maxLines,lineHeight,align,
-      advanceOverride,boxHeight,verticalAlign,layout,shadowOffsets,composite,embedded,smooth]);
+      advanceOverride,boxHeight,verticalAlign,layout,shadowOffsets,composite,embedded,smooth,bold]);
     if(maxWidth!==null&&(!Number.isFinite(maxWidth)||maxWidth<=0))throw new Error('菜单文本宽度无效');
     if(!['left','center','right'].includes(align))throw new Error('菜单文本对齐无效');
     if(!['top','center','bottom'].includes(verticalAlign))throw new Error('菜单文本垂直对齐无效');
@@ -120,7 +121,7 @@ export async function createMenuTextRenderer(manifest, options = {}) {
     });
     const pad=shadow===null?0:1;
     const offsetX=Math.min(-1,Math.floor(left)-pad),offsetY=Math.min(-1,Math.floor(top)-pad);
-    const logicalWidth=Math.max(Math.ceil(width)+1,Math.ceil(right)+pad)-offsetX;
+    const logicalWidth=Math.max(Math.ceil(width)+1,Math.ceil(right+Math.max(pad,boldOffset)))-offsetX;
     const logicalHeight=Math.max(Math.ceil(areaHeight)+1,Math.ceil(bottom)+pad)-offsetY;
     canvas.width=logicalWidth*scale;canvas.height=logicalHeight*scale;
     if(scale===2||canvas.gpuPixelScale===2){
@@ -130,15 +131,16 @@ export async function createMenuTextRenderer(manifest, options = {}) {
     canvas.gpuPixelScale=scale;
     canvas.setAttribute('role','img');canvas.setAttribute('aria-label',text);
     const context=canvas.getContext('2d');context.imageSmoothingEnabled=smooth;
-    function pass(group,color,dx,dy){
+    function pass(group,color,dx,dy,extraX=0){
       for(const {char,g,x,y} of group){
         context.drawImage(tile(char,color,g),0,0,g.sourceWidth,g.sourceHeight,
-          Math.round((x+dx-offsetX)*scale),Math.round((y+dy-offsetY)*scale),g.width*scale,g.height*scale);
+          Math.round((x+dx-offsetX)*scale)+extraX*scale,Math.round((y+dy-offsetY)*scale),g.width*scale,g.height*scale);
       }
     }
     for(const group of layout==='mnu'?ink:[ink.flat()]){
       if(shadow!==null)for(const [dx,dy] of shadowOffsets)pass(group,shadow,dx,dy);
       pass(group,foreground,0,0);
+      if(bold)pass(group,foreground,0,0,boldOffset);
     }
     canvas.menuTextRenderer=renderer;canvas.menuTextSignature=signature;
     canvas.menuTextBounds={width:logicalWidth,height:logicalHeight,offsetX,offsetY,

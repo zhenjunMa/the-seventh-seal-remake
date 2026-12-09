@@ -84,7 +84,7 @@ function fixture(){
     sidePriority:0,anmVisualState:{shakeCycles:10,shakeAmplitudeNative:4},battleCursorMemory:new Map(),
     openingView:{active:true,actors:new Map(),dispose(){this.active=false;}},battleViews:new Map([['scripted:/data/stages/stage12.json',cached]]),
     scenes:{phase:'map',current:scene,setPhase(phase){events.push({type:'phase',phase});this.phase=phase;},captureView(){return copy(state.view);},rollbackView(value){Object.assign(state.view,value);}},
-    startupView:{showMenu(options){events.push({type:'title',options});}},audio:{suspend(){},setScene(){}}};
+    startupView:{showMenu(){events.push({type:'title'});}},audio:{suspend(){},setScene(){}}};
   const actions={json:async()=>({}),readConfiguredData:async()=>copy(configured),resize(){},buildHud(){},updateNearest(){},commitView(){},
     status:message=>events.push({type:'status',message}),log:event=>events.push(event),guarded:fn=>fn};
   const battleController=createBattleController({state,actions,$,canvas}),storyController=createStoryController({state,actions,$,canvas});
@@ -114,9 +114,9 @@ test('captured completed defeat returns through real battle, story transaction a
   assert.deepEqual(f.world.snapshot(),before);assert.deepEqual(session.simulation.before,draftBefore);
   assert.equal(f.state.sidePriority,beforeSide);assert.equal(f.battleController.runtime.scriptedBattleSession,null);assert.equal(f.state.storyPlayback,null);
   assert.equal(f.state.openingView,null);assert.equal(f.state.chapterRunner.running,false);assert.equal(f.state.scenes.current,f.scene);
-  assert.equal(f.state.scenes.phase,'menu');assert.equal(f.$('menuResume').hidden,true);
+  assert.equal(f.state.scenes.phase,'menu');
   assert.ok(f.events.some(event=>event.type==='phase'&&event.phase==='game-over'));
-  assert.deepEqual(f.events.find(event=>event.type==='title').options,{allowResume:false});
+  assert.ok(f.events.some(event=>event.type==='title'));
   const gameOver=f.events.find(event=>event.type==='game-over');assert.equal(gameOver.policy.mode,'game-over');assert.equal(gameOver.playback_error,null);
   assert.equal(f.events.some(event=>event.type==='chapter-commit'),false);assert.equal(f.events.some(event=>event.type==='story-complete'),false);
   assert.equal(f.state.lastBattle.result.outcome,'defeat');
@@ -127,7 +127,7 @@ test('the adjacent ordinary battle return uses the same completed native defeat 
   battle.state=copy(terminal.battle);battle.state.phase='defeat';battle.expectedRevision=f.world.value.revision;battle.pendingCarriers=new Set();
   Object.assign(f.battleController.runtime,{battle,battleView:{stop(){}},battleNatural:true,battleRng:{state:123456},returnView:f.battleController.host.presentation.captureReturn()});
   f.state.scenes.setPhase('battle-result');await f.battleController.returnFromBattle();
-  assert.equal(f.state.scenes.phase,'menu');assert.equal(f.$('menuResume').hidden,true);
+  assert.equal(f.state.scenes.phase,'menu');
   assert.ok(f.events.some(event=>event.type==='game-over'));assert.equal(battle.completed.rewards_applied,false);
   for(const actor of f.world.value.party)assert.equal(actor.hp.current,terminal.result.resources_by_actor[actor.id].hp);
   assert.deepEqual(f.world.value.inventory,before.inventory);assert.equal(f.world.value.money,before.money);assert.deepEqual(f.world.value.reward_records,before.reward_records);

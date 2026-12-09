@@ -5,6 +5,7 @@ export const helpSections=['重制说明','游戏操作','游戏设置'];
 const settingsIndex=helpSections.length-1;
 const hintInk={fontSize:13,foreground:'#5b2417',shadow:null};
 const plaquePatchWidth=78,plaquePatchHeight=24;
+const boardHeight=260;
 
 function paintInk(node,text,renderer,style){
   let canvas=node.querySelector('.startup-help-ink');
@@ -58,39 +59,23 @@ export async function loadStartupHelpResources(json,image){
   const [dialogue,operation]=await Promise.all([json('data/dialogue_ui.json'),json('data/operation_menu.json')]);
   const system=operation.menus.find(menu=>menu.id==='game005_2');
   const widget=system.widgets.find(widget=>widget.name==='CBTN01');
-  const [board,base,mark]=await Promise.all([
+  const [board,hdMark]=await Promise.all([
     image(dialogue.resources.board.frames[0].image),
-    image(system.composed),
     image(widget.active_images.at(-1)),
   ]);
-  const {left,top,bottom}=widget.rect,size=bottom-top+1;
-  const scale=Math.max(base.pixelScale??1,mark.pixelScale??1),pixels=size*scale;
-  const unchecked=document.createElement('canvas'),checked=document.createElement('canvas');
-  unchecked.width=unchecked.height=checked.width=checked.height=pixels;
-  const context=unchecked.getContext('2d');context.imageSmoothingEnabled=false;
-  drawImageRegion(context,base,left-2,top,size,size,0,0,pixels,pixels);
-  // 保留方框的白色笔画，将原设置页的黑底转为透明。
-  const box=context.getImageData(0,0,pixels,pixels),data=box.data;
-  for(let i=0;i<data.length;i+=4){
-    data[i+3]=Math.round(data[i]*data[i+3]/255);
-    data[i]=data[i+1]=data[i+2]=255;
-  }
-  context.putImageData(box,0,0);
-  const marked=checked.getContext('2d');marked.imageSmoothingEnabled=false;
-  marked.drawImage(unchecked,0,0);
-  drawImageRegion(marked,mark,0,0,size-2,size,2*scale,0,(size-2)*scale,pixels);
-  return {board,checkbox:[unchecked,checked]};
+  return {board,hdMark};
 }
 
 export class StartupHelpView {
-  constructor({$,loadText,getMenuTextRenderer,onChangeHd}){
+  constructor({$,loadText,onChangeHd}){
     this.root=$('startupHelp');
+    this.root.style.height=`${boardHeight}px`;
     this.pages=[$('startupRemake'),$('startupControls'),$('startupSettings')];
     this.hdButton=$('startupHelpHd');
     this.hdMark=$('startupHelpHdMark');
     this.hdState=$('startupHelpHdState');
     this.hdHint=$('startupHelpHdHint');
-    this.loadText=loadText;this.getMenuTextRenderer=getMenuTextRenderer;this.onChangeHd=onChangeHd;
+    this.loadText=loadText;this.onChangeHd=onChangeHd;
     this.hdButton.onclick=()=>this.onChangeHd(!hdImagesPreference());
   }
   prepareText(){
@@ -104,12 +89,6 @@ export class StartupHelpView {
     }).catch(error=>{this.textReady=null;throw error;});
     return this.textReady;
   }
-  paintResume(node,text,selected){
-    paintInk(node,text,this.getMenuTextRenderer?.(),{
-      fontSize:selected?19:14,advanceOverride:selected?18:15,
-      foreground:selected?'#fff':'#eee',shadow:'#080e09',
-    });
-  }
   show(index){
     this.root.hidden=index===null;
     this.pages.forEach((page,pageIndex)=>{page.hidden=pageIndex!==index;});
@@ -122,10 +101,10 @@ export class StartupHelpView {
   drawBoard(context,x){
     const {board}=this.resources,{width,height}=board;
     // Keep the parchment's top and bottom borders at their original height.
-    const top=22,bottom=18,y=55,tall=260;
+    const top=22,bottom=18,y=(context.canvas.height-boardHeight)/2;
     drawImageRegion(context,board,0,0,width,top,x,y,width,top);
-    drawImageRegion(context,board,0,top,width,height-top-bottom,x,y+top,width,tall-top-bottom);
-    drawImageRegion(context,board,0,height-bottom,width,bottom,x,y+tall-bottom,width,bottom);
+    drawImageRegion(context,board,0,top,width,height-top-bottom,x,y+top,width,boardHeight-top-bottom);
+    drawImageRegion(context,board,0,height-bottom,width,bottom,x,y+boardHeight-bottom,width,bottom);
   }
   settingsKey(key){
     if(key==='ArrowLeft')this.onChangeHd(false);
@@ -141,8 +120,14 @@ export class StartupHelpView {
     const text=enabled?'开':'关';
     paintInk(this.hdState,text,this.textRenderer,this.bodyInk);
     this.hdHint.hidden=enabled===hdImagesEnabled();
-    const mark=this.resources.checkbox[Number(enabled)];
-    this.hdMark.width=mark.width;this.hdMark.height=mark.height;
-    this.hdMark.getContext('2d').drawImage(mark,0,0);
+    if(enabled){
+      const mark=this.resources.hdMark,scale=mark.pixelScale??1;
+      const size=mark.height,width=size-2;
+      this.hdMark.width=this.hdMark.height=size*scale;
+      const context=this.hdMark.getContext('2d');
+      context.imageSmoothingEnabled=false;
+      // 原素材右侧还有文字，只取左边的红色对勾。
+      drawImageRegion(context,mark,0,0,width,size,2*scale,0,width*scale,size*scale);
+    }
   }
 }

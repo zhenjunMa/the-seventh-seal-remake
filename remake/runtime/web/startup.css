@@ -2,38 +2,22 @@
 .startup-viewport{position:absolute;left:50%;top:50%;width:640px;height:480px;transform:translate(-50%,-50%) scale(var(--startup-scale,1));transform-origin:center;background:#000}
 #startupCanvas{position:absolute;inset:0;width:640px;height:480px;image-rendering:pixelated}
 .startup-video{position:absolute;left:0;top:0;width:640px;height:480px;object-fit:contain;background:#000}
-.startup-release-notice {
-  display:none;
-  position:absolute;
-  left:56px;
-  right:194px;
-  bottom:81px;
-  margin:0;
-  color:#fff5df;
-  font:600 10px/14px "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;
-  text-align:center;
-  text-shadow:0 1px 2px #000,0 0 3px #000;
-  white-space:nowrap;
-  pointer-events:none;
-}
-.startup-screen[data-stage="menu"][data-submenu=""] .startup-release-notice { display:flex;justify-content:center; }
 #startupButtons button,#startupOptions button{position:absolute;border:0;border-radius:0;background:transparent;padding:0;min-width:0;opacity:1;color:transparent;box-shadow:none}
 #startupButtons button:hover,#startupOptions button:hover{background:transparent}
 #startupButtons button:focus-visible,#startupOptions button:focus-visible{outline:none}
 #startupOptions button{color:#fff0b0;font:18px SimSun,serif;text-shadow:1px 1px #000;white-space:pre-line}
 #startupOptions .startup-save{text-align:left}
 #startupOptions button[aria-current=true]{color:#ffff60}
-#startupOptions button.startup-save{color:#fff;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+#startupOptions button.startup-save{color:#fff;padding-bottom:4px}
 #startupOptions button.startup-save[aria-current=true]{color:#ffff60}
 
-#startupOptions .startup-resume { color:#e3d4aa; font:15px SimSun,serif; }
-#startupOptions .startup-resume[aria-current=true] { color:#fff09b; text-decoration:underline; }
 .startup-help {
   position:absolute;
   left:0;
-  top:55px;
+  top:0;
+  bottom:0;
+  margin-block:auto;
   width:450px;
-  height:260px;
   outline:none;
   pointer-events:none;
 }
@@ -47,6 +31,10 @@
   font:17px/23px SimSun,"Songti SC",serif;
   text-shadow:1px 1px #fb8c3973;
 }
+.startup-help-controls {
+  top:50%;
+  transform:translateY(-50%);
+}
 .startup-help-controls>div { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:23px; }
 .startup-help dd { margin:0; }
 .startup-help kbd { font:inherit; }
@@ -55,13 +43,36 @@
 #startupHelpHd {
   display:flex;
   align-items:center;
-  gap:4px;
+  gap:6px;
   padding:2px 4px;
   border:0;
   background:transparent;
   color:inherit;
   font:inherit;
 }
-#startupHelpHdMark { width:24px;height:24px;image-rendering:pixelated; }
-.startup-help-ink { display:block;image-rendering:pixelated;pointer-events:none; }
+#startupHelpHd:focus-visible { outline:none; }
+.startup-help-hd-mark {
+  position:relative;
+  width:20px;
+  height:20px;
+  flex:none;
+  border:2px solid #8b6039;
+}
+#startupHelpHd:focus-visible .startup-help-hd-mark {
+  border-color:#674525;
+  box-shadow:0 0 0 1px #674525;
+}
+#startupHelpHd[aria-checked="true"] .startup-help-hd-mark { background:#9c71353d; }
+#startupHelpHdMark {
+  display:none;
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:24px;
+  height:24px;
+  transform:translate(-50%,-50%);
+  image-rendering:pixelated;
+}
+#startupHelpHd[aria-checked="true"] #startupHelpHdMark { display:block; }
+.startup-help-ink { display:block;pointer-events:none; }
 #startupHelpHdHint { margin:8px 0 0; color:#5b2417; font-size:13px; }

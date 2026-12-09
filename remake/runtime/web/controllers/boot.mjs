@@ -80,10 +80,9 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
         phase=stage==='menu'?'menu':stage==='menu-loading'?'boot':'startup';
         if(state.scenes)state.scenes.setPhase(phase);else actions.busy(phase);
       },
-      onNew:()=>actions.beginOpening(),onLoad:(_summary,slot)=>actions.loadProgress(slot),onResume:()=>actions.resumeExploration(),
+      onNew:()=>actions.beginOpening(),onLoad:(_summary,slot)=>actions.loadProgress(slot),
       loadHelpResources:async()=>{await pictures;await loadFullCatalog();return loadStartupHelpResources(actions.json,actions.image);},
       loadHelpText:async()=>loadStartupHelpText(actions.json,await fontReady),
-      getMenuTextRenderer:()=>view.textRenderer,
       onChangeHd:enabled=>actions.guarded(()=>actions.setHdPreference(enabled))(),
       getSaves:()=>actions.saveEntries().filter(row=>row.summary),
       refreshSaves:()=>actions.refreshSaveSlots(),isBusy:()=>Boolean(state.saveOperation),status:actions.status,log:actions.log});

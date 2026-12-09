@@ -25,7 +25,7 @@ function fixture(){
   const role={anchor:{x:0,y:0},actions:[{index:0,first_frame:0,frame_count:1,directions:8}]};
   const state={world,view:{x:1,y:2},openingResources:{roles:{'001':role}},sidePriority:0,anmVisualState:{},
     storyRepository:{content,async ensureProgram(){return {program,release(){}};}},
-    startupView:{showMenu(options){events.push({type:'title',options,flag:world.value.flags[1999],revision:world.value.revision});}},audio:{suspend(){}},keys:new Set()};
+    startupView:{showMenu(){events.push({type:'title',flag:world.value.flags[1999],revision:world.value.revision});}},audio:{suspend(){}},keys:new Set()};
   const canvas={focus(){}},actions={log:event=>events.push(event),status:message=>events.push({type:'status',message}),
     commitView(){},validateEntry(){},prepareMap:async id=>({data:{id,opening_npcs:[]},npcs:[],bitmap:{width:1600,height:1504},npcRuntime:{adoptActors(){},inherit(){}}})};
   const controller=createStoryController({state,actions,$,canvas});Object.assign(actions,createSessionController({state,actions,$,canvas,completionStorage:storage}));
@@ -46,13 +46,13 @@ test('the actual finale plays25 before the lastTLK47 and its source flag is1999:
   assert.deepEqual(program.commands.slice(184).map(command=>command.opcode),[16,16],'both source final waits precede the terminal check');
   const record=story.maps.M17023.records.find(row=>row.id===47);assert.equal(record.mutation_type,0);assert.equal(record.mutation_index,1999);assert.equal(record.mutation_bit,1);
 });
-test('root story commits the complete world before opening a nonresumable title and writing only independent completion metadata',async()=>{
+test('root story commits the complete world before opening the title and writing only independent completion metadata',async()=>{
   const f=fixture(),revision=f.world.value.revision;
   const result=await f.controller.playStory(playback=>f.runner.atomic({mapId:'M17023',playback},async draft=>{await f.execute(draft,playback);return {};}));
-  assert.equal(result.story_completed,true);assert.equal(f.world.value.revision,revision+1);assert.equal(f.state.scenes.phase,'menu');assert.equal(f.$('menuResume').hidden,true);
-  const title=f.events.find(event=>event.type==='title');assert.deepEqual(title.options,{allowResume:false});assert.equal(title.flag&1,1);assert.equal(title.revision,revision+1);
+  assert.equal(result.story_completed,true);assert.equal(f.world.value.revision,revision+1);assert.equal(f.state.scenes.phase,'menu');
+  const title=f.events.find(event=>event.type==='title');assert.equal(title.flag&1,1);assert.equal(title.revision,revision+1);
   assert.equal(f.writes.length,1);assert.equal(f.writes[0][0],STORY_COMPLETION_STORAGE_KEY);assert.deepEqual(loadStoryCompletion(f.storage),{schema:'seventh-seal-completion',version:1,menu_code:1});
-  assert.equal(f.state.pendingStoryCompletion,null);f.actions.resumeExploration();assert.equal(f.state.scenes.phase,'menu');
+  assert.equal(f.state.pendingStoryCompletion,null);
 });
 test('later failure or cancellation rolls back the private ending flag and never opens a title or persists MenuCode',async()=>{
   for(const cancel of [false,true]){
@@ -80,7 +80,7 @@ test('stale completion tickets and malformed persisted metadata cannot unlock or
 test('a denied browser metadata write still enters the terminal title without an invented game save',async()=>{
   const f=fixture();f.storage.setItem=()=>{throw Error('storage unavailable');};
   const result=await f.controller.playStory(playback=>f.runner.atomic({mapId:'M17023',playback},async draft=>{await f.execute(draft,playback);return {};}));
-  assert.equal(result.story_completed,true);assert.equal(f.state.scenes.phase,'menu');assert.equal(f.$('menuResume').hidden,true);
+  assert.equal(result.story_completed,true);assert.equal(f.state.scenes.phase,'menu');
   const log=f.events.find(event=>event.type==='story-complete');assert.equal(log.metadata_persisted,false);assert.equal(log.metadata_error,'storage unavailable');assert.equal(log.automatic_game_save,false);
 });
 test('a post-commit terminal presentation failure never rolls back the committed scene or exposes exploration',async()=>{

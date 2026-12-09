@@ -69,7 +69,7 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
     saveHdImagesPreference(enabled);
     showHdPreference();
     state.startupView?.helpView?.refreshSettings();
-    if(enabled!==hdImagesEnabled()&&document.documentElement.dataset.release==='1'&&!state.startupView?.allowResume){
+    if(enabled!==hdImagesEnabled()&&document.documentElement.dataset.release==='1'){
       location.reload();return;
     }
     if(enabled!==hdImagesEnabled())actions.status('高清素材设置已保存，刷新页面后生效。');
@@ -90,7 +90,6 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
     $('menuEquip').onclick=actions.menuOperation(()=>{changeEquipment(actions.menuWorld(),state.partyCombat,state.itemData,{roleId:$('menuActor').value,slotId:$('menuSlot').value,instanceId:$('menuEquipment').value});actions.refreshMenuHud();actions.log({type:'equipment-changed',role_id:$('menuActor').value,slot_id:$('menuSlot').value});return '装备已更换。';});
     $('menuUnequip').onclick=actions.menuOperation(()=>{changeEquipment(actions.menuWorld(),state.partyCombat,state.itemData,{roleId:$('menuActor').value,slotId:$('menuSlot').value});actions.refreshMenuHud();return '装备已卸下。';});
     $('newGame').onclick=actions.guarded(()=>actions.beginOpening());
-    $('menuResume').onclick=actions.resumeExploration;
     $('battleOpen').onclick=actions.guarded(()=>actions.startBattle());
     $('routeSample').onclick=actions.guarded(async()=>{if(state.scenes.phase!=='map')return;const seed=await actions.json('data/route_seed.json');await actions.changeMap(seed.location,'development-sample',seed);actions.status('已进入剧情后的历史存档样本，开场剧情未重放。');});
     $('citySample').onclick=actions.guarded(async()=>{if(state.scenes.phase!=='map')return;const seed=await actions.json('data/world_seed.json');await actions.changeMap(seed.location,'development-sample',seed);actions.status('已进入原城市验证样本。');});

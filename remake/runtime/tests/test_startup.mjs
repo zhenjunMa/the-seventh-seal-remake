@@ -63,7 +63,7 @@ function setup({save=null,onNew=async()=>{},onLoad=async()=>{},getSaves,refreshS
   globalThis.document={createElement:tag=>Object.assign(make(),{tagName:tag.toUpperCase()})};
   const view=new StartupView({manifest:{assets:{},timing:{button_frame_ms:10},audio:{music:'title',cues:{}}},media:{media:{gametitle:{url:'title.mp4',source:'title.bik'}}},$,
     audio:{setMusic(){},suspend(){},snapshot:()=>({unlocked:false,channels:{master:{volume:1},music:{volume:1}}})},
-    onNew,onLoad,onResume(){},onStage(){},getSave:()=>save,getSaves,refreshSaves,isBusy,status(){},log(){}});
+    onNew,onLoad,onStage(){},getSave:()=>save,getSaves,refreshSaves,isBusy,status(){},log(){}});
   return {view,$,draws};
 }
 const settle=view=>view.tick(view.lastTick+1000);

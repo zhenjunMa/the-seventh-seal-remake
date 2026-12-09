@@ -14,7 +14,7 @@ import {loadEncounterMap} from '../core/exploration/encounters.mjs';
 export function createSessionController({state, actions, $, canvas, focusTarget=canvas, completionStorage}) {
   let finishGameOver=null;
   let storage=completionStorage;try{if(storage===undefined)storage=globalThis.localStorage;}catch{}
-  const completion=loadStoryCompletion(storage);if(completion){state.completionMetadata=completion;state.nativeMenuCodeUnlocked=true;}
+  const completion=loadStoryCompletion(storage);if(completion)state.completionMetadata=completion;
   function applyGameSettings(settings=DEFAULT_GAME_SETTINGS){
     if(state.audio?.setChannelVolume)for(const [name,channel]of Object.entries(settings.audio)){
       state.audio.setChannelVolume(name,channel.volume);state.audio.setChannelMuted(name,channel.muted);
@@ -22,14 +22,12 @@ export function createSessionController({state, actions, $, canvas, focusTarget=
     state.menuSettings?.setBattleCursor?.(settings.battle_cursor);
     if(state.audio?.snapshot){const audio=state.audio.snapshot();$('audioMuted').checked=audio.muted;$('audioVolume').value=String(Math.round(audio.volume*100));}
   }
-  function showTitle({allowResume=false}={}){
+  function showTitle(){
     if(state.saveOperation&&state.scenes.phase==='save-io')throw new Error('正在存取进度，请稍候');
     state.audio?.suspend();
     state.scenes.setPhase('menu');
-    if(state.nativeMenuCodeUnlocked&&hasNativeStoryCompletion(state.world?.value))allowResume=false;
-    $('menuResume').hidden=!allowResume;
-    state.startupView.showMenu({allowResume});
-    actions.status(allowResume?'左右选择，空格确认；在说明下方可选择回到游戏。':'左右选择，空格确认，Esc返回上一层。');
+    state.startupView.showMenu();
+    actions.status('左右选择，空格确认，Esc返回上一层。');
   }
   async function exitOperationMenu(){
     const context=state.menuContext;
@@ -38,27 +36,22 @@ export function createSessionController({state, actions, $, canvas, focusTarget=
       if(state.storyPlayback?.signal.aborted)return;
       await actions.cancelStoryPlayback();
     }else actions.closePartyMenu();
-    showTitle({allowResume:!context.preparation});
+    showTitle();
     actions.log({type:'operation-exit-to-title'});
   }
   function finishStoryCompletion(){
     const ticket=state.pendingStoryCompletion;if(!ticket)return false;
     if(state.world!==ticket.world||state.scenes.request!==ticket.sceneRequest){state.pendingStoryCompletion=null;return false;}
     if(!hasNativeStoryCompletion(state.world.value)||JSON.stringify(state.world.snapshot())!==JSON.stringify(ticket.expected))return false;
-    state.pendingStoryCompletion=null;state.nativeMenuCodeUnlocked=true;
+    state.pendingStoryCompletion=null;
     const saved=saveStoryCompletion(storage);state.completionMetadata=saved.metadata;
     // Lock exploration first. A title presentation failure must not expose a
     // post-ending map, and cannot undo the already successful world commit.
-    state.scenes.setPhase('story-complete');showTitle({allowResume:false});
+    state.scenes.setPhase('story-complete');showTitle();
     actions.log?.({type:'story-complete',...ticket.request,evidence:STORY_COMPLETION_EVIDENCE,
       menu_code:1,metadata_persisted:saved.persisted,metadata_error:saved.error,automatic_game_save:false,
       extras_interface_restored:false,continuation:'title-load-or-new-game'});
     actions.status('故事已经结束。可以读取存档，或开始新游戏。');return true;
-  }
-  function resumeExploration(){
-    if(state.scenes.phase!=='menu'||$('menuResume').hidden)return;
-    state.startupView.hide();$('menuResume').hidden=true;state.scenes.setPhase('map');
-    state.audio?.setScene({mapId:state.world.location.map_id,battle:false});actions.buildHud();actions.updateNearest();focusTarget.focus({preventScroll:true});actions.status('已返回当前游戏。');
   }
   function beginOpening(seed=null){
     if(state.loadingView)return state.loadingView.run('new-game',(onProgress,onReady)=>playOpening(seed,{onProgress,onReady}));
@@ -186,5 +179,5 @@ export function createSessionController({state, actions, $, canvas, focusTarget=
     $('gameOver').hidden=true;showTitle();actions.status('全队倒下。请载入已保存的进度，或开始新游戏。');
     actions.log({type:'game-over',policy,movie,playback_error:playbackError});
   }
-  return {showTitle, exitOperationMenu, finishStoryCompletion,resumeExploration, beginOpening, restore, openSaveCrystal,openSaveMenu,closeSaveMenu,selectSaveSlot, presentGameOver,gameOverKey};
+  return {showTitle, exitOperationMenu, finishStoryCompletion, beginOpening, restore, openSaveCrystal,openSaveMenu,closeSaveMenu,selectSaveSlot, presentGameOver,gameOverKey};
 }

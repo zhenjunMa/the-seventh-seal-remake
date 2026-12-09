@@ -192,7 +192,7 @@ test('the official finale controller commits from the real entrance directly to 
         const before=f.world.snapshot(),writes=[],commits=[],entries=[],titles=[],terminalActors=[];
         const state=f.state;state.keys=new Set();state.engine={exploration:{clock:f.clock}};
         state.audio={suspend(){},setScene(){},setStoryMusicSuppressed(){}};
-        state.startupView={showMenu(options){titles.push({options,world:f.world.snapshot(),tasks:f.clock.tasks.size});}};
+        state.startupView={showMenu(){titles.push({world:f.world.snapshot(),tasks:f.clock.tasks.size});}};
         const actions={json:read,image:f.image,status(message,error){f.events.push({type:'status',message,error});},
           buildHud(){assert.fail('the terminal story must not rebuild exploration HUD');},updateNearest(){assert.fail('the terminal story must not resume interaction');},
           prepareMap:(id,options)=>f.mapController.prepareMap(id,options),
@@ -223,7 +223,7 @@ test('the official finale controller commits from the real entrance directly to 
         assert.deepEqual(f.media,[[96,'20.bik'],[107,'24.bik'],[182,'25.bik']]);assert.equal(f.battles.length,1);
         assert.deepEqual(f.battles[0].party,flag23?['001','002','003','004']:['001','002','004','005']);
         assert.equal(f.battles[0].leader,'001');
-        assert.equal(titles.length,1);assert.deepEqual(titles[0].options,{allowResume:false});assert.equal(titles[0].world.revision,before.revision+1);assert.equal(titles[0].world.flags[1999]&1,1);assert.equal(titles[0].tasks,0);
+        assert.equal(titles.length,1);assert.equal(titles[0].world.revision,before.revision+1);assert.equal(titles[0].world.flags[1999]&1,1);assert.equal(titles[0].tasks,0);
         assert.equal(writes.length,1);assert.equal(writes[0][0],STORY_COMPLETION_STORAGE_KEY);
         assert.equal(state.pendingStoryCompletion,null);assert.equal(state.openingView,null);assert.equal(state.storyPlayback,null);
         assert.ok(!f.events.some(event=>event.type==='chapter-failed'));assert.ok(f.events.findIndex(event=>event.type==='chapter-commit')<f.events.findIndex(event=>event.type==='story-complete'));
