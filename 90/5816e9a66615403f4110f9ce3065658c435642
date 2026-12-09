@@ -1,0 +1,21 @@
+remake/runtime/web/startup_view.mjs
+  s_921b92e624c600::t_8da6e389cdd2b0 35,39,43,45-46,300-301
+.gitignore
+  s_921b92e624c600::t_8da6e389cdd2b0 111-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "905816e9a66615403f4110f9ce3065658c435642",
+  "prompts": {},
+  "sessions": {
+    "s_921b92e624c600": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25824-8b4d-7762-b618-4f6a3a2b5aba",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
