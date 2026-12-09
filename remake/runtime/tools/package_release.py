@@ -1,4 +1,4 @@
-"""用现有运行数据和原版画质素材组装 macOS arm64 本机试玩包。"""
+"""用现有运行数据、原版素材和高清素材组装 macOS arm64 试玩包。"""
 
 import argparse
 import hashlib
@@ -17,6 +17,8 @@ import tempfile
 from urllib.request import urlopen
 
 from PIL import Image
+from export_game_font import publish_font
+from release_hd_assets import build_hd_assets
 
 
 RUNTIME = Path(__file__).resolve().parents[1]
@@ -45,7 +47,8 @@ def verify_inputs():
     if sys.version_info[:2] != (3, 12):
         raise ValueError('请使用装有 Pillow 的 arm64 Python 3.12 环境。')
     for name in ('index.html', 'data/startup_media.json', 'data/startup_menu.json', 'data/items.json',
-                 'data/opening_seed.json', 'vendor/phaser/phaser-3.90.0.min.js', *CATALOGS):
+                 'data/opening_seed.json', 'vendor/phaser/phaser-3.90.0.min.js',
+                 'assets/hd/manifest.json', 'assets/hd/animations/manifest.json', *CATALOGS):
         if not (WEB / name).is_file():
             raise ValueError(f'缺少运行文件 {name}，请先按 README 导出素材。')
 
@@ -123,6 +126,8 @@ def copy_game(target, metadata):
         path = Path(directory)
         if path == WEB:
             omitted.update(('tests', 'phaser-preview.html'))
+        if path == WEB / 'assets/fonts':
+            omitted.update({'menu', 'dialogue', 'prologue'})
         if path == WEB / 'assets':
             omitted.add('hd')
         return [name for name in names if name in omitted or name.endswith('.lock')]
@@ -196,7 +201,9 @@ def build(output_dir, installer):
 
         print('复制独立 Python 和原版画质游戏文件 …', flush=True)
         copy_python(resources / 'python')
+        publish_font()
         copy_game(resources / 'runtime', metadata)
+        build_hd_assets(WEB / 'assets/hd', resources / 'runtime/web/assets/hd', RUNTIME / '.cache/release_assets')
         build_app_icon(resources, icon)
         licenses = resources / 'licenses'
         licenses.mkdir()
@@ -230,7 +237,7 @@ def main():
     args = parser.parse_args()
     try:
         build(args.output_dir.resolve(), args.installer.resolve())
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         parser.exit(1, f'打包失败：{error}\n')
 
 

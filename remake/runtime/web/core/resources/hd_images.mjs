@@ -1,5 +1,6 @@
 const preferenceKey = 'seal:hd-images';
 const directory = '/assets/hd/';
+const releasedFile = /^dedup\/[a-f0-9]{64}\.webp$/;
 const mapBackground = /^\/assets\/maps\/[a-z\d_-]+\/background\.png$/i;
 const supported = [
   /^dialogue_ui\/(?:faces_\d+|(?:board|think|map_name|reward)_000|wait[12]_\d+)\.png$/i,
@@ -72,16 +73,21 @@ function loadImage(url, width, height, createImage) {
   });
 }
 
+function hdFile(key, file) {
+  if (file === undefined) return directory + key.slice('/assets/'.length);
+  return typeof file === 'string' && releasedFile.test(file) ? directory + file : null;
+}
+
 async function loadMapTiles(key, {width, height, scale, tiles}, read, visible) {
-  const {sourceSha256, size} = tiles;
-  if (!/^[a-f0-9]{64}$/.test(sourceSha256) || size !== Math.floor(1024 / scale)) return null;
+  const {sourceSha256, size, ext = 'png'} = tiles;
+  if (!/^[a-f0-9]{64}$/.test(sourceSha256) || size !== Math.floor(1024 / scale) || !['png', 'webp'].includes(ext)) return null;
   const base = directory + `map_tiles/${sourceSha256}-${size}`;
   const regions = [], pages = new Map(), loads = [];
   for (let y = 0; y < height; y += size) for (let x = 0; x < width; x += size) {
     const w = Math.min(size, width - x), h = Math.min(size, height - y), page = regions.length;
     if (visible && !visible({x, y, width:w, height:h})) continue;
     regions.push([x, y, w, h, page, 0, 0]);
-    loads.push(read(`${base}/${x}-${y}.png`, w * scale, h * scale).then(bitmap => {
+    loads.push(read(`${base}/${x}-${y}.${ext}`, w * scale, h * scale).then(bitmap => {
       if (bitmap) pages.set(page, {bitmap});
     }));
   }
@@ -111,36 +117,9 @@ export function loadHdImage(path, original, createImage = () => new Image(), {re
       const tiled = await loadMapTiles(key, entry, read, visible);
       if (tiled || visible) return tiled;
     }
-    const bitmap = await read(directory + key.slice('/assets/'.length), w * scale, h * scale);
+    const url = hdFile(key, entry.file);
+    if (!url) return null;
+    const bitmap = await read(url, w * scale, h * scale);
     return bitmap ? describe(bitmap, path, width, height, scale, rect) : null;
   }).catch(() => null);
-}
-
-export async function loadHdFont(font, createImage) {
-  if (!enabled) return null;
-  const key = '/' + font.image.replace(/^\/+/, '');
-  if (!/^\/assets\/fonts\/(?:menu|dialogue|prologue)\/[a-z\d_]+\.png$/i.test(key)) return null;
-  const pack = await readManifest();
-  if (!font.sha256 || pack?.fonts?.[key] !== font.sha256) return null;
-  const url = directory + key.slice(8);
-  try {
-    const response = await fetch(url.replace(/\.png$/, '.json'), {cache: 'no-cache'});
-    if (!response.ok) return null;
-    const {width, height, scale, glyphs} = await response.json();
-    if (scale !== 2 || !Number.isInteger(width) || !Number.isInteger(height) ||
-        !Object.keys(font.glyphs).every(char => {
-          const g = glyphs?.[char];
-          return g && [g.x,g.y,g.width,g.height,g.offset_x,g.offset_y].every(Number.isInteger) &&
-            g.x >= 0 && g.y >= 0 && g.width >= 0 && g.height >= 0 &&
-            g.x+g.width <= width && g.y+g.height <= height;
-        })) return null;
-    const image = createImage();
-    if (image.decode) {
-      image.src = url;
-      await image.decode();
-    } else {
-      await new Promise((resolve,reject) => { image.onload=resolve; image.onerror=reject; image.src=url; });
-    }
-    return image.width === width && image.height === height ? {image, scale, glyphs} : null;
-  } catch { return null; }
 }

@@ -58,10 +58,8 @@ export function operationMnuTextOptions(widget) {
   // Connected type7 widgets use weight400 without italic/underline/strikeout
   // or the extra +2 highlight pass. Other requests need their own export.
   if(flags&0x3d)throw new Error('Source MNU font style has no exported profile');
-  const font=widget.font_raw==='Arial'?`arial${height}_mnu`:widget.font_raw==='全真特黑體'?`requested_black${height}_mnu`:null;
-  if(!font)throw new Error('Source MNU font face has no exported profile');
   const foreground=view.getUint32(0x1c2,true),shadow=view.getUint32(0x1c6,true),r=widget.rect;
-  return {font,foreground:operationColorRef(foreground),shadow:flags&2&&shadow!==0xffffffff?operationColorRef(shadow):null,
+  return {fontSize:height,foreground:operationColorRef(foreground),shadow:flags&2&&shadow!==0xffffffff?operationColorRef(shadow):null,
     layout:'mnu',lineHeight:declared,advanceOverride:declared,maxWidth:r.right-r.left,boxHeight:r.bottom-r.top,
     align:['center','left','right'][bytes[0x1b9]],verticalAlign:['center','top','bottom'][bytes[0x1ba]]};
 }

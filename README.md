@@ -57,13 +57,15 @@ Windows 下用 `python -m venv .venv` 创建虚拟环境，并将 `.venv/bin/pyt
 
 #### macOS 本机试玩包
 
-在 Apple Silicon Mac 上，先按前文导出运行素材，再用装有 Pillow 的独立 Python 3.12 环境（例如由 `uv` 管理的 Python）运行：
+在 Apple Silicon Mac 上，先导出运行素材并按下一节安装静态和动画高清素材，再用装有 Pillow 的独立 Python 3.12 环境（例如由 `uv` 管理的 Python）运行。打包时用 Node.js 读取战斗素材分类。
 
 ```sh
 .venv/bin/python -B remake/runtime/tools/package_release.py
 ```
 
-产物为 `dist/mac/第七封印.app`，可以从 Finder 双击启动，或复制到其他目录后启动。第一次构建会下载并校验 Electron，后续复用本地缓存。首版包使用原版画质，采用本机临时签名。图标取自项目根目录的 `第七封印简体中文版.exe`，也可以用 `--installer` 指定同版安装程序的路径。`F11` 或 `Control+Command+F` 切换全屏。
+产物为 `dist/mac/第七封印.app`，可以从 Finder 双击启动，或复制到其他目录后启动。试玩包包含原版和高清素材，在主菜单「说明 → 游戏设置」切换画质。游戏中返回标题切换时，设置会在下次启动生效。
+
+第一次构建会下载并校验 Electron，并将高清素材编码为 WebP。普通贴图使用 q90，字库、遮罩和索引图保持无损，阴影、自发光层和战斗施放特效沿用原版素材。后续构建复用转换缓存。试玩包采用本机临时签名，图标取自项目根目录的 `第七封印简体中文版.exe`，也可以用 `--installer` 指定同版安装程序的路径。`F11` 或 `Control+Command+F` 切换全屏。
 
 试玩包使用本地端口 `48767`，存档位于 `~/Library/Application Support/SeventhSeal/saves`。关闭正在运行的试玩包后，可以用独立的应用数据目录同时隔离设置和存档：
 
@@ -73,23 +75,26 @@ open -n "dist/mac/第七封印.app" --args --user-data-dir="$(mktemp -d /tmp/sev
 
 ### 3. 生成高清素材（可选）
 
-用装有 Real-ESRGAN 的 Python 环境运行。第一条生成界面、静态场景和字库，第二条生成动画图集。
+用装有 Real-ESRGAN 的 Python 环境运行。第一条生成界面和静态场景，第二条生成动画图集。
 
 ```sh
-python -B remake/runtime/tools/export_hd_menu.py --weights "/path/to/RealESRGAN_x4plus_anime_6B.pth" --font-dir "/path/to/font-outlines"
+python -B remake/runtime/tools/export_hd_menu.py --weights "/path/to/RealESRGAN_x4plus_anime_6B.pth"
 python -B remake/runtime/tools/export_hd_animations.py --weights "/path/to/RealESRGAN_x4plus_anime_6B.pth"
 ```
 
 | 参数 | 适用脚本 | 作用 |
 | --- | --- | --- |
 | `--weights <文件>` | 两个脚本 | 指定本地 Real-ESRGAN 模型权重。 |
-| `--font-dir <目录>` | `export_hd_menu.py` | 指定字体轮廓目录，可重复传入。 |
-| `--repack-maps` | `export_hd_menu.py` | 将已安装的高清大地图切成纹理页，无需模型或字库。保留已有的整图 PNG。 |
+| `--repack-maps` | `export_hd_menu.py` | 将已安装的高清大地图切成纹理页，无需模型。保留已有的整图 PNG。 |
 | `--include-fx-layers` | `export_hd_animations.py` | 额外导出招式/道具施放特效、阴影层和自发光层；默认跳过这些层（沿用原版帧），仅导出角色/Boss 本体、地图物件、场景与状态特效。 |
 | `--repack-effects` | `export_hd_animations.py` | 按原版特效资源重排已安装的高清特效图集，直接复用现有高清像素。 |
 | `--plan` | 两个脚本 | 只检查导出范围和数量。 |
 
-重建高清字库需要 `NotoSerifCJKsc-Regular.otf` 和 `NotoSansCJKsc-Regular.otf`。Noto 版本见原字库清单的 `font_source`。
+游戏内的动态文字共用普通 1× 和高清 2× 两张 Noto Serif CJK SC 位图图集。素材导出和打包会校验字形覆盖及图集指纹。修改了游戏文案而需要补字时，可用仓库锁定版本的 `NotoSerifCJKsc-Regular.otf` 重新生成两张图集。
+
+```sh
+python -B remake/runtime/tools/export_game_font.py --font "/path/to/NotoSerifCJKsc-Regular.otf"
+```
 
 素材默认输出到 `remake/runtime/web/assets/hd/`，已有且通过校验的素材会复用。「高清素材」默认关闭，生成后在游戏画面下方开启并刷新页面。缺少高清版的素材会用原版显示。
 
@@ -181,7 +186,7 @@ python -B remake/runtime/tools/export_hd_animations.py --weights "/path/to/RealE
 }
 ```
 
-高清包可另外登记从字体轮廓重绘的 Noto 字库。清单的 `fonts` 将原字库路径映射到原字库的 SHA-256。同名高清 PNG 和字形坐标 JSON 放在高清包的对应路径。字形按 2 倍像素绘制，字号、字距和换行使用原字库的布局数据。高清字形直接绘制，未覆盖的字形回退到原字库直接绘制。
+界面字体随游戏资源提供。画质开关同时选择位图字库的普通或高清图集。
 
 </details>
 
@@ -191,4 +196,4 @@ python -B remake/runtime/tools/export_hd_animations.py --weights "/path/to/RealE
 
 原版《第七封印：魔神苏醒》的程序、素材、剧情及相关商标归各自权利人所有，不在上述授权范围内。对比截图用于展示重制效果。仓库不分发原版程序或可供游戏加载的提取素材包。
 
-Phaser 采用 [MIT 许可证](remake/runtime/web/vendor/phaser/LICENSE.md)。游戏的位图字库源自 Noto Serif CJK SC 和 Noto Sans CJK SC，采用 [SIL Open Font License 1.1](remake/runtime/builtin/fonts/LICENSE.txt)。
+Phaser 采用 [MIT 许可证](remake/runtime/web/vendor/phaser/LICENSE.md)。游戏的位图字库源自 Noto Serif CJK SC，采用 [SIL Open Font License 1.1](remake/runtime/builtin/fonts/LICENSE.txt)。

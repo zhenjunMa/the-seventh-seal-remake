@@ -90,7 +90,7 @@ export class BattleResources {
       need(response.ok,'图集读取失败');const bytes=await response.arrayBuffer();
       this.stats.request_ms+=performance.now()-started;started=performance.now();
       need(await sha(bytes)===page.sha256,'图集指纹不符');this.stats.verify_ms+=performance.now()-started;started=performance.now();
-      const bitmap=await this.decode(new Blob([bytes],{type:'image/png'}));this.stats.decode_ms+=performance.now()-started;
+      const bitmap=await this.decode(new Blob([bytes],{type:page.path.endsWith('.webp')?'image/webp':'image/png'}));this.stats.decode_ms+=performance.now()-started;
       if(controller.signal.aborted){bitmap.close?.();throw controller.signal.reason;}
       if(bitmap.width!==page.width||bitmap.height!==page.height){bitmap.close?.();throw new Error('战斗图集尺寸不符');}
       this.stats.page_decodes++;this.pages.set(index,{bitmap,used:++this.clock,bytes:page.width*page.height*4});ownBitmap(bitmap,this,index);

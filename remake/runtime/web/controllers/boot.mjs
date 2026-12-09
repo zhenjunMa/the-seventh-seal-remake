@@ -64,8 +64,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
   }
   async function boot(startEngine,signal){
     actions.busy('boot');
-    const hdAvailable=document.documentElement.dataset.release!=='1';
-    configureHdImages(hdAvailable&&hdImagesPreference());
+    configureHdImages(hdImagesPreference());
     state.saveStorage=createSaveStorage();
     const startupMedia=await actions.json('data/startup_media.json');
     signal.throwIfAborted();
@@ -74,7 +73,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
     const loadFullCatalog=()=>fullCatalog??=loadImageCatalog();
     let finishIntro;
     const introReady=new Promise(resolve=>{finishIntro=resolve;});
-    const view=state.startupView=new StartupView({media:startupMedia,$,image:actions.image,hdAvailable,
+    const view=state.startupView=new StartupView({media:startupMedia,$,image:actions.image,
       initialAudioChannels:readAudioChannels({storage:localStorage}),
       onStage:stage=>{
         if(stage!=='gametitle')finishIntro();
@@ -83,14 +82,15 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
       },
       onNew:()=>actions.beginOpening(),onLoad:(_summary,slot)=>actions.loadProgress(slot),onResume:()=>actions.resumeExploration(),
       loadHelpResources:async()=>{await pictures;await loadFullCatalog();return loadStartupHelpResources(actions.json,actions.image);},
-      loadHelpText:()=>loadStartupHelpText(actions.json),
-      getMenuTextRenderer:()=>state.operationMenu?.textRenderer,
+      loadHelpText:async()=>loadStartupHelpText(actions.json,await fontReady),
+      getMenuTextRenderer:()=>view.textRenderer,
       onChangeHd:enabled=>actions.guarded(()=>actions.setHdPreference(enabled))(),
       getSaves:()=>actions.saveEntries().filter(row=>row.summary),
       refreshSaves:()=>actions.refreshSaveSlots(),isBusy:()=>Boolean(state.saveOperation),status:actions.status,log:actions.log});
     actions.wireStartupInput();
     actions.status('片头按 Esc 跳过；提示画面按空格进入主菜单。');
     view.start();
+    const fontReady=actions.json('data/game_font.json').then(createMenuTextRenderer);
     // Let the video submit a frame before WebGL initialization competes for
     // the main thread. Skip and failed/slow media must also release boot.
     const video=view.video;
@@ -144,7 +144,10 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
       state.loadingView=await LoadingView.create({manifest:state.prologuePresentation.loading,
         image:actions.image,root:$('sceneLoading'),log:actions.log});
     });
-    const menuReady=Promise.all([engineReady,audioReady,loadingReady]).then(([,audio])=>view.prepareMenu(audio.startupManifest));
+    const menuReady=Promise.all([engineReady,audioReady,loadingReady,fontReady]).then(([,audio,,textRenderer])=>{
+      view.textRenderer=textRenderer;
+      return view.prepareMenu(audio.startupManifest);
+    });
     void actions.refreshSaveSlots({quiet:true});
 
     const catalogReady=menuReady.then(async()=>{
@@ -163,13 +166,13 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
     gameReady=Promise.all([menuReady,catalogReady,audioReady]).then(async ([,{catalog},{audioManifest}])=>{
       signal.throwIfAborted();
       state.catalog=catalog;
-      await prepareGame({audioManifest,rules,phase:()=>phase});
+      await prepareGame({audioManifest,rules,textRenderer:await fontReady,phase:()=>phase});
       gamePrepared=true;
     });
     gameReady.catch(()=>{});
     await menuReady;
   }
-  async function prepareGame({audioManifest,rules,phase}){
+  async function prepareGame({audioManifest,rules,textRenderer,phase}){
     const registration=await actions.json(state.catalog.runtime_content??'data/runtime_content.json');
     validateContentRegistration(runtimeContent);
     if(JSON.stringify(registration)!==JSON.stringify(runtimeContentDefinition))throw new Error('内容登记已变化，请执行 build_runtime.py --target content --run 并刷新页面');
@@ -221,15 +224,14 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
     Object.assign(state,{encounterData:validateEncounterData(loadedEncounters),reactionData,
       statusData:freezeDefinition(statusData),partyCombat,partyReactions});
     const operationManifest=await actions.json('data/operation_menu.json');
-    state.saveMenu=await SaveMenuView.create({manifest:await actions.json('data/save_menu.json'),root:$('saveMenu'),image:actions.image,onConfirm:actions.selectSaveSlot,onClose:actions.closeSaveMenu,log:actions.log});
+    state.saveMenu=await SaveMenuView.create({manifest:await actions.json('data/save_menu.json'),textRenderer,root:$('saveMenu'),image:actions.image,onConfirm:actions.selectSaveSlot,onClose:actions.closeSaveMenu,log:actions.log});
     await Promise.all(['assets/menu/main.png',...['game001d','game001a','game001a_2','game002a','game002_1','game003a','game003_1','game005'].map(id=>operationManifest.menus.find(menu=>menu.id===id).composed)].map(actions.image));
-    const textRenderer=await createMenuTextRenderer(await actions.json('data/menu_fonts.json'));
     state.captionView=await CaptionView.create({manifest:state.prologuePresentation,
-      fonts:await actions.json(state.prologuePresentation.font_manifest),image:actions.image,
+      textRenderer,image:actions.image,
       root:$('storyCaption'),clock:state.engine?.exploration.clock,onAdvance:()=>actions.advanceDialogue(),log:actions.log});
     state.battleTransition=new BattleTransitionView({renderer:state.engine.transitions,log:actions.log});
     const dialogueManifest=await actions.json('data/dialogue_ui.json');state.dialogueManifest=dialogueManifest;
-    state.dialogueView=await DialogueView.create({manifest:dialogueManifest,fonts:await actions.json(dialogueManifest.font_manifest),
+    state.dialogueView=await DialogueView.create({manifest:dialogueManifest,textRenderer,
       image:actions.image,root:$('dialogue'),clock:state.engine?.exploration.clock,onAdvance:actions.advanceDialogue,onChoose:actions.chooseDialogue,log:actions.log});
     state.rewardNoticeView=new RewardNoticeView({root:$('rewardNotice'),resource:state.dialogueView.resources.reward,
       textRenderer,clock:state.engine.exploration.clock,log:actions.log});

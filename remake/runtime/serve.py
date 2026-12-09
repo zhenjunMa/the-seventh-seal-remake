@@ -60,6 +60,7 @@ def read_save_summary(path, cache=None):
 
 
 class RuntimeHandler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, '.webp': 'image/webp'}
     protocol_version = 'HTTP/1.1'
 
     def send_head(self):

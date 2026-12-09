@@ -3010,19 +3010,6 @@
       "sha256": "cdd5119fe7b1fa7924f27c1f4c8d71d1588d16d0aa0f3bda86143e4c2676daee",
       "bytes": 51598
     },
-    "dialogue_fonts.json": {
-      "root": [
-        895312
-      ],
-      "format": {
-        "indent": 2,
-        "compact": false,
-        "crlf": true,
-        "newline": true
-      },
-      "sha256": "e7da339b1a9ab7e8ef71a5f0a191836213aa5bd628f1be60f9c88a142579a814",
-      "bytes": 2241364
-    },
     "dialogue_ui.json": {
       "root": [
         393278
@@ -11902,19 +11889,6 @@
       "sha256": "19480bb20fcfa368fe4b9ed81fe257266fdb029cf8a83d0a5a8783b204cadf9a",
       "bytes": 2105
     },
-    "menu_fonts.json": {
-      "root": [
-        696163
-      ],
-      "format": {
-        "indent": 2,
-        "compact": false,
-        "crlf": true,
-        "newline": true
-      },
-      "sha256": "37653490b462b7001446dbdc05b6541acffcf7f17229e29189c33b37a1f078c1",
-      "bytes": 3208956
-    },
     "native_services.json": {
       "root": [
         890133
@@ -12135,19 +12109,6 @@
       },
       "sha256": "a10b9d3a0f8147ad7bdd030d67428bd1ad369e82e5e44687a8221ee74c0628ac",
       "bytes": 5584980
-    },
-    "prologue_fonts.json": {
-      "root": [
-        647664
-      ],
-      "format": {
-        "indent": 2,
-        "compact": false,
-        "crlf": true,
-        "newline": true
-      },
-      "sha256": "148c28ff6ff87ae3834bf28e4d5d8f77f2bf343d0e18b88c75339268737a03de",
-      "bytes": 70571
     },
     "prologue_presentation.json": {
       "root": [

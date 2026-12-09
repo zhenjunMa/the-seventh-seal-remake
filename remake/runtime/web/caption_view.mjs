@@ -2,15 +2,14 @@ import {drawImageRegion} from './core/resources/image_regions.mjs';
 import {drawingContext} from './phaser/rendering/recorded_surface.mjs';
 import {CaptionPlayback,captionLayout} from './core/ui/caption.mjs';
 import {AUTO_ADVANCE_DELAY_MS} from './core/ui/dialogue.mjs';
-import {createMenuTextRenderer} from './core/ui/menu_text.mjs';
 
 export class CaptionView {
-  static async create({manifest,fonts,image,...options}) {
+  static async create({manifest,image,...options}) {
     const resources={};
     await Promise.all(Object.entries(manifest.resources).map(async([key,value])=>{
       resources[key]={...value,bitmaps:await Promise.all(value.frames.map(frame=>image(frame.image)))};
     }));
-    return new CaptionView({...options,manifest,resources,font:fonts.fonts.caption19,textRenderer:await createMenuTextRenderer(fonts)});
+    return new CaptionView({...options,manifest,resources});
   }
   constructor({root,manifest,resources,font,textRenderer,onAdvance,log,clock=null}) {
     Object.assign(this,{root,manifest,resources,font,textRenderer,onAdvance,log,clock});
@@ -30,7 +29,7 @@ export class CaptionView {
   show(text,isFastForwarding) {
     this.close();this.active=true;this.root.hidden=false;this.label.textContent=text;
     this.layout=captionLayout(text,this.manifest.font_height,{
-      font:this.font,characterStep:this.manifest.character_step,
+      glyphFor:this.textRenderer?.glyph?char=>this.textRenderer.glyph(char,this.manifest.font_height):undefined,characterStep:this.manifest.character_step,
       waitWidth:this.resources.wait.width,waitHeight:this.resources.wait.height});
     this.playback=new CaptionPlayback(text,this.now(),this.manifest.character_interval_ms);
     this.lastText=null;this.resize();this.button.focus({preventScroll:true});
@@ -57,7 +56,7 @@ export class CaptionView {
     if(!this.active)return;
     const text=this.playback.tick(now),{manifest:m,resources:r,layout:l,context:c}=this;
     if(text!==this.lastText){
-      this.inkBounds=this.textRenderer.paint(this.ink,text,{font:'caption19',foreground:m.foreground,
+      this.inkBounds=this.textRenderer.paint(this.ink,text,{fontSize:m.font_height,foreground:m.foreground,
         shadow:m.shadow,hdShadow:null,shadowOffsets:[[1,1]],advanceOverride:m.character_step});this.lastText=text;
     }
     c.clearRect(0,0,640,480);c.imageSmoothingEnabled=false;

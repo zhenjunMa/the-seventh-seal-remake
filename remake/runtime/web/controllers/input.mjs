@@ -69,6 +69,9 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
     saveHdImagesPreference(enabled);
     showHdPreference();
     state.startupView?.helpView?.refreshSettings();
+    if(enabled!==hdImagesEnabled()&&document.documentElement.dataset.release==='1'&&!state.startupView?.allowResume){
+      location.reload();return;
+    }
     if(enabled!==hdImagesEnabled())actions.status('高清素材设置已保存，刷新页面后生效。');
   }
   function wire(){

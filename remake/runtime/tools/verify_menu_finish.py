@@ -131,24 +131,24 @@ def main():
     check('old-geometry-evidence-frozen', sha(EVIDENCE/'weapon_socket_ui_geometry_20261014.json') ==
           '716c19b496bdeffeaca9a864ee6222bdc0e9558fba0ed33d8af831f0bc25695b')
     sys.path.insert(0,str(RUNTIME/'tools'))
-    from export_menu_text import collect_text_charset
-    charset, sources = collect_text_charset()
-    fonts = read(WEB/'data/menu_fonts.json')
-    missing = ''.join(c for c in charset if c not in fonts['text_charset']['characters'])
-    check('final-font-charset-complete', not missing and fonts['text_charset']['character_count'] == 1000)
-    for profile in fonts['fonts'].values():
-        assert sha(WEB/profile['image']) == profile['sha256']
+    from export_game_font import required_glyphs
+    charset = required_glyphs()
+    fonts = read(WEB/'data/game_font.json')
+    missing = set().union(*(charset - atlas['glyphs'].keys() for atlas in fonts['atlases']))
+    font_sources = [dict(image=atlas['image'],sha256=atlas['sha256']) for atlas in fonts['atlases']]
+    check('complete-Noto-atlas-coverage', not missing)
+    check('Noto-atlas-hashes-match', all(sha(WEB/atlas['image'].lstrip('/')) == atlas['sha256'] for atlas in fonts['atlases']))
     font_check_path = EVIDENCE/'menu_text_final_source_check_20261014.json'
     font_check_path.write_text(json.dumps(dict(schema='seventh-seal-menu-final-font-source-check',
-        version=1, missing_characters=missing, character_count=len(charset), current_sources=sources,
-        manifest_sha256=sha(WEB/'data/menu_fonts.json'), atlas_hashes_match=True,
+        version=1, missing_characters=sorted(missing), character_count=len(charset), current_sources=font_sources,
+        manifest_sha256=sha(WEB/'data/game_font.json'), atlas_hashes_match=True,
         scope='Final pointer-events change alters only hit testing; atlas and exported characters remain unchanged.',
         original_game_execution_observed=False),ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     current = sorted(p for p in WEB.rglob('*') if p.is_file() and p.suffix in {'.mjs','.js','.css','.html','.json'})
     current += sorted((RUNTIME/'tests').glob('test_*.mjs'))
     current += [Path(__file__),RUNTIME/'tools/verify_current.py',RUNTIME/'tools/build_runtime.py',
-                RUNTIME/'tools/create_menu_finish_fixture.mjs',RUNTIME/'tools/menu_font_recipe.json',
-                RUNTIME/'tools/export_menu_text.py',ROOT/'README.md']
+                RUNTIME/'tools/create_menu_finish_fixture.mjs',
+                RUNTIME/'tools/export_game_font.py',ROOT/'README.md']
     evidence = sorted(p for p in CASES.iterdir() if p.suffix in {'.json','.jpg','.png'})
     evidence += [EVIDENCE/name for name in ['menu_finish_native_20261014.json','menu_catalog_finish_native_20261014.json',
         'menu_navigation_audit_20261014.json','menu_catalog_finish_audit_20261014.json','menu_detail_finish_audit_20261014.json',

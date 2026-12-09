@@ -731,6 +731,8 @@ def main(argv=None):
         if problems:
             return 1
         if run:
+            from export_game_font import publish_font
+            publish_font()
             report = builder.build()
             print(json.dumps({key: report[key] for key in ('passed','scope','files','counts','definitions_unchanged','report')}, ensure_ascii=False, indent=2), flush=True)
             del builder

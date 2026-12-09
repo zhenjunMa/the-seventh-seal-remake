@@ -6,17 +6,18 @@
 <div id="screen"><div id="dialogue" class="dialogue" role="dialog" aria-modal="true" aria-labelledby="speaker" aria-describedby="dialogueText" hidden><div class="dialogue-viewport"><canvas width="640" height="480" aria-hidden="true"></canvas><strong id="speaker" class="sr-only"></strong><p id="dialogueText" class="sr-only"></p><button id="dialogueNext" aria-label="继续对话"></button><div id="dialogueChoices" role="group" aria-label="对话选择" hidden></div></div></div></div>
 <pre id="result">无对话</pre><details><summary>运行事件</summary><pre id="events"></pre></details>
 <script type="module">
+import {createMenuTextRenderer} from '../core/ui/menu_text.mjs';
 import {DialogueView} from '../dialogue_view.mjs';
 import {createStoryController} from '../controllers/story.mjs';
 import {chapterRestChoices} from '../core/story/chapter_runner.mjs';
 const $=id=>document.getElementById(id),load=async path=>(await fetch(path)).json();
-const [manifest,fonts,chapter]=await Promise.all([load('../data/dialogue_ui.json'),load('../data/dialogue_fonts.json'),load('../data/chapter_story.json')]);
+const [manifest,fonts,chapter]=await Promise.all([load('../data/dialogue_ui.json'),load('../data/game_font.json'),load('../data/chapter_story.json')]);
 const logs=[],samples=[],state={keys:new Set(),world:{location:{map_id:'M17026'}},chapterResources:{npcs_by_map:{}},captionView:{close(){}},
   cssWidth:640,cssHeight:480,view:{x:320,y:240,zoom:1},scenes:{current:{npcs:[]}}};
 const actions={log:event=>{logs.push(event);$('events').textContent=JSON.stringify(logs,null,2);}};
 Object.assign(actions,createStoryController({state,actions,$,canvas:{}}));
 const image=async path=>{const picture=new Image();picture.src=path;await picture.decode();return picture;};
-state.dialogueView=await DialogueView.create({manifest,fonts,image,root:$('dialogue'),onAdvance:actions.advanceDialogue,onChoose:actions.chooseDialogue,log:actions.log});
+state.dialogueView=await DialogueView.create({manifest,textRenderer:await createMenuTextRenderer(fonts),image,root:$('dialogue'),onAdvance:actions.advanceDialogue,onChoose:actions.chooseDialogue,log:actions.log});
 function showResult(){const d=$('dialogue');$('result').textContent=JSON.stringify({sample:currentSample,active:!d.hidden,...d.dataset,result:lastResult},null,2);}
 let currentSample='',lastResult=null;
 function run(name,mapId,id,style=null,choices=false){

@@ -1,13 +1,12 @@
 .save-menu{position:absolute;inset:0;background:#000;overflow:hidden;z-index:6;outline:none;touch-action:none}
 .save-menu-viewport{position:absolute;left:50%;top:50%;width:640px;height:480px;transform:translate(-50%,-50%) scale(var(--save-menu-scale,1));transform-origin:center}
-.save-menu canvas{position:absolute;inset:0;width:640px;height:480px;image-rendering:pixelated}
+.save-menu-viewport>canvas{position:absolute;inset:0;width:640px;height:480px;image-rendering:pixelated}
 .save-menu-buttons button{position:absolute;border:0;border-radius:0;padding:0;min-width:0;background:transparent;box-shadow:none;color:transparent}
 .save-menu-buttons button:hover,.save-menu-buttons button:focus-visible{background:transparent;outline:none}
 .save-menu-buttons>img{position:absolute;pointer-events:none;image-rendering:pixelated}
-.save-menu-buttons .save-slot{display:flex;flex-direction:column;align-items:stretch;justify-content:center;padding:0 8px 0 145px;text-align:left;white-space:pre-line;color:#fff;font:12px/1.55 SimSun,serif;text-shadow:1px 1px #000}
-.save-slot-heading,.save-slot-party{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.save-slot-times{display:flex;justify-content:flex-start;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.save-slot-date{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.save-slot-duration{flex:none;text-align:right}
+.save-menu-buttons .save-slot{display:flex;flex-direction:column;align-items:stretch;justify-content:center;padding:0 8px 0 145px;text-align:left;color:#fff}
+:is(.save-slot-heading,.save-slot-party,.save-slot-date,.save-slot-duration){display:block;min-width:0;flex:none;overflow:hidden}
+:is(.save-slot-heading,.save-slot-party,.save-slot-date,.save-slot-duration) .inline-menu-ink{image-rendering:auto}
 .save-menu-buttons .save-slot[aria-current=true]{color:#ffff60}
-.save-menu-message{position:absolute;left:9px;top:427px;width:515px;min-height:40px;margin:0;color:#fff;font:15px/1.4 SimSun,serif;text-shadow:1px 1px #000;pointer-events:none}
+.save-menu-message{position:absolute;left:9px;top:427px;width:515px;min-height:40px;margin:0;color:#fff;pointer-events:none}
+.save-menu-message .inline-menu-ink{image-rendering:auto}

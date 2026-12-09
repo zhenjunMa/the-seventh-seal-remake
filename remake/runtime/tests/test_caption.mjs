@@ -1,18 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import {createMenuTextRenderer} from '../web/core/ui/menu_text.mjs';
 import {CaptionPlayback,captionLayout} from '../web/core/ui/caption.mjs';
 const {createStoryController}=await import('../web/controllers/story.mjs');
 
 test('style3 centers text in its shade and leaves room for the continuation marker',async()=>{
-  const fonts=JSON.parse(await fs.readFile(new URL('../web/data/prologue_fonts.json',import.meta.url),'utf8'));
-  const layout=captionLayout('一万八千年后………………',19,{font:fonts.fonts.caption19});
-  assert.deepEqual(layout.text,{x:195,y:230});
-  // The fixed Noto atlas has 20 pixels of visible ink including its shadow.
-  assert.deepEqual(layout.shade,{x:159,y:222,width:322,height:36});
-  assert.equal(layout.text.x+1+248/2,layout.shade.x+layout.shade.width/2);
-  assert.equal(layout.text.y+20/2,layout.shade.y+layout.shade.height/2);
-  assert.equal(layout.wait.x,446);
+  const font=JSON.parse(await fs.readFile(new URL('../builtin/fonts/noto.json',import.meta.url),'utf8'));
+  const atlas=font.atlases[0],renderer=await createMenuTextRenderer(font,{makeImage:()=>({...atlas,async decode(){}})});
+  const layout=captionLayout('一万八千年后………………',19,{glyphFor:char=>renderer.glyph(char,19)});
+  assert.equal(layout.shade.x*2+layout.shade.width,640);
+  assert.equal(layout.shade.y*2+layout.shade.height,480);
+  assert.ok(layout.shade.x<layout.text.x&&layout.text.x<layout.wait.x);
   assert.ok(layout.wait.x+31<layout.shade.x+layout.shade.width);
 });
 

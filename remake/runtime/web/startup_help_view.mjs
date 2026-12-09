@@ -1,14 +1,12 @@
 import {drawImageRegion} from './core/resources/image_regions.mjs';
 import {hdImagesEnabled,hdImagesPreference} from './core/resources/hd_images.mjs';
-import {createMenuTextRenderer} from './core/ui/menu_text.mjs';
 
 export const helpSections=['重制说明','游戏操作','游戏设置'];
 const settingsIndex=helpSections.length-1;
-const hintInk={font:'dialogue13',foreground:'#5b2417',shadow:null};
+const hintInk={fontSize:13,foreground:'#5b2417',shadow:null};
 const plaquePatchWidth=78,plaquePatchHeight=24;
 
 function paintInk(node,text,renderer,style){
-  if(!renderer?.supports(text,style.font))return;
   let canvas=node.querySelector('.startup-help-ink');
   if(!canvas){
     canvas=document.createElement('canvas');
@@ -21,17 +19,11 @@ function paintInk(node,text,renderer,style){
   renderer.paint(canvas,text,{...style,composite:false});
 }
 
-export async function loadStartupHelpText(json){
+export async function loadStartupHelpText(json,textRenderer){
   const dialogue=await json('data/dialogue_ui.json');
-  const {fonts}=await json(dialogue.font_manifest);
-  const {font_key,ascii_font_key,character_step}=dialogue.ordinary;
-  const textRenderer=await createMenuTextRenderer({fonts:{
-    [font_key]:fonts[font_key],
-    [ascii_font_key]:fonts[ascii_font_key],
-    dialogue13:fonts.dialogue13,
-  }});
-  const ink={...dialogue.colors.party,advanceOverride:character_step,hdShadow:null,shadowOffsets:[[1,1]]};
-  return {textRenderer,bodyInk:{...ink,font:font_key},keyInk:{...ink,font:ascii_font_key,proportionalHdAscii:true}};
+  const {font_height,character_step}=dialogue.ordinary;
+  const bodyInk={...dialogue.colors.party,fontSize:font_height,advanceOverride:character_step,hdShadow:null,shadowOffsets:[[1,1]]};
+  return {textRenderer,bodyInk,keyInk:bodyInk};
 }
 
 export async function loadHelpArtwork(image,sources,ordinaryFile,hdFile){
@@ -114,7 +106,7 @@ export class StartupHelpView {
   }
   paintResume(node,text,selected){
     paintInk(node,text,this.getMenuTextRenderer?.(),{
-      font:selected?'requested_black19_mnu':'requested_black14_mnu',advanceOverride:selected?18:15,
+      fontSize:selected?19:14,advanceOverride:selected?18:15,
       foreground:selected?'#fff':'#eee',shadow:'#080e09',
     });
   }
@@ -147,8 +139,7 @@ export class StartupHelpView {
     const enabled=hdImagesPreference();
     this.hdButton.setAttribute('aria-checked',String(enabled));
     const text=enabled?'开':'关';
-    if(this.textRenderer)paintInk(this.hdState,text,this.textRenderer,this.bodyInk);
-    else this.hdState.textContent=text;
+    paintInk(this.hdState,text,this.textRenderer,this.bodyInk);
     this.hdHint.hidden=enabled===hdImagesEnabled();
     const mark=this.resources.checkbox[Number(enabled)];
     this.hdMark.width=mark.width;this.hdMark.height=mark.height;

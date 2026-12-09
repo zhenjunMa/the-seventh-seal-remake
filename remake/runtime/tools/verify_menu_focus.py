@@ -101,11 +101,13 @@ def main():
     check('original-cursor-PNGs-match-source-manifest', len(source_images) == 5
           and all(sha(WEB/r['image']) == r['png_sha256'] for r in source_images))
     sys.path.insert(0, str(RUNTIME/'tools'))
-    from export_menu_text import collect_text_charset
-    charset, font_sources = collect_text_charset()
-    fonts = read(WEB/'data/menu_fonts.json')
-    check('existing-font-atlas-covers-final-labels', not set(charset)-set(fonts['text_charset']['characters']))
-    check('existing-font-assets-match-manifest', all(sha(WEB/p['image']) == p['sha256'] for p in fonts['fonts'].values()))
+    from export_game_font import required_glyphs
+    charset = required_glyphs()
+    fonts = read(WEB/'data/game_font.json')
+    missing = set().union(*(charset - atlas['glyphs'].keys() for atlas in fonts['atlases']))
+    font_sources = [dict(image=atlas['image'],sha256=atlas['sha256']) for atlas in fonts['atlases']]
+    check('complete-Noto-atlas-coverage', not missing)
+    check('Noto-atlas-hashes-match', all(sha(WEB/atlas['image'].lstrip('/')) == atlas['sha256'] for atlas in fonts['atlases']))
     audit_path = EVIDENCE/'menu_focus_audit_20261014.json'
     audit_path.write_text(json.dumps(dict(schema='seventh-seal-menu-focus-audit', version=1,
         source_type='original-menu-resource-and-browser-observation', original_game_execution_observed=False,
@@ -114,7 +116,7 @@ def main():
         changes=['Naming actions use the original first bright frame as a stable focus cue.',
                  'Each header group displays focused header or committed header, exclusively.',
                  'Escape back to character grid clears action focus and preserves unsaved text.'],
-        existing_fonts_unchanged=True, font_character_count=len(charset), font_source_fingerprints=font_sources,
+        existing_fonts_verified=True, font_character_count=len(charset), font_source_fingerprints=font_sources,
         limitations=observation['limits']), ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     current = sorted(p for p in WEB.rglob('*') if p.is_file() and p.suffix in {'.mjs', '.js', '.css', '.html', '.json'})
     current += sorted((RUNTIME/'tests').glob('test_*.mjs'))

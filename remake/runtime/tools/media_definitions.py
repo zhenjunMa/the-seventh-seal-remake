@@ -98,7 +98,7 @@ class MediaDefinitions:
         ambience = 'data/map_ambience.json'
         for path in sorted((self.web / 'data').rglob('*.json')):
             relative = path.relative_to(self.web / 'data').as_posix()
-            if alternate_font_manifest(relative):
+            if relative == 'game_font.json' or alternate_font_manifest(relative):
                 continue
             if generated is not None and (relative in generated.manifest['documents'] or 'data/' + relative == ambience):
                 continue
@@ -550,9 +550,6 @@ class MediaDefinitions:
                 self.add(shadow['sheet'], 'shadow-grid', source=f'Fight_Role/{role["id"]}.dgp',
                          columns=shadow['columns'], count=shadow['frames'],
                          rect=[shadow['x'], shadow['y'], shadow['frame_width'], shadow['frame_height']])
-        for folder in FONT_GROUPS:
-            for key, row in self.documents[f'data/{folder}_fonts.json']['fonts'].items():
-                self.add(row['image'], 'builtin', file=f'fonts/{folder}/{key}.png')
         for data in self.documents.values():
             if 'default_composition' not in data or 'layers' not in data:
                 continue

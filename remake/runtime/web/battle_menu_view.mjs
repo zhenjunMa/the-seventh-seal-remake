@@ -389,19 +389,24 @@ export class BattleMenuView{
     this.root.dataset.compositeMode='webgl-source-over-lighter';
   }
   asset(id,index,x,y,{blend='source-over',mask=false}={}){const a=this.manifest.assets[id];if(!a)return;const f=a.frames[((index%a.frames.length)+a.frames.length)%a.frames.length],c=blend==='lighter'?this.glowCtx:this.ctx,image=this.images.get(mask&&f.inverse_mask_image?f.inverse_mask_image:f.image);c.save();c.globalCompositeOperation=blend;if(image)drawBattleImage(c,image,x,y);if(f.indexed_image){const indexed=this.images.get(f.indexed_image);if(indexed){this.glowCtx.save();this.glowCtx.globalCompositeOperation='lighter';drawBattleImage(this.glowCtx,indexed,x,y);this.glowCtx.restore();}}c.restore();}
-  text(value,x,y,{font='12px SimSun',bitmapFont='simsun12_text',color='#ffffff',align='left',width=null,widget=null,wrap=false}={}){
-    const c=this.ctx;value=String(value);if(!value)return;
-    if(this.textRenderer){
-      let options;if(widget){options=this.fontOptions.get(widget);if(!options){options={...operationMnuTextOptions(widget),maxLines:1};this.fontOptions.set(widget,options);}}
-      else options={font:bitmapFont,foreground:color,shadow:'#000000',align,maxWidth:width,maxLines:1};
-      if(wrap)options={...options,maxLines:Infinity};
-      const key=JSON.stringify([this.textRenderer.revision,value,options]);let rendered=this.textCache.get(key);
-      if(!rendered){const canvas=this.doc.createElement('canvas');rendered={canvas,...this.textRenderer.paint(canvas,value,{...options,embedded:true})};if(this.textCache.size>128)this.textCache.clear();this.textCache.set(key,rendered);}
-      const anchor=!widget&&width===null?(align==='right'?1:align==='center'?.5:0)*this.textRenderer.measure(value,bitmapFont):0;
-      const top=y+rendered.offsetY;
-      drawImageRegion(c,rendered.canvas,x-anchor+rendered.offsetX,wrap?Math.min(top,this.canvas.height-rendered.height):top);return;
+  text(value,x,y,{fontSize=12,color='#ffffff',align='left',width=null,widget=null,wrap=false}={}){
+    value=String(value);if(!value)return;
+    let options;
+    if(widget){
+      options=this.fontOptions.get(widget);
+      if(!options){options={...operationMnuTextOptions(widget),maxLines:1};this.fontOptions.set(widget,options);}
+    }else options={fontSize,foreground:color,shadow:'#000000',align,maxWidth:width,maxLines:1};
+    if(wrap)options={...options,maxLines:Infinity};
+    const key=JSON.stringify([value,options]);let rendered=this.textCache.get(key);
+    if(!rendered){
+      const canvas=this.doc.createElement('canvas');
+      rendered={canvas,...this.textRenderer.paint(canvas,value,{...options,embedded:true})};
+      if(this.textCache.size>128)this.textCache.clear();
+      this.textCache.set(key,rendered);
     }
-    c.font=font;c.textAlign=align;c.textBaseline='top';c.fillStyle='#000';c.fillText(value,x+1,y+1,width??640);c.fillStyle=color;c.fillText(value,x,y,width??640);
+    const anchor=!widget&&width===null?(align==='right'?1:align==='center'?.5:0)*this.textRenderer.measure(value,fontSize):0;
+    const top=y+rendered.offsetY;
+    drawImageRegion(this.ctx,rendered.canvas,x-anchor+rendered.offsetX,wrap?Math.min(top,this.canvas.height-rendered.height):top);
   }
   draw(now,positions=null){
     if(!this.snapshot||this.disposed)return;this.positions=positions;this.syncTargets();const c=this.ctx;c.clearRect(0,0,640,480);this.glowCtx.clearRect(0,0,640,480);c.imageSmoothingEnabled=this.glowCtx.imageSmoothingEnabled=false;
@@ -411,7 +416,7 @@ export class BattleMenuView{
     party.forEach((actor,i)=>{if(actor.escaped||actor.state_raw===11)return;const [x,y]=originalSlots[actor.party_slot_zero_based??i],g=actor.charge,threshold=this.snapshot.scheduler?.threshold??1,ratio=this.snapshot.scheduler?clamp(g.gauge/threshold):1;
       this.image(stat.images[0].image,x,y);const hp=stat.widgets.find(w=>w.name==='hp_bar'),mp=stat.widgets.find(w=>w.name==='mp_bar');
       for(const [resource,w]of [[actor.hp,hp],[actor.mp,mp]]){const image=this.images.get(w.normal_images[0]),r=w.rect;if(image&&resource.maximum>0){const width=Math.floor(image.width*clamp(resource.current/resource.maximum));if(width)drawBattleImage(c,image,0,0,width,image.height,x+r.left,y+r.top,width,image.height);}}
-      this.text(`${actor.hp.current}/${actor.hp.maximum}`,x+70,y+21,{font:'bold 10px Arial',widget:stat.widgets.find(w=>w.name==='HpText')});this.text(`${actor.mp.current}/${actor.mp.maximum}`,x+144,y+21,{font:'bold 10px Arial',widget:stat.widgets.find(w=>w.name==='MpText')});
+      this.text(`${actor.hp.current}/${actor.hp.maximum}`,x+70,y+21,{widget:stat.widgets.find(w=>w.name==='HpText')});this.text(`${actor.mp.current}/${actor.mp.maximum}`,x+144,y+21,{widget:stat.widgets.find(w=>w.name==='MpText')});
       // Native name frames are ordered by the one-based role ID.
       const nameIndex=Number(actor.id)-1;
       if(this.manifest.assets.fight_role_name?.frames[nameIndex])this.asset('fight_role_name',nameIndex,x+70,y+3);
@@ -434,7 +439,7 @@ export class BattleMenuView{
     });
     const info=this.menus.get('fight_info'),infoText=info.widgets.find(w=>w.name==='TEXT');
     const wrap=this.stage==='wheel'?Boolean(this.commandSlots?.[this.focusIndex]?.skill):this.stage==='skills'&&Boolean(this.entries?.[this.listIndex]?.skill);
-    this.image(info.images[0].image,0,443);this.text(this.message,infoText.rect.left,443+infoText.rect.top,{font:'14px SimSun',widget:infoText,wrap});
+    this.image(info.images[0].image,0,443);this.text(this.message,infoText.rect.left,443+infoText.rect.top,{widget:infoText,wrap});
     if(this.stage!=='result')this.drawWheel(now);
     if(['skills','items'].includes(this.stage))this.drawList();
     const selected=party.find(a=>a.id===playerId);
@@ -492,10 +497,10 @@ export class BattleMenuView{
       if(selected)this.image(row.active_images[0],x+drawPoint.x,showSkills?rowY:y+drawPoint.y);
       const nameY=showSkills?rowY+Math.floor((rowHeight-nameFontSize)/2):rowY;
       this.text(entry.name,x+rect.left+6,nameY,{
-        font:`${nameFontSize}px SimSun`,color:entry.available?(selected?'#ffff44':'#fff'):'#777',
+        fontSize:nameFontSize,color:entry.available?(selected?'#ffff44':'#fff'):'#777',
         width:entry.quantity===undefined?124:104
       });
-      if(entry.quantity!==undefined)this.text(entry.quantity,x+140,rowY,{font:'11px Arial',bitmapFont:'arial11_text',align:'right'});
+      if(entry.quantity!==undefined)this.text(entry.quantity,x+140,rowY,{fontSize:11,align:'right'});
     });
   }
   dispose(){this.resourceScope.release();this.disposed=true;this.epoch++;this.draft=null;this.resultView?.dispose();this.resizeObserver.disconnect();this.root.replaceChildren();this.images.clear();this.textCache.clear();this.ballCache.clear();}

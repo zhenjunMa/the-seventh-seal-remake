@@ -1,3 +1,4 @@
+import {inlineMenuText} from '../menu_dom.mjs';
 // map adapters. Persistent state belongs to the shared runtime context.
 import {MovementMap,locomotion,mapActorPosition} from "../core/exploration/movement.mjs";
 import {planRouteExit} from "../core/exploration/route.mjs";
@@ -480,13 +481,14 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
     }
     const target=state.nearest,hint=$('interactionHint');
     hint.hidden=!target||state.scenes.phase!=='map';
-    if(!target)return;
-    if(target.kind==='rest')hint.textContent='空格 · 休息';
+    if(hint.hidden)return;
+    let label='空格 · 与目标交谈';
+    if(target.kind==='rest')label='空格 · 休息';
     else if(target.handler==='scripted-switch'
         &&chapterObjectState(state.world.value,at.map_id,target.index,state.chapterStory)===3)
-      hint.textContent='机关已启动';
-    else if(target.kind==='object'&&target.handler!=='tlk-object')hint.textContent=`空格 · 查看${target.name}`;
-    else hint.textContent='空格 · 与目标交谈';
+      label='机关已启动';
+    else if(target.kind==='object'&&target.handler!=='tlk-object')label=`空格 · 查看${target.name}`;
+    if(hint.textContent!==label)inlineMenuText(hint,label,state.operationMenu.textRenderer,{fontSize:14,foreground:'#fff',shadow:'#000'});
   }
   async function approachConversation(npc,playback){
     const scene=state.scenes.current,map=scene.movement,world=state.world;

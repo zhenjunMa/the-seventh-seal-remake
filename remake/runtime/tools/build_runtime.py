@@ -111,11 +111,14 @@ STEPS = {
     'battle-status': Step('export_battle_status.py', ('data/battle_status_view.json','assets/battle_status'), ('party-skills','items'), ('status_visuals_20261108/export.json',), ('data/forest_status.json',), tuple('Fight_Role/Status/'+path.name for path in sorted((ROOT/'Fight_Role/Status').glob('*.dgp')))),
     'battle-packs': Step('export_battle_packs.py', ('data/battle_packs.json','assets/battle_packs'), ('party-skills','item-presentation','forest-stage','battle-ui','battle-lifecycle','skill-test','battle-result','battle-status'), ('battle_loading_20261021/pack_export.json',), ('battle_view.mjs','battle_status_view.mjs','forest_stage.mjs','data/battle_view.json','data/forest_full_battle_view.json','data/enemy_battle_view.json','../tools/battle_pack_inventory.mjs')),
     'menu-techniques': Step('export_menu_techniques.py', ('data/operation_techniques.json','assets/menu/techniques','assets/menu/game002d','assets/menu/game002e','assets/menu/game004'), ('menu','party-skills'), ('menu_technique_export_20261013.json',)),
-    'menu-fonts': Step('export_menu_text.py', ('data/menu_fonts.json','assets/fonts/menu'), ('menu-techniques','enemies'), ('menu_text_armor_delivery_export_20261014.json',), ('../tools/menu_font_recipe.json','data/items.json','data/party_skills.json','data/forest_combat.json','data/maps','data/world_map.json','data/battle_ui.json','battle_menu_view.mjs', *tuple(p.name for p in sorted(WEB.glob('operation_*.mjs'))))),
+    'menu-fonts': Step('export_game_font.py', ('data/game_font.json','assets/fonts/noto.png','assets/fonts/noto-2x.webp'),
+        ('menu-techniques','enemies','story-pack'), inputs=('data/items.json','data/party_skills.json',
+            'data/story','data/maps','content','index.html','controllers','core', *tuple(p.name for p in sorted(WEB.glob('*.mjs'))),
+            '../builtin/fonts/noto.json','../builtin/fonts/noto.png','../builtin/fonts/noto-2x.webp')),
     'startup-media': Step('export_startup_media.py', ('data/startup_media.json', 'assets/video/startup'), reports=('startup_media_export.json',)),
     'startup-menu': Step('export_startup_menu.py', ('data/startup_menu.json', 'assets/startup'), reports=('startup_menu_export_20261020.json',), inputs=('../evidence/startup_menu_native_20261020.json',)),
-    'prologue-presentation': Step('export_prologue_presentation.py', ('data/prologue_presentation.json','data/prologue_fonts.json','assets/fonts/prologue','assets/prologue','assets/prologue_loading'), reports=('prologue_routes_20261020/export.json',), inputs=('../evidence/prologue_sequence_20261020/native_evidence.json','data/opening_program.json','data/chapter_story.json')),
-    'dialogue-ui': Step('export_dialogue_ui.py', ('data/dialogue_ui.json','data/dialogue_fonts.json','assets/fonts/dialogue','assets/dialogue_ui'), reports=('dialogue_map_name_20261031/source_audit.json',), inputs=('../evidence/dialogue_alignment_20261021/native_evidence.json','data/opening_program.json','data/chapter_story.json','data/events.json')),
+    'prologue-presentation': Step('export_prologue_presentation.py', ('data/prologue_presentation.json','assets/prologue','assets/prologue_loading'), reports=('prologue_routes_20261020/export.json',), inputs=('../evidence/prologue_sequence_20261020/native_evidence.json','data/opening_program.json','data/chapter_story.json')),
+    'dialogue-ui': Step('export_dialogue_ui.py', ('data/dialogue_ui.json','assets/dialogue_ui'), reports=('dialogue_map_name_20261031/source_audit.json',), inputs=('../evidence/dialogue_alignment_20261021/native_evidence.json','data/opening_program.json','data/chapter_story.json','data/events.json')),
     'world-map-ui': Step('export_world_map_ui.py', ('data/world_map_ui.json','assets/world_map'), reports=('world_map_alignment_20261021/export.json',), inputs=('data/world_map.json','../evidence/route_native_20261011.json','../evidence/operation_menu_native.json')),
     'configuration': Step('export_runtime_config.mjs', ('data/config',), inputs=('data/combat_sample.json', 'data/forest_combat.json', 'data/battle_scheduler.json', 'data/forest_ai.json', 'data/forest_rewards.json', 'data/party_skills.json', 'data/items.json', 'data/config')),
     'catalog': Step('build_catalog.py', ('data/catalog.json', 'data/events.json'), ('configuration',), inputs=('data/maps', 'data/events', 'data/source/manifest.json')),
@@ -199,8 +202,6 @@ STEPS['dialogue-ui']=replace(STEPS['dialogue-ui'],inputs=(*STEPS['dialogue-ui'].
     sources=('SYSTEM/MessageBoard.dgp','SYSTEM/Think_Msg.dgp','SYSTEM/MessageWait1.dgp','SYSTEM/MessageWait2.dgp',
         'ROLE/face.dgp','SYSTEM/Map_Object_Name.dgp','SYSTEM/Map_Area_Name.dgp'))
 STEPS['prologue-presentation']=replace(STEPS['prologue-presentation'],depends=('chapter-story',))
-for target, group in (('menu-fonts', 'menu'), ('dialogue-ui', 'dialogue'), ('prologue-presentation', 'prologue')):
-    STEPS[target]=replace(STEPS[target],inputs=(*STEPS[target].inputs,f'../builtin/fonts/{group}'))
 
 # Full source inventory is independent of the subset opened by runtime_content.
 # Rebuilding numeric configuration preserves existing sparse overrides.

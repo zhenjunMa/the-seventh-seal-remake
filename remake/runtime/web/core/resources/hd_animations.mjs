@@ -4,7 +4,7 @@ const root='/assets/hd/animations/';
 const mapSource=/^\/assets\/(?:(?:ROLE_\d+|opening_roles|chapter_roles|npcs|map_effects|map_shadows|chapter_objects)\/|maps\/[^/]+\/objects\/)/;
 const battleSource=/^\/assets\/(?:party_roles|enemy_roles|party_layers|enemy_layers|forest_(?:full_)?roles|forest_response_layers|battle_lifecycle|battle_status|item_presentation|combat_lab|skills|forest_stage|stages)\//;
 const skipOriginalLayer=/(?:^\/assets\/map_shadows\/|(?:^|[_/])shadow\.png$|_intrinsic\.png$)/i;
-const pageName=/^[a-f0-9]{64}\.png$/;
+const pageName=/^[a-f0-9]{64}\.(?:png|webp)$/;
 const positive=n=>Number.isSafeInteger(n)&&n>0;
 const nonnegative=n=>Number.isSafeInteger(n)&&n>=0;
 let manifest;
@@ -48,7 +48,7 @@ function describe(data,key,original){
         page.width>2048||page.height>2048||px+tw*2>page.width||py+th*2>page.height||
         regions.some(([rx,ry,rw,rh])=>x<rx+rw&&x+tw>rx&&y<ry+rh&&y+th>ry))break;
       const path=root+file;
-      framePages.set(path,{path,width:page.width,height:page.height,sha256:file.slice(0,-4)});
+      framePages.set(path,{path,width:page.width,height:page.height,sha256:file.slice(0,64)});
       regions.push([x,y,tw,th,path,px,py,2]);
     }
     if(regions.length===tiles.length)frames.set(index,{regions,pages:framePages});
@@ -91,7 +91,7 @@ export async function readAnimationBitmap(page,read=fetch.bind(globalThis),decod
   const bytes=await response.arrayBuffer();
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
   if(hash!==page.sha256)throw new Error('高清动画纹理页指纹不符：'+page.path);
-  const bitmap=await decode(new Blob([bytes],{type:'image/png'}));
+  const bitmap=await decode(new Blob([bytes],{type:page.path.endsWith('.webp')?'image/webp':'image/png'}));
   if(signal?.aborted||bitmap.width!==page.width||bitmap.height!==page.height){
     bitmap.close?.();
     if(signal?.aborted)throw signal.reason;

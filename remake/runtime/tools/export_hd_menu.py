@@ -1,4 +1,4 @@
-"""从原版图集和字体轮廓生成缺少的 2× 静态高清素材。"""
+"""从原版图集生成缺少的 2× 静态高清素材。"""
 import argparse
 from contextlib import nullcontext
 from functools import lru_cache
@@ -7,9 +7,8 @@ import io
 import json
 import re
 from pathlib import Path
-from statistics import median
 
-from PIL import Image, ImageFont
+from PIL import Image
 
 from export_hd_animations import CACHE, MODEL, SCALE, WEB, canonical, read, upscaler
 from incremental import build_lock, save_png, write_bytes, write_json
@@ -17,7 +16,6 @@ from incremental import build_lock, save_png, write_bytes, write_json
 OUT = WEB / 'assets/hd'
 MENU = '/assets/menu/'
 BATTLE_RESULT = '/assets/battle_result/'
-FONT_GROUPS = ('menu', 'dialogue', 'prologue')
 MAP_TILE_PIXELS = 1024
 MAP_BACKGROUND = re.compile(r'/assets/maps/[a-z\d_-]+/background\.png', re.IGNORECASE)
 
@@ -26,9 +24,9 @@ def read_pack(path):
     if not path.exists():
         return {'version': 1, 'images': {}}
     pack = json.loads(path.read_text(encoding='utf-8'))
-    if (pack.get('version') != 1 or not isinstance(pack.get('images'), dict)
-            or not isinstance(pack.get('fonts', {}), dict)):
+    if pack.get('version') != 1 or not isinstance(pack.get('images'), dict):
         raise ValueError(f'高清素材清单无效：{path}')
+    pack.pop('fonts', None)
     return pack
 
 
@@ -275,150 +273,14 @@ def export(catalog, missing, out, enhance):
         yield path, entry
 
 
-def font_profiles():
-    for group in FONT_GROUPS:
-        yield from read(f'data/{group}_fonts.json')['fonts'].values()
-
-
-def valid_font(path, row, source_sha):
-    if source_sha != row['sha256']:
-        return False
-    try:
-        data = json.loads(path.with_suffix('.json').read_text(encoding='utf-8'))
-        width, height = data['width'], data['height']
-        if data['scale'] != SCALE or not all(type(size) is int and size > 0 for size in (width, height)):
-            return False
-        for char in row['glyphs']:
-            glyph = data['glyphs'][char]
-            x, y, w, h, dx, dy = (glyph[k] for k in ('x', 'y', 'width', 'height', 'offset_x', 'offset_y'))
-            if (not all(type(n) is int for n in (x, y, w, h, dx, dy))
-                    or min(x, y, w, h) < 0 or x + w > width or y + h > height):
-                return False
-        return valid_png(path, (width, height))
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
-
-
-def font_spec(row):
-    source = row['font_source']
-    return source['file'], row['face_resolved'], source['sha256']
-
-
-def font_loader(rows, directories):
-    paths = {}
-    for directory in directories:
-        for path in sorted(directory.iterdir()):
-            if path.is_file():
-                paths.setdefault(path.name.casefold(), path)
-
-    @lru_cache(maxsize=None)
-    def open_outline(file, face, digest, height):
-        path = paths.get(file.casefold())
-        if path is None:
-            raise ValueError(f'缺少字体轮廓 {file}，请通过 --font-dir 指定所在目录')
-        if outline_digest(path) != digest:
-            raise ValueError(f'字体轮廓指纹不符：{path}')
-        font = ImageFont.truetype(str(path), height * SCALE, layout_engine=ImageFont.Layout.BASIC)
-        if font.getname()[0] != face:
-            raise ValueError(f'字体轮廓应为 {face}：{path}')
-        return font
-
-    for row in rows:
-        open_outline(*font_spec(row), row['height'])
-    return open_outline
-
-
-@lru_cache(maxsize=None)
-def outline_digest(path):
-    return sha256(path.read_bytes()).hexdigest()
-
-
-def glyph_mask(font, char):
-    mask, (x, y) = font.getmask2(char, mode='L', anchor='ls')
-    if not all(mask.size):
-        return None
-    image = Image.frombytes('L', mask.size, bytes(mask))
-    if bounds := image.getbbox():
-        return image.crop(bounds), x + bounds[0], y + bounds[1]
-    return None
-
-
-def outline_glyph(font, missing_mask, char):
-    glyph = glyph_mask(font, char)
-    if glyph and (missing_mask is None or glyph[0] != missing_mask[0]):
-        return glyph
-    return None
-
-
-def export_font(path, row, out, open_outline):
-    font = open_outline(*font_spec(row), row['height'])
-    missing_mask = glyph_mask(font, '\U0010ffff')
-    glyphs = row['glyphs']
-    outlines = {char: outline_glyph(font, missing_mask, char) for char, glyph in glyphs.items()
-                if glyph['width'] and glyph['height']}
-    baseline = row.get('baseline')
-    if baseline is None:
-        # GDI profiles record glyph offsets without a shared baseline.
-        offsets = [glyphs[char]['offset_y'] * SCALE - value[2] for char, value in outlines.items()
-                   if value and char.isalnum()]
-        baseline = round(median(offsets)) if offsets else font.getmetrics()[0]
-    else:
-        baseline *= SCALE
-
-    original_alpha = None
-    width = 1536
-    x = y = shelf_height = 0
-    layout, tiles = {}, []
-    for char, glyph in glyphs.items():
-        if char not in outlines:
-            layout[char] = dict(x=0, y=0, width=0, height=0, offset_x=0, offset_y=0)
-            continue
-        if outline := outlines[char]:
-            mask, left, top = outline
-            top += baseline
-        else:
-            if original_alpha is None:
-                relative = path.removeprefix('/assets/')
-                original = WEB.parent / 'builtin' / relative
-                if not original.is_file():
-                    original = WEB / path.lstrip('/')
-                raw = original.read_bytes()
-                if sha256(raw).hexdigest() != row['sha256']:
-                    raise ValueError(f'原字库指纹不符：{original}')
-                with Image.open(io.BytesIO(raw)) as image:
-                    original_alpha = image.convert('RGBA').getchannel('A')
-            gx, gy, gw, gh = (glyph[k] for k in ('x', 'y', 'width', 'height'))
-            mask = original_alpha.crop((gx, gy, gx + gw, gy + gh))
-            mask = mask.resize((gw * SCALE, gh * SCALE), Image.Resampling.NEAREST)
-            left, top = glyph['offset_x'] * SCALE, glyph['offset_y'] * SCALE
-        if x + mask.width > width:
-            x, y, shelf_height = 0, y + shelf_height, 0
-        layout[char] = dict(x=x, y=y, width=mask.width, height=mask.height, offset_x=left, offset_y=top)
-        tiles.append((mask, x, y))
-        x += mask.width + 1
-        shelf_height = max(shelf_height, mask.height + 1)
-
-    height = max(1, y + shelf_height)
-    alpha = Image.new('L', (width, height))
-    for mask, x, y in tiles:
-        alpha.paste(mask, (x, y))
-    atlas = Image.new('RGBA', alpha.size, (255, 255, 255, 0))
-    atlas.putalpha(alpha)
-    destination = out / path.removeprefix('/assets/')
-    save_png(atlas, destination)
-    write_json(destination.with_suffix('.json'), dict(width=width, height=height, scale=SCALE, glyphs=layout), compact=True)
-    return row['sha256']
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--weights', type=Path, help=f'{MODEL}.pth 的本地路径')
     parser.add_argument('--out', type=Path, default=OUT)
     parser.add_argument('--cache', type=Path, default=CACHE)
-    parser.add_argument('--font-dir', type=Path, action='append', default=[], help='字体轮廓目录，可重复指定')
-    parser.add_argument('--plan', action='store_true', help='只核对缺少的图片和字库数量')
+    parser.add_argument('--plan', action='store_true', help='只核对缺少的图片数量')
     parser.add_argument('--reuse-only', action='store_true', help='只发布同源高清图，无需运行模型')
-    parser.add_argument('--repack-maps', action='store_true', help='从已安装的高清大地图生成纹理页，无需模型或字体')
+    parser.add_argument('--repack-maps', action='store_true', help='从已安装的高清大地图生成纹理页，无需模型')
     args = parser.parse_args()
     if args.repack_maps and (args.plan or args.reuse_only):
         parser.error('--repack-maps 请单独使用')
@@ -442,13 +304,6 @@ def main():
         reusable = reusable_images(args.out, originals, pack['images'], missing)
         print(f'需补齐 {len(missing)} 张高清图，其中 {len(reusable)} 张可复用', flush=True)
 
-        fonts = {}
-        registered = pack.get('fonts', {})
-        for row in font_profiles():
-            path = canonical(row['image'])
-            if not valid_font(args.out / path.removeprefix('/assets/'), row, registered.get(path)):
-                fonts[path] = row
-        print(f'需补齐 {len(fonts)} 份高清字库', flush=True)
         if args.plan:
             return
 
@@ -462,11 +317,6 @@ def main():
             return
         if missing and not (args.weights and args.weights.is_file()):
             parser.error('生成图片需要 --weights 指向本地模型文件')
-        if fonts:
-            try:
-                open_outline = font_loader(fonts.values(), args.font_dir)
-            except (OSError, ValueError) as error:
-                parser.error(str(error))
         if missing:
             enhance = upscaler(args.weights, args.cache)
             for number, (path, entry) in enumerate(export(catalog, missing, args.out, enhance), 1):
@@ -475,11 +325,6 @@ def main():
                     write_json(manifest, pack)
             write_json(manifest, pack)
             print(f'已发布 {len(missing)} 张高清图', flush=True)
-        for path, row in fonts.items():
-            pack.setdefault('fonts', {})[path] = export_font(path, row, args.out, open_outline)
-            write_json(manifest, pack)
-        if fonts:
-            print(f'已发布 {len(fonts)} 份高清字库', flush=True)
         changed = repack_maps(args.out, pack, originals)
         if changed:
             write_json(manifest, pack)

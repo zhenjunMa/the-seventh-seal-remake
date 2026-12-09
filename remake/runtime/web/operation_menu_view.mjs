@@ -192,12 +192,12 @@ export class OperationMenuView{
     if(page==='skills'){this.node('menuSkillsSection').hidden=true;this.node('menuPageHeader').hidden=true;this.node('menuPageBody').hidden=true;this.node('menuActorBar').hidden=true;this.node('menuActorSummary').hidden=true;this.node('menuStandingActor').hidden=true;}
     this.highlight(this.focused);
   }
-  number(node,value,font='simsun18',foreground='#ffffff',shadow='#222222',options={}){
-    menuText(node,value,this.textRenderer,{font,foreground,shadow,...(font.endsWith('_mnu')?{layout:'mnu'}:{}),...options},'native-menu-number');
+  number(node,value,fontSize=18,foreground='#ffffff',shadow='#222222',options={}){
+    menuText(node,value,this.textRenderer,{fontSize,foreground,shadow,...options},'native-menu-number');
   }
   text(node,value,options={}){
-    const font=options.font??'simsun24_text';
-    menuText(node,value,this.textRenderer,{font,foreground:'#ffffff',shadow:'#000000',...(font.endsWith('_mnu')?{layout:'mnu'}:{}),...options},'native-menu-number');
+    const fontSize=options.fontSize??24;
+    menuText(node,value,this.textRenderer,{fontSize,foreground:'#ffffff',shadow:'#000000',...options},'native-menu-number');
   }
   info(message){this.mnuText(this.node('menuMessage'),message,'game001','INFO',{maxLines:2});}
   mnuText(node,value,menuId,widgetName,options={}){const widget=this.menus.get(menuId).widgets.find(row=>row.name===widgetName);this.text(node,value,{...operationMnuTextOptions(widget),...options});}
@@ -205,7 +205,7 @@ export class OperationMenuView{
     for(const [label,value,key]of operationSummaryFields(status)){
       const fields=node._summaryFields??=new Map();let number=fields.get(key);
       if(!number){const row=document.createElement('div'),term=document.createElement('dt');number=document.createElement('dd');row.className='summary-'+key;term.className='sr-only';term.textContent=label;row.append(term,number);node.append(row);fields.set(key,number);}
-      this.number(number,value,key==='level'?'simsun26':'simsun18');
+      this.number(number,value,key==='level'?26:18);
     }
   }
   paintRosterFocus(selectedId=this.rosterSelectedId){
@@ -264,7 +264,7 @@ export class OperationMenuView{
     const row=button._item,def=button._definition,unusable=button._unusable,selected=(this.itemShowSelection||this.itemFocused)&&row.instance_id===this.itemSelectedId;
     button.classList.toggle('selected',selected);button.classList.toggle('unusable',unusable);
     const options={foreground:unusable?'#505050':selected?'#ffff44':'#ffffff',shadow:unusable?'#000000':selected?'#4f4f4f':'#4f4f00'};
-    this.text(visual.name,row.name,options);this.text(visual.quantity,row.quantity>1?'x'+row.quantity:'',{font:'simsun20_text',...options});
+    this.text(visual.name,row.name,options);this.text(visual.quantity,row.quantity>1?'x'+row.quantity:'',{fontSize:20,...options});
     menuImage(visual.highlight,this.itemCells[button._itemIndex%this.itemCells.length].active_images[0]);visual.highlight.hidden=!selected;
     this.itemIconIndices??=new WeakMap();let rawIndex=this.itemIconIndices.get(def);
     if(rawIndex===undefined){rawIndex=new DataView(Uint8Array.from(def.raw_hex.match(/../g),v=>parseInt(v,16)).buffer).getUint32(0x1c,true);this.itemIconIndices.set(def,rawIndex);}
@@ -300,7 +300,7 @@ export class OperationMenuView{
     this.focusGroup('content',Math.max(0,rows.findIndex(row=>row.id===selectedId)));
   }
   paintItemTarget(button,selected){
-    menuImage(button._panel,this.manifest.item_target_panels[selected?'selected':'normal']);this.text(button._name,button.dataset.roleName,{font:'simsun20_text',foreground:selected?'#ffffff':'#808080',shadow:'#000000'});
+    menuImage(button._panel,this.manifest.item_target_panels[selected?'selected':'normal']);this.text(button._name,button.dataset.roleName,{fontSize:20,foreground:selected?'#ffffff':'#808080',shadow:'#000000'});
   }
   equipmentPicker(){this.mode='content';this.equipmentView.openPicker();}
   weapon(details){this.weaponView.render(details);}

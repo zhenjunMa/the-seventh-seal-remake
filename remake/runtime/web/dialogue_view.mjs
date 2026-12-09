@@ -1,15 +1,14 @@
 import {drawImageRegion} from './core/resources/image_regions.mjs';
 import {drawingContext} from './phaser/rendering/recorded_surface.mjs';
-import {createMenuTextRenderer} from './core/ui/menu_text.mjs';
 import {AUTO_ADVANCE_DELAY_MS,dialoguePages,DialoguePlayback} from './core/ui/dialogue.mjs';
 
 export class DialogueView {
-  static async create({manifest,fonts,image,...options}){
+  static async create({manifest,image,...options}){
     const resources={};
     await Promise.all(Object.entries(manifest.resources).map(async([key,value])=>{
       resources[key]={...value,bitmaps:await Promise.all(value.frames.map(frame=>image(frame.image)))};
     }));
-    return new DialogueView({...options,manifest,resources,textRenderer:await createMenuTextRenderer(fonts)});
+    return new DialogueView({...options,manifest,resources});
   }
   constructor({root,manifest,resources,textRenderer,onAdvance,onChoose,log,clock=null}){
     Object.assign(this,{root,manifest,resources,textRenderer,onAdvance,onChoose,log,clock});
@@ -35,8 +34,7 @@ export class DialogueView {
     this.speaker.textContent=speaker||'对话';this.label.textContent=text;
     const profile=this.style===2?m.thought:m.ordinary;
     this.profile={width:profile.text_width,height:profile.text_height,fontHeight:profile.font_height,lineHeight:profile.line_step};
-    this.font=profile.font_key;this.latinFont=profile.ascii_font_key;
-    const measureLatin=word=>this.textRenderer.measure(word,this.latinFont);
+    const measureLatin=word=>this.textRenderer.measure(word,this.profile.fontHeight);
     this.playback=new DialoguePlayback(dialoguePages(text,{...this.profile,scroll:this.style<=1,measureLatin}),{now:this.readyAt,interval:m.timing.character_interval_ms,choices});
     this.choicesRoot.replaceChildren(...(choices??[]).map(choice=>{
       const button=document.createElement('button');button.textContent=choice.text;button.dataset.index=String(choice.index);
@@ -80,31 +78,25 @@ export class DialogueView {
     return {board:{x,y},text:{x:this.faceLeft&&this.faceIndex>=0?m.ordinary.left_portrait_text_origin_x:m.ordinary.text_origin_x,
       y:m.ordinary.text_origin_y[this.style]}};
   }
-  ink(text,font,foreground,shadow){
-    const key=[text,font,foreground,shadow].join('|');
+  ink(text,foreground,shadow){
+    const key=[this.profile.fontHeight,text,foreground,shadow].join('|');
     if(!this.inkCache.has(key)){
       const canvas=document.createElement('canvas');
-      if(this.textRenderer.supports(text,font)){
-        const bounds=this.textRenderer.paint(canvas,text,{font,foreground,shadow,hdShadow:null,shadowOffsets:[[1,1]],advanceOverride:this.profile.fontHeight+2});
-        this.inkCache.set(key,{canvas,...bounds});
-      }else{
-        const height=this.profile.fontHeight;canvas.width=Math.ceil([...text].length*(height+2)+4);canvas.height=height+5;
-        const c=canvas.getContext('2d');c.font=`${height}px SimSun,serif`;c.textBaseline='top';
-        c.fillStyle=shadow;c.fillText(text,2,2);c.fillStyle=foreground;c.fillText(text,1,1);
-        this.inkCache.set(key,{canvas,offsetX:-1,offsetY:-1});
-      }
+      const bounds=this.textRenderer.paint(canvas,text,{fontSize:this.profile.fontHeight,foreground,shadow,
+        hdShadow:null,shadowOffsets:[[1,1]],advanceOverride:this.profile.fontHeight+2});
+      this.inkCache.set(key,{canvas,...bounds});
     }
     return this.inkCache.get(key);
   }
   paintText(text,x,y,foreground,shadow){
-    const font=text.codePointAt(0)<128?this.latinFont:this.font,ink=this.ink(text,font,foreground,shadow);
+    const ink=this.ink(text,foreground,shadow);
     drawImageRegion(this.context,ink.canvas,x-1+ink.offsetX,y-1+ink.offsetY);
   }
   choiceLayout(){
     const l=this.geometry(),height=this.profile.fontHeight,pen=this.playback.current.pen;
     let x=l.text.x;const y=l.text.y+pen.y+(pen.y+this.profile.lineHeight<this.profile.height?this.profile.lineHeight:0);
     return this.playback.choices.map(choice=>{
-      const width=[...choice.text].reduce((sum,char)=>sum+(char.codePointAt(0)>127?height:this.textRenderer.measure(char,this.latinFont)),0);
+      const width=[...choice.text].reduce((sum,char)=>sum+(char.codePointAt(0)>127?height:this.textRenderer.measure(char,this.profile.fontHeight)),0);
       const result={...choice,x,y,width,height:height+2};x+=width+height;return result;
     });
   }
@@ -117,7 +109,7 @@ export class DialogueView {
     }
     const color=selected?colors.choice_selected:colors.choice_normal;let x=choice.x;
     for(const char of choice.text){this.paintText(char,x+1,choice.y+1,color.foreground,color.shadow);
-      x+=char.codePointAt(0)>127?this.profile.fontHeight:this.textRenderer.measure(char,this.latinFont);}
+      x+=char.codePointAt(0)>127?this.profile.fontHeight:this.textRenderer.measure(char,this.profile.fontHeight);}
   }
   draw(now){
     if(!this.active)return;

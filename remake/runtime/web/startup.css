@@ -16,12 +16,12 @@
   white-space:nowrap;
   pointer-events:none;
 }
-.startup-screen[data-stage="menu"][data-submenu=""] .startup-release-notice { display:block; }
+.startup-screen[data-stage="menu"][data-submenu=""] .startup-release-notice { display:flex;justify-content:center; }
 #startupButtons button,#startupOptions button{position:absolute;border:0;border-radius:0;background:transparent;padding:0;min-width:0;opacity:1;color:transparent;box-shadow:none}
 #startupButtons button:hover,#startupOptions button:hover{background:transparent}
 #startupButtons button:focus-visible,#startupOptions button:focus-visible{outline:none}
 #startupOptions button{color:#fff0b0;font:18px SimSun,serif;text-shadow:1px 1px #000;white-space:pre-line}
-#startupOptions .startup-save{font-size:12px;text-align:left;line-height:1.6}
+#startupOptions .startup-save{text-align:left}
 #startupOptions button[aria-current=true]{color:#ffff60}
 #startupOptions button.startup-save{color:#fff;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
 #startupOptions button.startup-save[aria-current=true]{color:#ffff60}

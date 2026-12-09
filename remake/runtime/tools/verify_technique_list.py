@@ -103,15 +103,13 @@ def main():
         color_packing='ev_b5e53a3675059e35ccdb06d34e1e618550f6b4ea5e22f5eac432d8ae4b163e62')
     check('native-evidence-links-retained', set(links.values()) <= {r['evidence_id'] for r in native['records']})
     sys.path.insert(0, str(RUNTIME/'tools'))
-    from export_menu_text import collect_text_charset
-    charset, font_sources = collect_text_charset()
-    fonts = read(WEB/'data/menu_fonts.json')
-    missing = set(charset)-set(fonts['text_charset']['characters'])
-    # The collector scans the entire new ARIA template, including the letter
-    # q in ${required} and the character 验. It is spoken metadata,
-    # never sent to the glyph renderer; all visible labels remain unchanged.
-    check('no-new-rendered-glyphs', missing <= {'q', '验'})
-    check('existing-font-atlases-unchanged', all(sha(WEB/p['image']) == p['sha256'] for p in fonts['fonts'].values()))
+    from export_game_font import required_glyphs
+    charset = required_glyphs()
+    fonts = read(WEB/'data/game_font.json')
+    missing = set().union(*(charset - atlas['glyphs'].keys() for atlas in fonts['atlases']))
+    font_sources = [dict(image=atlas['image'],sha256=atlas['sha256']) for atlas in fonts['atlases']]
+    check('complete-Noto-atlas-coverage', not missing)
+    check('Noto-atlas-hashes-match', all(sha(WEB/atlas['image'].lstrip('/')) == atlas['sha256'] for atlas in fonts['atlases']))
     audit_path = EVIDENCE/'technique_list_ui_audit_20261014_v2.json'
     audit_path.write_text(json.dumps(dict(schema='seventh-seal-technique-list-ui-audit', version=1,
         source_type='original-menu-sprites-native-static-and-user-screenshot', original_game_execution_observed=False,
@@ -120,7 +118,7 @@ def main():
         selected_text='yellow', normal_text='white',
         fields=dict(level_and_composition_units='skill+0x36', attributes='skill+0x32 bits8..12',
                     required_experience='skill+0x2F7', current_experience='skill+0x2FB'),
-        font_character_count=len(fonts['text_charset']['characters']), font_source_fingerprints=font_sources,
+        font_character_count=len(charset), font_source_fingerprints=font_sources,
         non_rendered_aria_charset_difference=sorted(missing),
         validation_note='Final regression uses deterministic integer test time for exact120ms animation boundaries; production animation timing is unchanged.',
         limits=observation['limits']), ensure_ascii=False, indent=2)+'\n', encoding='utf-8')

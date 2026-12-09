@@ -25,3 +25,5 @@
 [data-phaser-ui]:has(>.save-menu:not([hidden]))>.startup-screen,
 [data-phaser-ui]:has(>.scene-loading:not([hidden]))>
   :is(.startup-screen,.save-menu,.world-map-panel,.dialogue,.story-caption,.interaction-hint,.map-name-notice,.reward-notice){visibility:hidden}
+
+.inline-menu-ink{display:block;image-rendering:pixelated;pointer-events:none}

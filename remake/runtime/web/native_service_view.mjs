@@ -15,7 +15,7 @@ const craftCommands={
   synthesize:[{id:'material',label:'合成'},{id:'all',label:'列表'}],
 };
 const exitCommand={id:'exit',label:'离开'};
-const regularFont='simsun19_text',compactFont='simsun12_text';
+const regularFont=19,compactFont=12;
 // Keep shop glyphs alongside the DOM artwork so the confirmation panel
 // covers the list and its text together.
 const textStyle={shadowOffsets:[[1,1]],composite:false};
@@ -44,13 +44,13 @@ export class NativeServiceView{
   fit(){this.frame.style.transform=`translate(-50%,-50%) scale(${Math.min(this.root.clientWidth/640,this.root.clientHeight/480)})`;}
   widget(menu,name){return menu.widgets.find(widget=>widget.name.toUpperCase()===name.toUpperCase());}
   image(path,x=0,y=0,parent=this.frame){const node=document.createElement('img');node.alt='';setImageSource(node,path);place(node,x,y);parent.append(node);return node;}
-  text(value,rect,parent=this.frame,{font=regularFont,foreground='#eee',shadow='#000000',lineHeight=20,
+  text(value,rect,parent=this.frame,{fontSize=regularFont,foreground='#eee',shadow='#000000',lineHeight=20,
     align='left',verticalAlign='top'}={}){
     const width=rect.right-rect.left+1,height=rect.bottom-rect.top+1;
     const node=document.createElement('span');node.className='native-service-text';
     Object.assign(node.style,{color:foreground,lineHeight:`${verticalAlign==='center'?height:lineHeight}px`,textAlign:align});
     place(node,rect.left,rect.top,width,height);
-    menuText(node,value,this.textRenderer,{font,foreground,lineHeight,align,verticalAlign,
+    menuText(node,value,this.textRenderer,{fontSize,foreground,lineHeight,align,verticalAlign,
       maxWidth:width,maxLines:Math.max(1,Math.floor(height/lineHeight)),boxHeight:height,...textStyle,shadow});
     parent.append(node);
   }
@@ -137,9 +137,9 @@ export class NativeServiceView{
     }
     const area=this.widget(main,'AREA'),gold=this.widget(main,'GOLD');
     this.text(state.title,{...area.rect,top:area.draw_point_raw.y,right:639},this.frame,
-      {font:'requested_black20_text',foreground:'#ffffff',shadow:'#444444'});
+      {fontSize:20,foreground:'#ffffff',shadow:'#444444'});
     this.text(String(state.money??0).padStart(8,'0'),{...gold.rect,top:gold.draw_point_raw.y,right:639},this.frame,
-      {font:'simsun20',foreground:'#ffff24',shadow:'#313100'});
+      {fontSize:20,foreground:'#ffff24',shadow:'#313100'});
     const header=this.menus.get(mode==='forge'?'boss_text_02':mode==='synthesize'?'boss_text_03':'boss_text_01');this.image(header.images[0].image);
     const command=this.tradeFocus==='category'?null:this.tradeFocus==='header'?this.tradeCommand:crafting?state.category:mode;
     if(this.trading){
@@ -187,12 +187,11 @@ export class NativeServiceView{
       const {left,top,right,bottom}=widget.rect,width=right-left+1,height=bottom-top+1;
       if(selling){
         const foreground=current?'#44ffff':'#ffffff',shadow=current?'#4f4f4f':'#4f4f00';
-        const font=this.textRenderer?.supports(name,'simsun22_text')&&
-          this.textRenderer.measure(name,'simsun22_text')>187?'simsun20_text':'simsun22_text';
+        const fontSize=this.textRenderer.measure(name,22)>187?20:22;
         this.text(name,{left:3,top:1,right:189,bottom:height-1},button,
-          {font,lineHeight:22,foreground,shadow});
+          {fontSize,lineHeight:22,foreground,shadow});
         this.text(row.price,{left:190,top:4,right:width-9,bottom:height-1},button,
-          {font:'simsun18',lineHeight:18,foreground,shadow});
+          {fontSize:18,lineHeight:18,foreground,shadow});
       }else if(crafting){
         this.text(name,{left:14,top:0,right:width-9,bottom:height-1},button,
           {verticalAlign:'center',foreground:current?'#44ffff':'#eee'});
@@ -200,7 +199,7 @@ export class NativeServiceView{
         this.text(name,{left:14,top:0,right:183,bottom:height-1},button,
           {verticalAlign:'center',foreground:row.enabled===false?'#8a8278':'#eee'});
         this.text(row.price??row.quantity,{left:184,top:0,right:width-9,bottom:height-1},button,
-          {font:compactFont,lineHeight:12,verticalAlign:'center',foreground:'#e4c485',align:'right'});
+          {fontSize:compactFont,lineHeight:12,verticalAlign:'center',foreground:'#e4c485',align:'right'});
       }
     }
     for(const [name,step]of [['up',-9],['dn',9]])this.control(listing,this.widget(listing,name),step<0?'上一页':'下一页',()=>{
@@ -223,7 +222,7 @@ export class NativeServiceView{
     const infoRect={...info.rect,top:info.draw_point_raw.y,bottom:479};
     const blockedReason=this.tradeFocus==='list'?selected?.blockedReason:null;
     const infoText=state.clearInfo?'':(this.materialsOpen?'':state.message)||blockedReason||details.description||'';
-    this.text(infoText,infoRect,this.frame,crafting?{font:compactFont,lineHeight:13}:{font:'requested_black20_text'});
+    this.text(infoText,infoRect,this.frame,crafting?{fontSize:compactFont,lineHeight:13}:{fontSize:20});
     if(this.materialsOpen&&selected)this.paintMaterials(state.details);
     if(this.confirming&&selected)this.paintConfirmation(selected,mode);
   }
@@ -279,7 +278,7 @@ export class NativeServiceView{
         const isName=name==='NAME';
         const drawRight=isName?menu.width-widget.draw_point_raw.x-1:r.right;
         this.text(value,{left:x+widget.draw_point_raw.x,top:y+widget.draw_point_raw.y,right:x+drawRight,bottom:y+widget.draw_point_raw.y+19},popup,
-          {font:isName?'requested_black20_text':'simsun20',foreground:'#ffffff',
+          {fontSize:isName?20:20,foreground:'#ffffff',
             shadow:isName?'#404040':'#4d4d4d',align:name.startsWith('G')?'right':'left'});
       }
     }

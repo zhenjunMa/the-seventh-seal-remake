@@ -17,7 +17,6 @@ sys.path.insert(0,str(ROOT/'remake/runtime/tools'))
 from incremental import save_png, write_json as incremental_json
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from source.dgp import DGP
-from export_builtin_fonts import copy_builtin_fonts
 import export_battle_ui as ui
 
 
@@ -56,7 +55,6 @@ def main():
             for item in value:collect(item)
     collect(opening);collect(chapter)
     characters=''.join(sorted(set(''.join(texts)) - {'\n','\r'}))
-    fonts=copy_builtin_fonts('prologue')
     loading_dir=WEB/'assets/prologue_loading';loading_dir.mkdir(parents=True,exist_ok=True)
     progress=DGP(ROOT/'SYSTEM/Progress01.dgp');backgrounds=[]
     for i in range(progress.frame_count):
@@ -74,7 +72,7 @@ def main():
         'fill_rect':loading_menu['widgets'][1]['rect'],
         'authority':'GAME.exe 4B77F0/4B7A40; Progress01 action origin and Progress.mnu control104. Progress counts browser preparation tasks.'}
     manifest={'schema':'seventh-seal-prologue-presentation','version':3,'resources':resources,'loading':loading,
-        'font_manifest':'data/prologue_fonts.json','style':3,'font_height':19,'character_step':21,
+        'style':3,'font_height':19,'character_step':21,
         'character_interval_ms':120,'foreground':'#f0e8b8','shadow':'#e0b800','border':False,
         'staging':{'M72061':{'slots':[10,11,12,13,14],'initially_hidden':True,'axis_approach':True,
             'direct_arrivals':{'slots':[10,11,12,13],'direction':3,
@@ -90,13 +88,13 @@ def main():
     assert sources=={name:sha(ROOT/name) for name in sources}
     outputs={p.relative_to(ROOT).as_posix():sha(p) for p in OUT.glob('*.png')}
     outputs.update({p.relative_to(ROOT).as_posix():sha(p) for p in loading_dir.rglob('*.png')})
-    for name in ['prologue_presentation.json','prologue_fonts.json']:
+    for name in ['prologue_presentation.json']:
         p=WEB/'data'/name;outputs[p.relative_to(ROOT).as_posix()]=sha(p)
     write(REPORT/'export.json',{'schema':'seventh-seal-prologue-export','passed':True,
         'source_unchanged':True,'source_hashes':sources,'output_hashes':outputs,
-        'font_resolution':fonts['fonts']['caption19']['face_resolved'],'characters':len(characters),
+        'font_resolution':'Noto Serif CJK SC','characters':len(characters),
         'scope':manifest['authority'],'limitations':manifest['limitations']})
-    print(json.dumps({'passed':True,'images':len(outputs)-2,'characters':len(characters)}))
+    print(json.dumps({'passed':True,'images':len(outputs)-1,'characters':len(characters)}))
 
 
 if __name__=='__main__':main()

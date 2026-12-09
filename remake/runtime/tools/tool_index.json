@@ -1,7 +1,7 @@
 {
   "schema": "seventh-seal-tool-index",
   "version": 1,
-  "updated": "2026-11-10",
+  "updated": "2026-12-09",
   "registered_steps": 59,
   "content_plan": [
     "chapter-maps",
@@ -32,6 +32,7 @@
     "audio",
     "menu",
     "menu-techniques",
+    "story-pack",
     "menu-fonts",
     "save-menu",
     "dialogue-ui",
@@ -43,12 +44,6 @@
     "content"
   ],
   "tools": [
-    {
-      "path": "append_builtin_glyphs.py",
-      "role": "independent-source-export",
-      "build_targets": [],
-      "imported_by": []
-    },
     {
       "path": "audit_content_coverage.py",
       "role": "independent-source-audit",
@@ -240,7 +235,8 @@
         "battle-packs"
       ],
       "imported_by": [
-        "export_hd_animations.py"
+        "export_hd_animations.py",
+        "release_hd_assets.py"
       ]
     },
     {
@@ -295,16 +291,6 @@
         "export_forest_skills.py",
         "export_party_skills.py",
         "export_route.py"
-      ]
-    },
-    {
-      "path": "export_builtin_fonts.py",
-      "role": "shared-current",
-      "build_targets": [],
-      "imported_by": [
-        "export_dialogue_ui.py",
-        "export_menu_text.py",
-        "export_prologue_presentation.py"
       ]
     },
     {
@@ -519,6 +505,21 @@
       "imported_by": []
     },
     {
+      "path": "export_game_font.py",
+      "role": "registered-build",
+      "build_targets": [
+        "menu-fonts"
+      ],
+      "imported_by": [
+        "export_media.py",
+        "package_release.py",
+        "verify_menu_finish.py",
+        "verify_menu_focus.py",
+        "verify_technique_list.py",
+        "verify_technique_replace.py"
+      ]
+    },
+    {
       "path": "export_gameover_video.py",
       "role": "independent-source-export",
       "build_targets": [],
@@ -529,7 +530,8 @@
       "role": "independent-source-export",
       "build_targets": [],
       "imported_by": [
-        "export_hd_menu.py"
+        "export_hd_menu.py",
+        "release_hd_assets.py"
       ]
     },
     {
@@ -619,19 +621,6 @@
         "menu-techniques"
       ],
       "imported_by": []
-    },
-    {
-      "path": "export_menu_text.py",
-      "role": "registered-build",
-      "build_targets": [
-        "menu-fonts"
-      ],
-      "imported_by": [
-        "verify_menu_finish.py",
-        "verify_menu_focus.py",
-        "verify_technique_list.py",
-        "verify_technique_replace.py"
-      ]
     },
     {
       "path": "export_movement.py",
@@ -939,7 +928,8 @@
         "refresh_audio_map_bindings.py",
         "refresh_item_admission.py",
         "refresh_map_presentation.py",
-        "refresh_story_media_selection.py"
+        "refresh_story_media_selection.py",
+        "release_hd_assets.py"
       ]
     },
     {
@@ -1053,6 +1043,14 @@
         "story-media-refresh"
       ],
       "imported_by": []
+    },
+    {
+      "path": "release_hd_assets.py",
+      "role": "shared-helper",
+      "build_targets": [],
+      "imported_by": [
+        "package_release.py"
+      ]
     },
     {
       "path": "repair_native_saves.py",

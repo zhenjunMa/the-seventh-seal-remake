@@ -1,8 +1,8 @@
 // Style3 keeps a 640x480 plane, with the final text centered in its shade.
-export function captionLayout(text, height=19, {font=null,characterStep=height+2,waitWidth=31,waitHeight=29}={}) {
+export function captionLayout(text, height=19, {font=null,glyphFor=char=>font?.glyphs[char],characterStep=height+2,waitWidth=31,waitHeight=29}={}) {
   let width=0,left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
   for(const char of text){
-    const glyph=font?.glyphs[char];
+    const glyph=glyphFor(char);
     if(glyph?.width&&glyph?.height){
       left=Math.min(left,width+glyph.offset_x);top=Math.min(top,glyph.offset_y);
       right=Math.max(right,width+glyph.offset_x+glyph.width+1);

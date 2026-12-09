@@ -104,6 +104,7 @@
 
 # Versioned, generated glyph atlases are built-in remake resources.
 !/remake/runtime/builtin/fonts/**/*.png
+!/remake/runtime/builtin/fonts/noto-2x.webp
 !/remake/runtime/web/content/startup/help-plaques.png
 !/remake/runtime/web/content/startup/help-plaques-2x.png
 !/remake/runtime/web/content/startup/help-wheel-label.png

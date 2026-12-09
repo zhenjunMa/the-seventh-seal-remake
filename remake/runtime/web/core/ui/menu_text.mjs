@@ -1,71 +1,59 @@
 import {registerGlyph} from '../../phaser/rendering/recorded_surface.mjs';
-import {loadHdFont} from '../resources/hd_images.mjs';
-// Bitmap masks; manifests retain the rasterizer and actual source face.
-// Whole-string shadow passes follow native 0x5358C4 before the foreground pass.
+import {hdImagesEnabled} from '../resources/hd_images.mjs';
+
 export async function createMenuTextRenderer(manifest, options = {}) {
-  const document = options.document ?? globalThis.document;
-  const makeImage = options.makeImage ?? (() => new Image());
-  const atlases=new Map(),tinted=new Map(),hdAtlases=new Map(),hdTinted=new Map();
-  await Promise.all(Object.entries(manifest.fonts).map(async ([key,font]) => {
-    const image = makeImage(); image.src = font.image;
-    if (image.decode) await image.decode();
-    else await new Promise((resolve,reject) => {image.onload=resolve;image.onerror=reject;});
-    atlases.set(key,image);
-    const hd=await loadHdFont(font,makeImage);
-    if(hd)hdAtlases.set(key,hd);
-  }));
-  function tintGlyph(key,char,color,image,glyph){
-    const id=JSON.stringify([key,char,color]);
-    let tile=hdTinted.get(id);
-    if(!tile){
-      tile=document.createElement('canvas');tile.width=glyph.width;tile.height=glyph.height;
-      const c=tile.getContext('2d');
-      c.drawImage(image,glyph.x,glyph.y,glyph.width,glyph.height,0,0,glyph.width,glyph.height);
-      c.globalCompositeOperation='source-in';c.fillStyle=color;c.fillRect(0,0,tile.width,tile.height);
-      if(hdTinted.size>=1024)hdTinted.delete(hdTinted.keys().next().value);
-      hdTinted.set(id,tile);
-    }
-    return tile;
+  const document=options.document??globalThis.document;
+  const makeImage=options.makeImage??(()=>new Image());
+  const scale=hdImagesEnabled()?2:1;
+  const atlas=manifest.atlases[scale-1],base=manifest.atlases[0];
+  const image=makeImage(),tinted=new Map();
+  image.src=atlas.image;
+  if(image.decode)await image.decode();
+  else await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;});
+  if(image.width!==atlas.width||image.height!==atlas.height)throw new Error('Noto 字库图集尺寸无效');
+
+  function glyph(char,fontSize){
+    const source=atlas.glyphs[char],metrics=base.glyphs[char];
+    if(!source||!metrics)throw new Error('Noto 字库缺少字符 '+char);
+    const [x,y,width,height,left,top]=source;
+    const pixel=value=>Math.round(value*fontSize/manifest.size)/scale;
+    const charWidth=Math.round(metrics[6]*fontSize/manifest.size);
+    return {x,y,width:pixel(width),height:pixel(height),sourceWidth:width,sourceHeight:height,
+      offset_x:pixel(left),offset_y:pixel(top)+Math.round(fontSize*0.86),
+      charWidth,advance:charWidth+1};
   }
-  function atlas(key,color) {
-    const cacheKey=key+':'+color;
-    if (!tinted.has(cacheKey)) {
-      const source=atlases.get(key), canvas=document.createElement('canvas');
-      canvas.width=source.width;canvas.height=source.height;
-      const context=canvas.getContext('2d');context.drawImage(source,0,0);
-      context.globalCompositeOperation='source-in';context.fillStyle=color;context.fillRect(0,0,canvas.width,canvas.height);
-      tinted.set(cacheKey,canvas);
+
+  function tile(char,color,g){
+    const id=JSON.stringify([char,color]);let result=tinted.get(id);
+    if(!result){
+      result=document.createElement('canvas');result.width=g.sourceWidth;result.height=g.sourceHeight;
+      const context=result.getContext('2d');
+      context.drawImage(image,g.x,g.y,g.sourceWidth,g.sourceHeight,0,0,g.sourceWidth,g.sourceHeight);
+      context.globalCompositeOperation='source-in';context.fillStyle=color;
+      context.fillRect(0,0,result.width,result.height);
+      if(tinted.size>=1024)tinted.delete(tinted.keys().next().value);
+      tinted.set(id,result);
     }
-    return tinted.get(cacheKey);
+    return result;
   }
-  function runs(text,key,{advanceOverride=null,layout='textout',lineHeight=null,proportionalHdAscii=false}={}) {
-    const font=manifest.fonts[key];
-    if(!font)throw new Error('菜单字形来源不存在');
+
+  function runs(text,fontSize,{advanceOverride=null,layout='textout',lineHeight=null}={}){
+    if(!Number.isFinite(fontSize)||fontSize<=0)throw new Error('Noto 字号无效');
     if(!['textout','mnu'].includes(layout))throw new Error('菜单文本布局无效');
-    const characters=[...String(text)],result=[],unit=advanceOverride??lineHeight??font.height+1;
-    const glyph=char=>{const g=font.glyphs[char];if(!g)throw new Error('菜单字形未导出: '+char);return g;};
-    const hd=proportionalHdAscii?hdAtlases.get(key):null;
+    const characters=[...String(text)],result=[],unit=advanceOverride??lineHeight??fontSize+1;
+    const advance=char=>char.codePointAt(0)>127&&advanceOverride!==null?advanceOverride:glyph(char,fontSize).advance;
     if(layout==='textout')return characters.map(char=>{
-      const g=glyph(char),ascii=char.codePointAt(0)<128,ink=ascii?hd?.glyphs[char]:null;
-      let advance=ascii?g.advance:advanceOverride??g.advance;
-      if(ink?.width)advance=Math.ceil((ink.offset_x+ink.width)/hd.scale)+1;
-      return {text:char,advance,wrapWidth:advance};
+      const width=advance(char);
+      return {text:char,advance:width,wrapWidth:width};
     });
-    // 0x5341A1/0x53434C measure an ASCII word with GetCharWidthA, while
-    // 0x5344F0 draws that word with TextOut's character extra still enabled.
-    // Do not apply this measurement to the whole-string 0x5358C4 path.
     for(let index=0;index<characters.length;){
       if(characters[index].codePointAt(0)>127){
-        const char=characters[index++],g=glyph(char);
-        // Keep the middle dot's font spacing inside fixed-width CJK rows.
-        const advance=char==='·'?g.advance:unit;
-        result.push({text:char,advance,wrapWidth:advance});continue;
+        const char=characters[index++],width=char==='·'?advance(char):unit;
+        result.push({text:char,advance:width,wrapWidth:width});continue;
       }
       let word='',width=0;
       while(index<characters.length&&characters[index].codePointAt(0)<128&&characters[index]!==' '){
-        const char=characters[index++],g=glyph(char);
-        if(!Number.isFinite(g.char_width))throw new Error('菜单ASCII字宽未导出: '+char);
-        word+=char;width+=g.char_width;
+        const char=characters[index++];word+=char;width+=glyph(char,fontSize).charWidth;
       }
       if(characters[index]===' ')index++;
       const gap=index<characters.length?2+Math.floor(unit/2):0;
@@ -73,108 +61,92 @@ export async function createMenuTextRenderer(manifest, options = {}) {
     }
     return result;
   }
-  function measure(text,key,options={}) {
-    return runs(text,key,options).reduce((width,run)=>width+run.advance,0);
+
+  function measure(text,fontSize,options={}){
+    return runs(text,fontSize,options).reduce((width,run)=>width+run.advance,0);
   }
-  function supports(text,key) {
-    const font=manifest.fonts[key];
-    return Boolean(font&&[...String(text)].every(char=>char==='\n'||font.glyphs[char]));
-  }
-  function paint(canvas,text,options={}) {
-    const {font:key='simsun18',foreground='#ffffff',shadow:baseShadow='#222222',hdShadow=baseShadow,
-      maxWidth=null,maxLines=Infinity,lineHeight=null,align='left',advanceOverride=null,boxHeight=null,verticalAlign='top',layout='textout',shadowOffsets=[[-1,-1],[1,1]],
-      composite=true,embedded=false,proportionalHdAscii=false}=options;
-    const hd=hdAtlases.get(key),shadow=hd?hdShadow:baseShadow;
-    text=String(text);const signature=JSON.stringify([text,key,foreground,shadow,maxWidth,maxLines,lineHeight,align,advanceOverride,boxHeight,verticalAlign,layout,shadowOffsets,composite,embedded,proportionalHdAscii]);
-    const font=manifest.fonts[key];
-    if(!font)throw new Error('菜单字形来源不存在');
+
+  function paint(canvas,text,options={}){
+    const {fontSize=18,foreground='#ffffff',shadow:baseShadow='#222222',hdShadow=baseShadow,
+      maxWidth=null,maxLines=Infinity,lineHeight=null,align='left',advanceOverride=null,
+      boxHeight=null,verticalAlign='top',layout='textout',shadowOffsets=[[-1,-1],[1,1]],
+      composite=true,embedded=false,smooth=false}=options;
+    const shadow=scale===2?hdShadow:baseShadow;
+    text=String(text);
+    const signature=JSON.stringify([text,fontSize,foreground,shadow,maxWidth,maxLines,lineHeight,align,
+      advanceOverride,boxHeight,verticalAlign,layout,shadowOffsets,composite,embedded,smooth]);
     if(maxWidth!==null&&(!Number.isFinite(maxWidth)||maxWidth<=0))throw new Error('菜单文本宽度无效');
     if(!['left','center','right'].includes(align))throw new Error('菜单文本对齐无效');
     if(!['top','center','bottom'].includes(verticalAlign))throw new Error('菜单文本垂直对齐无效');
     if(boxHeight!==null&&(!Number.isFinite(boxHeight)||boxHeight<=0))throw new Error('菜单文本区域高度无效');
     if(advanceOverride!==null&&(!Number.isFinite(advanceOverride)||advanceOverride<=0))throw new Error('菜单文本字符步长无效');
     if(!(maxLines===Infinity||Number.isInteger(maxLines)&&maxLines>0))throw new Error('菜单文本行数无效');
-    if(lineHeight!==null&&(!Number.isFinite(lineHeight)||lineHeight<=0))throw new Error('菜单文本行距无效');
     if(canvas.menuTextRenderer===renderer&&canvas.menuTextSignature===signature)return canvas.menuTextBounds;
-    const scale=hd?.scale??1;
-    const inkGlyphs=hd?.glyphs??font.glyphs;
     const rows=[];
-    for(const original of text.split('\n')) {
+    for(const original of text.split('\n')){
       let row=[],length=0;
-      for(const run of runs(original,key,{advanceOverride,layout,lineHeight,proportionalHdAscii})) {
-        if(maxWidth!==null&&row.length&&length+run.wrapWidth>maxWidth){rows.push({runs:row,width:length});row=[];length=0;}
+      for(const run of runs(original,fontSize,{advanceOverride,layout,lineHeight})){
+        if(maxWidth!==null&&row.length&&length+run.wrapWidth>maxWidth){
+          rows.push({runs:row,width:length});row=[];length=0;
+        }
         row.push({...run,x:length});length+=run.advance;
       }
       rows.push({runs:row,width:length});
     }
-    const visible=rows.slice(0,maxLines),width=maxWidth??Math.max(0,...visible.map(row=>row.width)),step=lineHeight??font.height;
+    const visible=rows.slice(0,maxLines),width=maxWidth??Math.max(0,...visible.map(row=>row.width));
+    const step=lineHeight??fontSize;
     if(!Number.isFinite(step)||step<=0)throw new Error('菜单文本行距无效');
-    const contentHeight=visible.length*step,areaHeight=boxHeight??((visible.length-1)*step+font.height);
-    const textTop=boxHeight===null||verticalAlign==='top'?0:verticalAlign==='center'?Math.floor((boxHeight-contentHeight)/2):boxHeight-contentHeight;
-    // Native TextOut does not clip to the layout rectangle. Preserve short
-    // MNU rows, negative glyph bearings and shadows in the canvas bounds.
-    let inkLeft=0,inkRight=width,inkTop=0,inkBottom=areaHeight;
-    for(let index=0;index<visible.length;index++){
-      const row=visible[index],remaining=width-row.width,origin=align==='center'?Math.floor(remaining/2):align==='right'?remaining:0;
+    const contentHeight=visible.length*step,areaHeight=boxHeight??((visible.length-1)*step+fontSize);
+    const textTop=boxHeight===null||verticalAlign==='top'?0:
+      verticalAlign==='center'?Math.floor((boxHeight-contentHeight)/2):boxHeight-contentHeight;
+    const ink=[];
+    let left=0,right=width,top=0,bottom=areaHeight;
+    visible.forEach((row,index)=>{
+      const remaining=width-row.width,origin=align==='center'?Math.floor(remaining/2):align==='right'?remaining:0;
       for(const run of row.runs){
+        const group=[];
         let pen=origin+run.x;
         for(const char of run.text){
-          const glyph=inkGlyphs[char];
-          if(glyph.width&&glyph.height){
-            inkLeft=Math.min(inkLeft,pen+glyph.offset_x/scale);
-            inkRight=Math.max(inkRight,pen+(glyph.offset_x+glyph.width)/scale);
-            inkTop=Math.min(inkTop,textTop+index*step+glyph.offset_y/scale);
-            inkBottom=Math.max(inkBottom,textTop+index*step+(glyph.offset_y+glyph.height)/scale);
+          const g=glyph(char,fontSize),x=pen+g.offset_x,y=textTop+index*step+g.offset_y;
+          if(g.width&&g.height){
+            group.push({char,g,x,y});
+            left=Math.min(left,x);right=Math.max(right,x+g.width);
+            top=Math.min(top,y);bottom=Math.max(bottom,y+g.height);
           }
-          pen+=advanceOverride!==null&&char.codePointAt(0)>127?advanceOverride:font.glyphs[char].advance;
+          pen+=advanceOverride!==null&&char.codePointAt(0)>127?advanceOverride:g.advance;
         }
+        if(group.length)ink.push(group);
       }
-    }
-    const offsetX=Math.min(-1,Math.floor(inkLeft)-(shadow===null?0:1));
-    const right=Math.max(Math.ceil(width)+1,Math.ceil(inkRight)+(shadow===null?0:1));
-    const offsetY=Math.min(-1,Math.floor(inkTop)-(shadow===null?0:1));
-    const bottom=Math.max(Math.ceil(areaHeight)+1,Math.ceil(inkBottom)+(shadow===null?0:1));
-    const logicalWidth=right-offsetX,logicalHeight=bottom-offsetY;
+    });
+    const pad=shadow===null?0:1;
+    const offsetX=Math.min(-1,Math.floor(left)-pad),offsetY=Math.min(-1,Math.floor(top)-pad);
+    const logicalWidth=Math.max(Math.ceil(width)+1,Math.ceil(right)+pad)-offsetX;
+    const logicalHeight=Math.max(Math.ceil(areaHeight)+1,Math.ceil(bottom)+pad)-offsetY;
     canvas.width=logicalWidth*scale;canvas.height=logicalHeight*scale;
-    if(scale>1||canvas.gpuPixelScale>1){
-      canvas.style.width=scale>1?`${logicalWidth}px`:'';
-      canvas.style.height=scale>1?`${logicalHeight}px`:'';
+    if(scale===2||canvas.gpuPixelScale===2){
+      canvas.style.width=scale===2?`${logicalWidth}px`:'';
+      canvas.style.height=scale===2?`${logicalHeight}px`:'';
     }
     canvas.gpuPixelScale=scale;
     canvas.setAttribute('role','img');canvas.setAttribute('aria-label',text);
-    const context=canvas.getContext('2d');context.imageSmoothingEnabled=false;
-    function pass(color,dx,dy,only=null) {
-      const source=hd?null:atlas(key,color);
-      for(let index=0;index<visible.length;index++) {
-        const row=visible[index],remaining=width-row.width,origin=-offsetX+dx+(align==='center'?Math.floor(remaining/2):align==='right'?remaining:0);
-        for(const run of row.runs){
-          if(only&&only!==run)continue;
-          let pen=origin+run.x;
-          for(const char of run.text) {
-            const glyph=inkGlyphs[char];
-            if(glyph.width&&glyph.height){
-              const x=pen*scale+glyph.offset_x,y=(-offsetY+dy+textTop+index*step)*scale+glyph.offset_y;
-              if(hd)context.drawImage(tintGlyph(key,char,color,hd.image,glyph),x,y);
-              else context.drawImage(source,glyph.x,glyph.y,glyph.width,glyph.height,x,y,glyph.width,glyph.height);
-            }
-            pen+=advanceOverride!==null&&char.codePointAt(0)>127?advanceOverride:font.glyphs[char].advance;
-          }
-        }
+    const context=canvas.getContext('2d');context.imageSmoothingEnabled=smooth;
+    function pass(group,color,dx,dy){
+      for(const {char,g,x,y} of group){
+        context.drawImage(tile(char,color,g),0,0,g.sourceWidth,g.sourceHeight,
+          Math.round((x+dx-offsetX)*scale),Math.round((y+dy-offsetY)*scale),g.width*scale,g.height*scale);
       }
     }
-    if(layout==='mnu'){
-      for(const row of visible)for(const run of row.runs){
-        if(shadow!==null)for(const [dx,dy] of shadowOffsets)pass(shadow,dx,dy,run);
-        pass(foreground,0,0,run);
-      }
-    }else{
-      if(shadow!==null)for(const [dx,dy] of shadowOffsets)pass(shadow,dx,dy);
-      pass(foreground,0,0);
+    for(const group of layout==='mnu'?ink:[ink.flat()]){
+      if(shadow!==null)for(const [dx,dy] of shadowOffsets)pass(group,shadow,dx,dy);
+      pass(group,foreground,0,0);
     }
-    canvas.menuTextRenderer=renderer;canvas.menuTextSignature=signature;canvas.menuTextBounds={width:logicalWidth,height:logicalHeight,offsetX,offsetY,lineCount:visible.length,truncated:rows.length>visible.length};
+    canvas.menuTextRenderer=renderer;canvas.menuTextSignature=signature;
+    canvas.menuTextBounds={width:logicalWidth,height:logicalHeight,offsetX,offsetY,
+      lineCount:visible.length,truncated:rows.length>visible.length};
     if(composite||embedded)registerGlyph(canvas,{embedded});
     return canvas.menuTextBounds;
   }
-  const renderer={paint,measure,supports,hasHdFont:key=>hdAtlases.has(key)};
+
+  const renderer={paint,measure,glyph};
   return renderer;
 }

@@ -14,17 +14,24 @@ const deferred=()=>{let resolve;return {promise:new Promise(done=>resolve=done),
 async function setup({onConfirm=async()=>{}}={}){
   const draws=[],logs=[],styles=new Map(),listeners=new Map();
   const buttons={children:[],replaceChildren(){this.children=[];},append(button){this.children.push(button);}};
-  const message={textContent:''};
-  const ctx={clearRect(){},drawImage:(...args)=>draws.push(args),fillText(){}};
-  const root={hidden:true,dataset:{},style:{setProperty:(name,value)=>styles.set(name,value)},querySelector:selector=>selector==='canvas'?{getContext:()=>ctx}:selector==='.save-menu-buttons'?buttons:message,
-    getBoundingClientRect:()=>({width:960,height:720}),focus(){this.focused=true;},addEventListener:(name,handler)=>listeners.set(name,handler)};
-  globalThis.ResizeObserver=class{observe(){}};
-  globalThis.document={createElement:tag=>{
+  const ctx={clearRect(){},drawImage:(...args)=>draws.push(args)};
+  const document={defaultView:{getComputedStyle:()=>({paddingLeft:'145px',paddingRight:'8px'})},createElement:tag=>{
     let text='';const node={tagName:tag.toUpperCase(),style:{},dataset:{},attributes:{},children:[],append(...children){this.children.push(...children);},replaceChildren(...children){text='';this.children=children;},setAttribute(name,value){this.attributes[name]=value;}};
+    node.ownerDocument=document;
+    Object.defineProperties(node,{
+      firstElementChild:{get(){return this.children[0];}},
+      clientWidth:{get(){return parseInt(this.style.width,10)||0;}},
+    });
     Object.defineProperty(node,'textContent',{get(){return text+this.children.map(child=>child.textContent??'').join('');},set(value){text=value;this.children=[];}});return node;
   }};
+  const message=document.createElement('p');
+  const root={hidden:true,ownerDocument:document,dataset:{},style:{setProperty:(name,value)=>styles.set(name,value)},querySelector:selector=>selector==='canvas'?{getContext:()=>ctx}:selector==='.save-menu-buttons'?buttons:message,
+    getBoundingClientRect:()=>({width:960,height:720}),focus(){this.focused=true;},addEventListener:(name,handler)=>listeners.set(name,handler)};
+  const textRenderer={measure:(text,size)=>[...text].length*size,paint:()=>({offsetX:0,offsetY:0})};
+  globalThis.ResizeObserver=class{observe(){}};
+  globalThis.document=document;
   let closes=0;
-  const view=await SaveMenuView.create({manifest,root,image:async path=>Object.freeze({path,width:640,height:480}),onConfirm,onClose(){closes++;view.hide();},log:event=>logs.push(event)});
+  const view=await SaveMenuView.create({manifest,root,textRenderer,image:async path=>Object.freeze({path,width:640,height:480}),onConfirm,onClose(){closes++;view.hide();},log:event=>logs.push(event)});
   return {view,root,buttons,message,draws,logs,styles,listeners,get closes(){return closes;}};
 }
 const slotButtons=buttons=>buttons.children.filter(button=>button.className==='save-slot');

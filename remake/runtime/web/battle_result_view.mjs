@@ -47,30 +47,20 @@ export class BattleResultView{
     const image=this.images.get(frameImage(source,inverseMask));if(image)drawBattleImage(ctx,image,x,y);
     if(source.indexed_image){const indexed=this.images.get(source.indexed_image);if(indexed){glow.save();glow.globalCompositeOperation='lighter';drawBattleImage(glow,indexed,x,y);glow.restore();}}
   }
-  text(ctx,value,x,y,{width=null,align='left',shadow=true,fontSize=null}={}){
-    value=String(value);ctx.font=`${fontSize??18}px "全真特黑體", SimSun`;ctx.textBaseline='top';ctx.textAlign=align;
-    const renderer=this.textRenderer,labelFont='requested_black19_mnu';
-    const font=renderer?.supports(value,'simsun18')?'simsun18':
-      renderer?.hasHdFont?.(labelFont)&&renderer.supports(value,labelFont)?labelFont:null;
-    if(font){
-      const scale=fontSize===null?1:fontSize/renderer.fonts[font].height;
-      const key=JSON.stringify([renderer.revision,value,width,align,shadow,fontSize]);let entry=this.textCache.get(key);
-      if(!entry){
-        const canvas=this.doc.createElement('canvas');
-        const layoutWidth=width===null?null:Math.max(width/scale,renderer.measure(value,font));
-        const placement=renderer.paint(canvas,value,{font,foreground:'#fff',shadow:shadow?'#000':null,maxWidth:layoutWidth,maxLines:1,align,embedded:true});
-        entry={canvas,...placement,scaleX:width===null?scale:width/layoutWidth};
-        if(this.textCache.size>=128)this.textCache.clear();
-        this.textCache.set(key,entry);
-      }
-      if(entry.scaleX===1&&scale===1)drawImageRegion(ctx,entry.canvas,x+entry.offsetX,y+entry.offsetY);
-      else drawImageRegion(ctx,entry.canvas,x+entry.offsetX*entry.scaleX,y+entry.offsetY*scale,entry.width*entry.scaleX,entry.height*scale);
-      return;
+  text(ctx,value,x,y,{width=null,align='left',shadow=true,fontSize=18}={}){
+    value=String(value);
+    const key=JSON.stringify([value,width,align,shadow,fontSize]);
+    let entry=this.textCache.get(key);
+    if(!entry){
+      const canvas=this.doc.createElement('canvas');
+      const maxWidth=width===null?null:Math.max(width,this.textRenderer.measure(value,fontSize));
+      const bounds=this.textRenderer.paint(canvas,value,{fontSize,foreground:'#fff',shadow:shadow?'#000':null,
+        maxWidth,maxLines:1,align,embedded:true});
+      entry={canvas,...bounds,scaleX:width===null?1:width/maxWidth};
+      if(this.textCache.size>=128)this.textCache.clear();
+      this.textCache.set(key,entry);
     }
-    // x is the source rectangle's left edge; Canvas expects the alignment
-    // anchor instead. Keep the same rectangle as the glyph-atlas path.
-    const anchor=x+(width===null?0:align==='center'?width/2:align==='right'?width:0);
-    if(shadow){ctx.fillStyle='#000';ctx.fillText(value,anchor+1,y+1,width??640);}ctx.fillStyle='#fff';ctx.fillText(value,anchor,y,width??640);
+    drawImageRegion(ctx,entry.canvas,x+entry.offsetX*entry.scaleX,y+entry.offsetY,entry.width*entry.scaleX,entry.height);
   }
   nextExperience(row){
     const before=row.before_total_experience??row.total_experience-row.experience;

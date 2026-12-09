@@ -17,7 +17,6 @@ sys.path.insert(0,str(ROOT/'remake/runtime/tools'))
 from incremental import write_json as incremental_json, recipe_hash, cached_png
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from source.dgp import DGP
-from export_builtin_fonts import copy_builtin_fonts
 from content_registration import definition
 
 
@@ -88,10 +87,9 @@ def main():
     texts.extend(c['text'] for r in records for c in r['choices'])
     texts.extend(r['text_raw'] for r in event_records.values())
     chars=''.join(sorted({c for t in texts for c in t if c.isprintable()} | {chr(i) for i in range(32,127)}))
-    fonts=copy_builtin_fonts('dialogue')
     manifest={'schema':'seventh-seal-dialogue-ui','version':1,'viewport':{'width':640,'height':480},
-        'resources':resources,'font_manifest':'data/dialogue_fonts.json','record_overrides':event_records,
-        'ordinary':{'styles':[0,1],'font_key':'dialogue17','ascii_font_key':'latin17',
+        'resources':resources,'record_overrides':event_records,
+        'ordinary':{'styles':[0,1],
             'font_height':17,'character_step':19,'line_step':21,'text_width':350,'text_height':60,
             'text_origin_x':40,'left_portrait_text_origin_x':268,'text_origin_y':{'0':60,'1':390},
             'text_draw_offset':[-1,-1],'board_origin':{'0':[0,10],'1':[0,360]},
@@ -101,7 +99,7 @@ def main():
             'speaker_name_panel':False,'page_overflow':'Before adding a new line, next row y>text_height-10 waits; ordinary rows0,21,42.',
             'board_entry':{'start_x':-320,'step_x':32,'tick_ms':20,'end_x':0},
             'portrait_entry':{'initial_size':[148,208],'size_step':[10,10],'ticks':10,'tick_ms':20,'initial_alpha_raw':220,'alpha_step_raw':-20}},
-        'thought':{'style':2,'font_key':'dialogue13','ascii_font_key':'latin13','font_height':13,
+        'thought':{'style':2,'font_height':13,
             'character_step':15,'line_step':15,'text_width':130,'text_height':54,
             'text_anchor':'actor x minus65, actor head y minus54, then clamp text rect to 640x480',
             'background_offset':[-28,-20],'text_draw_offset':[-1,-1],'auto_close':False},
@@ -130,11 +128,11 @@ def main():
     write(REPORT/'source_audit.json',{'schema':'seventh-seal-dialogue-source-audit','passed':True,
         'evidence_type':'native-static-and-source-resource-derived','original_runtime_observed':False,
         'source_unchanged':True,'source_hashes':sources,'text_sources':text_sources,
-        'font_resolution':{k:v['face_resolved'] for k,v in fonts['fonts'].items()},'character_count':len(chars),
+        'font_resolution':'Noto Serif CJK SC','character_count':len(chars),
         'record_count_including_repeated_references':len(records),'unique_event_record_overrides':len(event_records),
         'used_face_ids':sorted({r['face_id'] for r in records}),
         'connected_portrait_side_bytes':sorted({r['portrait_left'] for r in records}),
-        'output_hashes':{p.relative_to(ROOT).as_posix():sha(p) for p in [*OUT.glob('*.png'),WEB/'data/dialogue_ui.json',WEB/'data/dialogue_fonts.json']},
+        'output_hashes':{p.relative_to(ROOT).as_posix():sha(p) for p in [*OUT.glob('*.png'),WEB/'data/dialogue_ui.json']},
         'limitations':manifest['limitations']})
     write(REPORT/'connected_tlk_ui_records.json',records)
     print(json.dumps({'passed':True,'characters':len(chars),'art_frames':sum(r['frame_count'] for r in resources.values()),

@@ -62,8 +62,8 @@ export class OperationTechniqueView{
       const before=button._targetStatus;
       for(const key of ['hp','mp']){
         const fields=button._targetFields[key],value=status[key];
-        if(value.current!==before[key].current)this.paintText(fields.current,value.current,'simsun18');
-        if(value.maximum!==before[key].maximum)this.paintText(fields.maximum,value.maximum,'simsun18');
+        if(value.current!==before[key].current)this.paintText(fields.current,value.current,18);
+        if(value.maximum!==before[key].maximum)this.paintText(fields.maximum,value.maximum,18);
         if(value.current!==before[key].current||value.maximum!==before[key].maximum)fields.bar.style.width=(value.maximum?Math.floor(147*value.current/value.maximum):0)+'px';
       }
       button._targetStatus=status;
@@ -72,8 +72,8 @@ export class OperationTechniqueView{
   }
   asset(menuId){const menu=this.menus.get(menuId);return menu.composed??menu.images[0].image;}
   image(path,x,y,parent=this.paintParent??this.element){const image=document.createElement('img');image.alt='';setImageSource(image,path);position(image,x,y);parent.append(image);return image;}
-  text(value,x,y,parent=this.element,className='technique-name',options={}){const node=document.createElement('span');node.className=className;position(node,x,y);const font=className==='technique-target-value'?'simsun18':className==='technique-target-name'?'simsun20_text':className===''?'simsun19_text':'simsun22_text';node.style.pointerEvents='none';node.style.color=options.foreground??'#ffffff';this.paintText(node,value,font,options);parent.append(node);return node;}
-  paintText(node,value,font,options={}){menuText(node,value,this.textRenderer,{font,foreground:'#ffffff',shadow:'#000000',...options});}
+  text(value,x,y,parent=this.element,className='technique-name',options={}){const node=document.createElement('span');node.className=className;position(node,x,y);const fontSize=className==='technique-target-value'?18:className==='technique-target-name'?20:className===''?19:22;node.style.pointerEvents='none';node.style.color=options.foreground??'#ffffff';this.paintText(node,value,fontSize,options);parent.append(node);return node;}
+  paintText(node,value,fontSize,options={}){menuText(node,value,this.textRenderer,{fontSize,foreground:'#ffffff',shadow:'#000000',...options});}
 
   button(key,label,x,y,w,h,{click,focus,group='content',disabled=false}={}){const button=document.createElement('button');button.type='button';button.dataset.techniqueKey=key;button.dataset.techniqueGroup=group;button.setAttribute('aria-label',label);button.disabled=disabled;position(button,x,y,w,h);button.onclick=click;button.onfocus=()=>{this.mode=group==='background'?'content':group;this.onFocus?.(this.mode);if(!this.restoring)focus?.();};(this.paintParent??this.element).append(button);return button;}
   sourceButton(menuId,name,origin,key,label,{click,focus,group='content',selected=false,disabled=false}={}){
@@ -154,7 +154,7 @@ export class OperationTechniqueView{
         button.onblur=()=>setImageSource(portrait,panel.normal);
       }
       const dl=document.createElement('dl');dl.className='actor-summary-values';button.append(dl);
-      for(const [label,value,className]of operationSummaryFields(status)){const row=document.createElement('div'),number=document.createElement('dd');row.className='summary-'+className;number.setAttribute('aria-label',label+' '+value);if(this.textRenderer){const canvas=document.createElement('canvas');const result=this.textRenderer.paint(canvas,value,{font:className==='level'?'simsun26':'simsun18'});position(canvas,result.offsetX,result.offsetY);number.append(canvas);}else number.textContent=value;row.append(number);dl.append(row);}
+      for(const [label,value,className]of operationSummaryFields(status)){const row=document.createElement('div'),number=document.createElement('dd');row.className='summary-'+className;number.setAttribute('aria-label',label+' '+value);if(this.textRenderer){const canvas=document.createElement('canvas');const result=this.textRenderer.paint(canvas,value,{fontSize:className==='level'?26:18});position(canvas,result.offsetX,result.offsetY);number.append(canvas);}else number.textContent=value;row.append(number);dl.append(row);}
     }
   }
   paintCompositionBoard(){
@@ -308,7 +308,7 @@ export class OperationTechniqueView{
       ...(direct?{layout:'mnu',advanceOverride:19,lineHeight:19,maxWidth:250,maxLines:1}:{})};
     const cost=this.section==='use'?techniqueMpCostText(entry.source?.mp_cost):'';
     if(!button._labelNode)button._labelNode=this.text('',34,direct?5:7,button,'',options);
-    menuStyle(button._labelNode,{top:(direct?5:7)+'px',color:options.foreground});this.paintText(button._labelNode,techniqueDisplayName(entry.name)+cost,'simsun19_text',options);
+    menuStyle(button._labelNode,{top:(direct?5:7)+'px',color:options.foreground});this.paintText(button._labelNode,techniqueDisplayName(entry.name)+cost,19,options);
   }
   updateCompositionPreview(index){
     const button=this.element.querySelector('[data-technique-key="entry-0-'+index+'"]');

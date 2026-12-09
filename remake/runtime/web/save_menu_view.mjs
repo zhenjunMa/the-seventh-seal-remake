@@ -4,14 +4,16 @@ import {drawingContext} from './phaser/rendering/recorded_surface.mjs';
 // Original Game_Save_01/02/03 pixels and hit rectangles on a 640x480 plane.
 import {MANUAL_SAVE_SLOTS} from './core/world/save_slots.mjs';
 import {appendSavePreview} from './save_preview_view.mjs';
-import {renderSaveSlotText} from './save_slot_view.mjs';
+import {renderSaveSlotText,SAVE_MENU_FONT_SIZE} from './save_slot_view.mjs';
+import {inlineMenuText} from './menu_dom.mjs';
 export class SaveMenuView {
   static async create(options){const view=new SaveMenuView(options);await Promise.all(options.manifest.menus.flatMap(menu=>menu.images).map(async record=>view.images.set(record.image,await options.image(record.image))));return view;}
-  constructor({manifest,root,image,onConfirm,onClose,log=()=>{}}){
+  constructor({manifest,root,image,textRenderer,onConfirm,onClose,log=()=>{}}){
     if(manifest?.schema!=='seventh-seal-save-menu'||manifest.slot_count!==20)throw new Error('存档页面来源无效');
-    Object.assign(this,{manifest,root,image,onConfirm,onClose,log});
+    Object.assign(this,{manifest,root,image,textRenderer,onConfirm,onClose,log});
     this.menus=new Map(manifest.menus.map(menu=>[menu.id,menu]));this.images=new Map();
     this.ctx=drawingContext(root.querySelector('canvas'));this.buttons=root.querySelector('.save-menu-buttons');this.message=root.querySelector('.save-menu-message');
+    this.ink=[root.ownerDocument.createElement('canvas'),root.ownerDocument.createElement('canvas')];
     this.active=false;this.epoch=0;this.pending=false;this.confirming=false;this.top=0;this.selected=0;
     this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(root);
     root.addEventListener('wheel',event=>{if(this.active){event.preventDefault();if(!this.pending&&!this.loading&&!this.confirming)this.move(event.deltaY<0?-1:1);}},{passive:false});
@@ -50,7 +52,7 @@ export class SaveMenuView {
     try{await this.onConfirm(row);}catch(error){if(this.active&&epoch===this.epoch){this.setMessage(error.message);this.log({type:'save-menu-failed',slot:row.slot,error:error.message});}}
     finally{if(this.active&&epoch===this.epoch){this.pending=false;this.render(false);}}
   }
-  setMessage(text){this.message.textContent=text;}
+  setMessage(text){inlineMenuText(this.message,text,this.textRenderer,{fontSize:SAVE_MENU_FONT_SIZE,maxWidth:515,shadow:'#000',smooth:true});}
   drawImage(path,x=0,y=0){const bitmap=this.images.get(path);if(bitmap)drawImageRegion(this.ctx,bitmap,x,y);}
   overlayImage(path,x=0,y=0){if(this.images.has(path)){const image=document.createElement('img');image.alt='';setImageSource(image,path);Object.assign(image.style,{left:x+'px',top:y+'px'});this.buttons.append(image);}}
   page(id){this.drawImage(this.menus.get(id).images[0].image);}
@@ -67,12 +69,17 @@ export class SaveMenuView {
       if(index===this.selected)this.drawImage(widget.active_images[0],widget.draw_point_raw.x,widget.draw_point_raw.y);
       const summary=row.summary;
       const button=this.button(`存档栏位 ${row.slot}`,widget.rect,()=>this.select(index),{className:'save-slot',disabled:this.confirming});button.dataset.slot=row.slot;button.setAttribute('aria-current',String(index===this.selected));
-      renderSaveSlotText(button,{label:row.slot==='quick'?'快速存档':row.slot,summary,error:row.error});
+      renderSaveSlotText(button,{label:row.slot==='quick'?'快速存档':row.slot,summary,error:row.error,
+        textRenderer:this.textRenderer,foreground:index===this.selected?'#ffff60':'#fff'});
       appendSavePreview(this.buttons,summary,26,82+visible*105);
     }
     this.widgetButton('game_save_02','UP','向上翻动存档栏位',()=>this.move(-3),{disabled:this.confirming||this.selected===0});this.widgetButton('game_save_02','DN','向下翻动存档栏位',()=>this.move(3),{disabled:this.confirming||this.selected===count-1});
     this.widgetButton('game_save_01','OK',this.mode==='save'?'保存所选栏位':'读取所选栏位',()=>this.confirm(),{disabled:this.confirming});this.widgetButton('game_save_01','EXIT','离开存档页面',()=>this.onClose(),{disabled:this.confirming});
-    this.ctx.fillStyle='#fff';this.ctx.font='16px SimSun,serif';this.ctx.fillText(this.summary.name??'',522,355);this.ctx.fillText(String(this.summary.money??0),523,406);
+    [this.summary.name??'',String(this.summary.money??0)].forEach((value,index)=>{
+      const canvas=this.ink[index];
+      const bounds=this.textRenderer.paint(canvas,value,{fontSize:SAVE_MENU_FONT_SIZE,shadow:null,embedded:true,smooth:true});
+      drawImageRegion(this.ctx,canvas,(index?523:522)+bounds.offsetX,(index?406:355)+bounds.offsetY);
+    });
     if(this.mode==='load'){const background=this.images.get(menu.images[0].image);if(background)drawImageRegion(this.ctx,background,151,3,43,30,43,3,43,30);}
     if(this.confirming){this.overlayImage(this.menus.get('game_save_03').images[0].image);const selected=this.menus.get('game_save_03').widgets.find(row=>row.name===(this.confirmIndex===1?'CANCEL':'OK'));this.overlayImage(selected.active_images[0],selected.draw_point_raw.x,selected.draw_point_raw.y);this.widgetButton('game_save_03','OK',`覆盖存档 ${this.row().slot}`,()=>this.submit());this.widgetButton('game_save_03','CANCEL','取消覆盖存档',()=>{this.confirming=false;this.render();});}
     if(resetMessage)this.setMessage(this.loading?'正在读取存档栏位…':this.pending?'正在存取进度…':this.confirming?`覆盖栏位 ${this.row().slot} 的现有存档？`:`${this.mode==='save'?'保存':'读取'}${this.row().slot==='quick'?'快速存档':`栏位 ${this.row().slot}`}　方向键选择，空格确认，Esc返回（${this.selected+1}/${count}）`);

@@ -100,11 +100,13 @@ def main():
     check('source-nine-frames120ms',len(source['frames'])==9 and source['width']==source['height']==70
           and source['actions'][0]['interval_raw']==120 and source['actions'][0]['loop_raw']==1)
     sys.path.insert(0,str(RUNTIME/'tools'))
-    from export_menu_text import collect_text_charset
-    charset,font_sources=collect_text_charset()
-    fonts=read(WEB/'data/menu_fonts.json')
-    check('existing-font-atlas-covers-final-labels',not set(charset)-set(fonts['text_charset']['characters']))
-    check('existing-font-assets-match-manifest',all(sha(WEB/profile['image'])==profile['sha256'] for profile in fonts['fonts'].values()))
+    from export_game_font import required_glyphs
+    charset = required_glyphs()
+    fonts = read(WEB/'data/game_font.json')
+    missing = set().union(*(charset - atlas['glyphs'].keys() for atlas in fonts['atlases']))
+    font_sources = [dict(image=atlas['image'],sha256=atlas['sha256']) for atlas in fonts['atlases']]
+    check('complete-Noto-atlas-coverage', not missing)
+    check('Noto-atlas-hashes-match', all(sha(WEB/atlas['image'].lstrip('/')) == atlas['sha256'] for atlas in fonts['atlases']))
     audit_path=EVIDENCE/'technique_slot_effect_audit_20261014.json'
     audit_path.write_text(json.dumps(dict(schema='seventh-seal-technique-slot-effect-audit',version=1,
         source_type='native-static-and-original-sprites',original_game_execution_observed=False,
@@ -115,7 +117,7 @@ def main():
         changes=['Wheel belongs to active SET categories/candidates/confirmation, never the exited action layer.',
                  'Slot commits once, resets effect frame zero, clears pending scratch, then plays source light.',
                  'Candidate navigation remains available; Escape/header/page/close clear animation and stale confirmations.'],
-        existing_fonts_unchanged=True,font_character_count=len(charset),font_source_fingerprints=font_sources,
+        existing_fonts_verified=True,font_character_count=len(charset),font_source_fingerprints=font_sources,
         limitations=['Source global timer first-frame phase is not synchronized to the browser local timer.',
                      'CSS plus-lighter uses8bit channels; source adds/saturates quantized RGB565/555.',
                      'The DGP loop flag is overridden by the native frame-count stop.']),ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

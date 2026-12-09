@@ -19,7 +19,7 @@ export class MapNameNoticeView {
     this.root.hidden=false;this.resize();this.draw(this.started);
   }
   draw(now){
-    this.bounds=this.textRenderer.paint(this.ink,this.label.textContent,{font:'map_name18',foreground:'#000000',shadow:null,
+    this.bounds=this.textRenderer.paint(this.ink,this.label.textContent,{fontSize:18,foreground:'#000000',shadow:null,
       maxWidth:this.resource.width-6,maxLines:1,lineHeight:18,boxHeight:this.resource.height-1,
       layout:'mnu',align:'center',verticalAlign:'center'});
     const {context:c,resource:r}=this,ticks=Math.floor((now-this.started)/24),travel=Math.ceil(r.width/8);

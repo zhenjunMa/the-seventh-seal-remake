@@ -14,30 +14,20 @@ const create=notifications=>new BattleResultSequence({battleId:summary.battle_id
 const press=(model,now=0)=>{model.release();return model.advance({now});};
 const settle=model=>{for(let time=30;time<=120;time+=30)model.tick(time);};
 
-test('Fallback notice names stay centered inside the source card while it slides, including a one-character name',()=>{
-  const draws=[],ctx={fillText(value,x,y,maxWidth){draws.push({value,x,y,maxWidth,align:this.textAlign,color:this.fillStyle});}};
-  const view={textRenderer:null};
-  for(const cardX of [500,420,340,280])for(const name of ['凯','英格妮','炎剑．燕落']){
-    BattleResultView.prototype.text.call(view,ctx,name,cardX+20,106,{width:106,align:'center',shadow:false});
-    const draw=draws.at(-1);assert.equal(draw.align,'center');assert.equal(draw.x,cardX+73);assert.equal(draw.y,106);assert.equal(draw.maxWidth,106);
-  }
-  BattleResultView.prototype.text.call(view,ctx,'TOTAL',112,75);
-  assert.deepEqual(draws.slice(-2).map(d=>[d.x,d.y,d.align,d.color]),[[113,76,'left','#000'],[112,75,'left','#fff']]);
-});
-
-test('Cached report glyphs retain the exported ink origin instead of shifting the source rectangle',async()=>{
-  const manifest=JSON.parse(await readFile(new URL('../web/data/menu_fonts.json',import.meta.url),'utf8'));
+test('Cached Noto labels stay centered inside the sliding notice rectangle',async()=>{
+  const manifest=JSON.parse(await readFile(new URL('../builtin/fonts/noto.json',import.meta.url),'utf8'));
   const canvas=()=>({calls:[],setAttribute(){},getContext(){return {drawImage:(...args)=>this.calls.push(args),fillRect(){}};}});
-  const doc={createElement:canvas},renderer=await createMenuTextRenderer(manifest,{document:doc,makeImage:()=>({width:1280,height:1200,async decode(){}})});
+  const atlas=manifest.atlases[0],doc={createElement:canvas};
+  const renderer=await createMenuTextRenderer(manifest,{document:doc,makeImage:()=>({...atlas,async decode(){}})});
   const draws=[],ctx={drawImage:(...args)=>draws.push(args)},view={doc,textRenderer:renderer,textCache:new Map()};
-  assert.equal(renderer.supports('x10','simsun18'),true);
-  for(const cardX of [500,280]){
-    BattleResultView.prototype.text.call(view,ctx,'x10',cardX+20,316,{width:106,align:'center',shadow:false});
-    const [image,x,y]=draws.at(-1),first=image.calls[0],glyph=manifest.fonts.simsun18.glyphs.x;
-    assert.equal(x+first[5]-glyph.offset_x,cardX+20+Math.floor((106-renderer.measure('x10','simsun18'))/2));
+  for(const cardX of [500,420,340,280])for(const label of ['凯','英格妮','炎剑．燕落','x10']){
+    BattleResultView.prototype.text.call(view,ctx,label,cardX+20,316,{width:106,align:'center',shadow:false});
+    const [image,x,y]=draws.at(-1),first=image.calls[0],glyph=renderer.glyph([...label][0],18);
+    assert.equal(x+first[5]-glyph.offset_x,cardX+20+Math.floor((106-renderer.measure(label,18))/2));
     assert.equal(y+first[6]-glyph.offset_y,316);
   }
-  assert.equal(view.textCache.size,1);assert.equal(draws[0][0],draws[1][0]);
+  assert.equal(view.textCache.size,4);
+  assert.equal(draws[0][0],draws[4][0]);
 });
 
 test('Report fast-forward respects both native stages and key releases; the same press cannot return to the map',()=>{
