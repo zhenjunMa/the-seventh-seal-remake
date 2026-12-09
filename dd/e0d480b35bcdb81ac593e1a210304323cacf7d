@@ -1,0 +1,90 @@
+remake/runtime/web/controllers/input.mjs
+  s_e6a9fc43c01378::t_9514a694bd7ccd 72
+remake/runtime/web/controllers/session.mjs
+  s_e6a9fc43c01378::t_34fe55312b822d 17,25,29-30,39,46,50,182
+remake/runtime/tests/test_finale_opening_view.mjs
+  s_e6a9fc43c01378::t_9514a694bd7ccd 195,226
+remake/runtime/web/operation_menu.css
+  s_e6a9fc43c01378::t_962411afb817d7 26
+remake/runtime/web/save_slot_view.mjs
+  s_e6a9fc43c01378::t_9bb9ca9116756f 3
+remake/runtime/web/startup_help_view.mjs
+  s_e6a9fc43c01378::t_34fe55312b822d 70,78
+  s_e6a9fc43c01378::t_5d01f5e110ef53 62,66,123-131
+  s_e6a9fc43c01378::t_1c8e1b9bc40474 8,72,104,106-107
+remake/runtime/tests/test_startup.mjs
+  s_e6a9fc43c01378::t_e0a63f63492b88 66
+remake/runtime/web/startup_view.mjs
+  s_e6a9fc43c01378::t_c7875afd969e26 29
+  s_e6a9fc43c01378::t_34fe55312b822d 73-74,79,81,109-110,147,326,355,358-359,361,371,381,389
+  s_e6a9fc43c01378::t_93c3ef45ecb954 30-34,289
+  s_e6a9fc43c01378::t_1814a3ad27620f 375,377-380,382
+remake/runtime/web/native_service_view.css
+  s_e6a9fc43c01378::t_cca132d8b312a9 7
+remake/runtime/web/index.html
+  s_e6a9fc43c01378::t_f897bb3fa9529a 57,61
+  s_e6a9fc43c01378::t_16b78900dc0ff7 78
+remake/runtime/web/core/ui/menu_text.mjs
+  s_e6a9fc43c01378::t_8fa44b1dd63629 73,75,78,124,134,137,143
+remake/runtime/web/controllers/map.mjs
+  s_e6a9fc43c01378::t_f921a6e291c711 491
+remake/runtime/tests/test_finale_defeat_recovery.mjs
+  s_e6a9fc43c01378::t_e0a63f63492b88 87,117,119,130
+remake/runtime/web/startup.css
+  s_e6a9fc43c01378::t_d64e8a0bb3abba 34-37
+  s_e6a9fc43c01378::t_5e443ecfb06a83 46,53-54,56-65,75
+  s_e6a9fc43c01378::t_5d01f5e110ef53 55,66-74,76
+  s_e6a9fc43c01378::t_962411afb817d7 77
+  s_e6a9fc43c01378::t_e9688d2f6ef12d 11
+  s_e6a9fc43c01378::t_1c8e1b9bc40474 17-19
+remake/runtime/tests/test_story_completion.mjs
+  s_e6a9fc43c01378::t_9514a694bd7ccd 28,49,52-53,55,83
+remake/runtime/web/save_menu.css
+  s_e6a9fc43c01378::t_0eabdd90fc12fe 7-15
+remake/runtime/web/controllers/boot.mjs
+  s_e6a9fc43c01378::t_34fe55312b822d 83
+remake/runtime/web/style.css
+  s_e6a9fc43c01378::t_962411afb817d7 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dde0d480b35bcdb81ac593e1a210304323cacf7d",
+  "prompts": {},
+  "sessions": {
+    "s_e6a9fc43c01378": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25508-5d10-7811-83d4-c32b5a2c2dad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0eabdd90fc12fe": 15,
+    "t_16b78900dc0ff7": 11,
+    "t_1814a3ad27620f": 16,
+    "t_1c8e1b9bc40474": 7,
+    "t_34fe55312b822d": 2,
+    "t_43728b6d60ea41": 10,
+    "t_5d01f5e110ef53": 11,
+    "t_5e443ecfb06a83": 10,
+    "t_725758fc20ee60": 11,
+    "t_854370dd8a147a": 4,
+    "t_8fa44b1dd63629": 2,
+    "t_93c3ef45ecb954": 6,
+    "t_9514a694bd7ccd": 2,
+    "t_962411afb817d7": 7,
+    "t_9bb9ca9116756f": 12,
+    "t_b7a3e95fc700f3": 3,
+    "t_c7875afd969e26": 4,
+    "t_cca132d8b312a9": 7,
+    "t_d64e8a0bb3abba": 9,
+    "t_da0aaaf331c4b4": 3,
+    "t_e0a63f63492b88": 2,
+    "t_e9688d2f6ef12d": 17,
+    "t_f897bb3fa9529a": 6,
+    "t_f921a6e291c711": 19
+  }
+}
