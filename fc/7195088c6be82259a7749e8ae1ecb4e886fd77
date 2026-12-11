@@ -1,0 +1,22 @@
+remake/runtime/web/core/ui/dialogue.mjs
+  h_6487f5ff6d1000 5-7,26
+remake/runtime/web/index.html
+  h_6487f5ff6d1000 64
+remake/runtime/web/startup.css
+  h_6487f5ff6d1000 38-39
+remake/runtime/web/startup_help_view.mjs
+  h_6487f5ff6d1000 3,11-91,144-145,148,150,162,174,181-185,188-189
+remake/runtime/web/startup_view.mjs
+  h_6487f5ff6d1000 226-227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fc7195088c6be82259a7749e8ae1ecb4e886fd77",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
