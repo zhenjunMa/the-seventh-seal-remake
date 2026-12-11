@@ -4,12 +4,11 @@ import {dialoguePages,DialoguePlayback} from './core/ui/dialogue.mjs';
 
 export const helpSections=['重制说明','游戏操作','游戏设置'];
 const settingsIndex=helpSections.length-1;
-const hintInk={fontSize:13,foreground:'#5b2417',shadow:null};
 const plaquePatchWidth=78,plaquePatchHeight=24;
 const boardHeight=260;
 
 export const remakeNotes=[
-  '作者：B站 凌风朗少',
+  '作者：B站 凌风郎少',
   '　　从小时候第一次接触「第七封印：魔神苏醒」到现在，我断断续续玩过好几次，但每次都因为各种各样的游戏问题没能通关。偶然看到有人借助 AI 重制老游戏，我便也想试一试。没想到，这竟让我第一次完整地体验了游戏的全部内容。与此同时，通过分析游戏数据，我也解开了多年来关于这款游戏的种种疑问。',
   '　　这个过程是快乐的，我也希望这份快乐能传递下去，免费分享给每一位喜欢「第七封印：魔神苏醒」的小伙伴。玩家永远是最幸福的。',
   '　　最后，向每一位愿意花时间重制老游戏、并免费分享的人致敬！',
@@ -158,7 +157,6 @@ export class StartupHelpView {
     this.hdButton=$('startupHelpHd');
     this.hdMark=$('startupHelpHdMark');
     this.hdState=$('startupHelpHdState');
-    this.hdHint=$('startupHelpHdHint');
     this.notes=new RemakeNotesPager(this.pages[0]);this.visiblePage=null;
     this.loadText=loadText;this.onChangeHd=onChangeHd;
     this.hdButton.onclick=()=>this.onChangeHd(!hdImagesPreference());
@@ -166,7 +164,7 @@ export class StartupHelpView {
   prepareText(){
     if(!this.loadText)return;
     this.textReady??=this.loadText().then(({textRenderer,bodyInk,keyInk})=>{
-      const styles={body:bodyInk,key:keyInk,hint:hintInk};
+      const styles={body:bodyInk,key:keyInk};
       for(const node of this.root.querySelectorAll('[data-help-ink]')){
         paintInk(node,node.textContent,textRenderer,styles[node.dataset.helpInk]);
       }
@@ -212,7 +210,6 @@ export class StartupHelpView {
     this.hdButton.setAttribute('aria-checked',String(enabled));
     const text=enabled?'开':'关';
     paintInk(this.hdState,text,this.textRenderer,this.bodyInk);
-    this.hdHint.hidden=enabled===hdImagesEnabled();
     if(enabled){
       const mark=this.resources.hdMark,scale=mark.pixelScale??1;
       const size=mark.height,width=size-2;
