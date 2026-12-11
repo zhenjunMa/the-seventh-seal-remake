@@ -9,18 +9,19 @@ export class OperationSystemView {
     this.menus=new Map(manifest.menus.map(menu=>[menu.id,menu]));
     this.rows=[];this.bars=[];this.mutes=[];this.cursorButtons=[];
     this.channels=['master','music','effects'];this.state=null;this.index=0;
+    this.navIndex=0;this.navFocus=false;this.rowFocus=false;this.committed=false;
     const header=this.menus.get('game005_1');
     this.tabs=['SET','EXIT'].map((key,index)=>{
       const widget=header.widgets.find(row=>row.name===key),button=this.button(widget,index?'离开游戏':'游戏设定',navigation,{x:9,y:4});
       button.onclick=()=>index?onExit():this.rows[0].focus({preventScroll:true});
-      button.onfocus=()=>{this.navIndex=index;this.navFocus=true;this.paint();};
+      button.onfocus=()=>{this.navIndex=index;this.navFocus=true;this.rowFocus=false;this.paint();};
       return {button,widget};
     });
     const menu=this.menus.get('game005_2'),widget=name=>menu.widgets.find(row=>row.name===name);
     this.focusImage=document.createElement('img');this.focusImage.className='menu-source system-row-focus';this.focusImage.alt='';root.append(this.focusImage);
     for(let index=0;index<4;index++){
       const row=widget(String(index+1).padStart(2,'0')),button=this.button(row,['音量调整','音乐调整','音效调整','战斗光标位置'][index],root);
-      button.dataset.systemRow=index;button.onfocus=()=>{this.index=index;this.navFocus=false;this.paint();};
+      button.dataset.systemRow=index;button.onfocus=()=>{this.index=index;this.navFocus=false;this.rowFocus=true;this.paint();};
       button.onclick=()=>{if(index<3)this.change('muted',this.channels[index],!this.state.channels[this.channels[index]].muted);};
       this.rows.push(button);
       if(index===3)continue;
@@ -35,7 +36,7 @@ export class OperationSystemView {
     }
     for(const [index,key]of ['BTN01','BTN02'].entries()){
       const w=widget(key),button=this.button(w,index?'记忆':'初始',root);button.dataset.systemRow=3;
-      button.onclick=()=>this.change('cursor',null,index?'memory':'initial');button.onfocus=()=>{this.index=3;this.navFocus=false;this.paint();};
+      button.onclick=()=>this.change('cursor',null,index?'memory':'initial');button.onfocus=()=>{this.index=3;this.navFocus=false;this.rowFocus=true;this.paint();};
       this.cursorButtons.push({button,widget:w});
     }
     this.paint();
@@ -53,11 +54,11 @@ export class OperationSystemView {
   show(visible){this.root.hidden=!visible;this.navigation.hidden=!visible;}
   render(channels,battleCursor){this.state={channels,battleCursor};this.paint();}
   paint(){
-    const signature=JSON.stringify([this.state,this.navIndex,this.navFocus,this.committed,this.index]);if(signature===this.paintSignature)return;this.paintSignature=signature;
-    this.tabs.forEach((tab,index)=>this.overlay(tab,this.navFocus&&this.navIndex===index||this.committed&&index===0,{x:9,y:4}));
+    const signature=JSON.stringify([this.state,this.navIndex,this.navFocus,this.rowFocus,this.committed,this.index]);if(signature===this.paintSignature)return;this.paintSignature=signature;
+    this.tabs.forEach((tab,index)=>this.overlay(tab,this.navFocus?this.navIndex===index:this.committed&&index===0,{x:9,y:4}));
     if(!this.state)return;
     const menu=this.menus.get('game005_2'),w=menu.widgets.find(row=>row.name===String(this.index+1).padStart(2,'0'));
-    menuImage(this.focusImage,w.active_images[0]);menuStyle(this.focusImage,{left:w.draw_point_raw.x+'px',top:w.draw_point_raw.y+'px'});this.focusImage.hidden=this.navFocus;
+    menuImage(this.focusImage,w.active_images[0]);menuStyle(this.focusImage,{left:w.draw_point_raw.x+'px',top:w.draw_point_raw.y+'px'});this.focusImage.hidden=!this.rowFocus;
     this.channels.forEach((channel,index)=>{
       const value=this.state.channels[channel],raw=Math.round(value.volume*64),slider=this.bars[index];
       slider.setAttribute('aria-valuenow',String(raw));slider.setAttribute('aria-valuetext',`${raw}/64`);

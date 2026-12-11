@@ -22,7 +22,7 @@ export class OperationMenuView{
     this.weaponView=new OperationWeaponView({manifest,root,textRenderer,onSocket:onWeaponSocket,onSelect:onWeaponSelect,onConfirm:onWeaponConfirm,onUnequip:onWeaponUnequip,onActorChange:onWeaponActorChange,onInfo:message=>{this.info(message);},onFocus:()=>{this.mode='content';}});
     this.techniques=new OperationTechniqueView({root:this.frame,manifest,supplement:techniquesSupplement,textRenderer,onActor:onTechniqueActor,onFieldSkill:onTechniqueCast,onSetSlot:onTechniqueSlot,onCreateCombination:onTechniqueCreate,onRenameCombination:onTechniqueRename,onDeleteCombination:onTechniqueDelete,onTest:onTechniqueTest,onNameConfirm:onTechniqueNameConfirm,onMessage:onTechniqueMessage,onInfo:message=>{const node=this.node('menuMessage');node.classList.remove('error');this.info(message);},onFocus:mode=>{this.mode=mode;this.mainCommitted=true;this.subCommitted=mode==='content';this.highlight();}});
     this.system=new OperationSystemView({manifest,root:this.node('menuSystemSection'),navigation:this.node('menuSystemNavigation'),onSetting:onSystemSetting,onExit:onSystemExit});
-    for(const {button}of this.system.tabs){const focus=button.onfocus,click=button.onclick;button.onfocus=()=>{this.mode='sub';focus();this.highlight(button);};button.onclick=()=>{this.subCommitted=true;click();};}
+    for(const [index,{button}]of this.system.tabs.entries()){const focus=button.onfocus,click=button.onclick;button.onfocus=()=>{this.mode='sub';focus();this.highlight(button);};button.onclick=()=>{if(index===0)this.subCommitted=true;click();};}
     for(const button of [...this.system.rows,...this.system.bars,...this.system.mutes.map(row=>row.button),...this.system.cursorButtons.map(row=>row.button)]){const focus=button.onfocus;button.onfocus=()=>{this.mode='content';focus();this.highlight(button);};}
     this.main=[['menuStatusTab','STATUS','roster'],['menuObjectsTab','OBJECT','items'],['menuTechTab','TECH','skills'],['menuSystemTab','SYSTEM','system']];
     for(const [id,key,page]of this.main){
@@ -66,7 +66,7 @@ export class OperationMenuView{
       const focusedHeader=this.mode==='sub'&&tabs.some(([id])=>this.node(id)===button)?button:null;
       for(const [id,key]of tabs){const node=this.node(id),widget=this.menus.get(menuId).widgets.find(row=>row.name===key);this.widgetImage(node,widget,origin,focusedHeader?node===focusedHeader:this.subCommitted&&node.getAttribute('aria-pressed')==='true');}
     }
-    if(this.current==='system'){this.system.navFocus=this.mode==='sub';this.system.committed=this.subCommitted;this.system.paint();}
+    if(this.current==='system'){this.system.navFocus=this.mode==='sub';this.system.rowFocus=this.mode==='content';this.system.committed=this.subCommitted;this.system.paint();}
   }
   focusInitial(){this.mode='main';this.focused=null;this.mainIndex=0;this.mainCommitted=true;this.subCommitted=false;this.actorFocused=false;this.itemFocused=false;this.itemFilterIndex=0;this.itemOffset=0;this.subIndex=0;this.frame.focus({preventScroll:true});}
   mainPage(){return ['roster','status','equipment','weapon','formation'].includes(this.current)?'roster':this.current;}
@@ -156,8 +156,9 @@ export class OperationMenuView{
     if(!this.node('menuEquipmentPicker').hidden){this.node('menuEquipmentPicker').hidden=true;this.focusGroup('content');return false;}
     if(!this.node('menuItemTargets').hidden){this.node('menuItemTargets').hidden=true;this.focusItem();return false;}
     if(this.mode==='main')return true;
-    if(this.mode==='sub'){this.focusGroup('main',this.mainIndex);return false;}
+    if(this.mode==='sub'){this.subCommitted=false;this.focusGroup('main',this.mainIndex);return false;}
     if(['status','equipment','weapon'].includes(this.current)){const roleId=this.actorId;this.onPage('back-roster');this.focusGroup('content',Math.max(0,this.controls('content').findIndex(button=>button.dataset.roleId===roleId)));return false;}
+    this.subCommitted=false;
     this.focusGroup('sub',this.headerIndex());return false;
   }
   fit(){const r=this.root.getBoundingClientRect();const scale=String(Math.min(r.width/640,r.height/480));if(this.scale!==scale){this.scale=scale;this.frame.style.setProperty('--operation-scale',scale);}}
