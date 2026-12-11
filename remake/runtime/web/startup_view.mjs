@@ -223,6 +223,8 @@ export class StartupView {
         if(key==='ArrowUp'||key==='ArrowDown'){
           const next=Math.max(0,Math.min(helpSections.length-1,this.plaqueIndex+(key==='ArrowUp'?-1:1)));
           if(next!==this.plaqueIndex){this.cue('move');this.showHelpPage(next);}
+        }else if(key===' '&&this.helpView.advanceNotes()){
+          // 重制说明还有下一页时，空格只翻页，不关闭面板。
         }else if(this.plaqueIndex!==helpSections.length-1||!this.helpView.settingsKey(key)){
           if(key===' ')this.closeSubmenu();
         }

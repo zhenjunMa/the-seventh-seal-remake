@@ -35,6 +35,8 @@
   top:50%;
   transform:translateY(-50%);
 }
+/* 与“游戏操作”同样上下留白：9 行正文约 184px，在 260px 说明板内居中。 */
+#startupRemake { top:40px; }
 .startup-help-controls>div { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:23px; }
 .startup-help dd { margin:0; }
 .startup-help kbd { font:inherit; }

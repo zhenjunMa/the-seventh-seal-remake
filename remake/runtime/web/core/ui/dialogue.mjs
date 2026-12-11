@@ -2,7 +2,9 @@
 // These are presentation pages; no script mutation or world state lives here.
 export const AUTO_ADVANCE_DELAY_MS=120;
 
-export function dialoguePages(text,{width,height,fontHeight,lineHeight,scroll=false,measureLatin=word=>word.length*fontHeight/2}){
+// hangPunctuation 让行首禁则标点悬挂在行尾，只供重制界面的长文使用，原版对白不启用。
+const closingPunctuation=/^[，。、；：！？」』）》]$/u;
+export function dialoguePages(text,{width,height,fontHeight,lineHeight,scroll=false,hangPunctuation=false,measureLatin=word=>word.length*fontHeight/2}){
   const tokens=[];
   for(const part of String(text).replace(/\r\n?/g,'\n').match(/\n|[^\x00-\x7f]|[^\S\n]|[^\s\x80-\uffff]+ ?/gu)??[]){
     if(part==='\n'){tokens.push({text:'',newline:true});continue;}
@@ -21,7 +23,7 @@ export function dialoguePages(text,{width,height,fontHeight,lineHeight,scroll=fa
   };
   for(const token of tokens){
     if(token.newline){newline();continue;}
-    if(x>0&&x+token.width>width)newline();
+    if(x>0&&x+token.width>width&&!(hangPunctuation&&closingPunctuation.test(token.text)))newline();
     runs.push({...token,x,y});x+=token.advance;
   }
   if(runs.length||!pages.length)finish();

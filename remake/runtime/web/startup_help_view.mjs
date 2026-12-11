@@ -1,11 +1,93 @@
 import {drawImageRegion} from './core/resources/image_regions.mjs';
 import {hdImagesEnabled,hdImagesPreference} from './core/resources/hd_images.mjs';
+import {dialoguePages,DialoguePlayback} from './core/ui/dialogue.mjs';
 
 export const helpSections=['重制说明','游戏操作','游戏设置'];
 const settingsIndex=helpSections.length-1;
 const hintInk={fontSize:13,foreground:'#5b2417',shadow:null};
 const plaquePatchWidth=78,plaquePatchHeight=24;
 const boardHeight=260;
+
+export const remakeNotes=[
+  '作者：B站 凌风朗少',
+  '　　从小时候第一次接触「第七封印：魔神苏醒」到现在，我断断续续玩过好几次，但每次都因为各种各样的游戏问题没能通关。偶然看到有人借助 AI 重制老游戏，我便也想试一试。没想到，这竟让我第一次完整地体验了游戏的全部内容。与此同时，通过分析游戏数据，我也解开了多年来关于这款游戏的种种疑问。',
+  '　　这个过程是快乐的，我也希望这份快乐能传递下去，免费分享给每一位喜欢「第七封印：魔神苏醒」的小伙伴。玩家永远是最幸福的。',
+  '　　最后，向每一位愿意花时间重制老游戏、并免费分享的人致敬！',
+].join('\n');
+// 说明板一页放 9 行；超出时像剧情对话一样显示等待光标，按空格逐字显示下一页。
+const notesLayout={width:338,height:190,lineHeight:21,hangPunctuation:true};
+const notesCanvas={width:410,height:220,pad:2};
+const notesInterval=40;
+
+class RemakeNotesPager {
+  constructor(node){
+    this.node=node;
+    this.source=document.createElement('span');this.source.className='sr-only';this.source.textContent=remakeNotes;
+    this.canvas=document.createElement('canvas');this.canvas.className='startup-help-ink startup-help-notes';
+    this.canvas.setAttribute('aria-hidden','true');
+    node.replaceChildren(this.source,this.canvas);
+    this.inks=new Map();this.raf=null;
+  }
+  prepare({textRenderer,bodyInk}){
+    Object.assign(this,{textRenderer,bodyInk});
+    const scale=hdImagesEnabled()?2:1;this.scale=scale;
+    this.canvas.width=notesCanvas.width*scale;this.canvas.height=notesCanvas.height*scale;
+    Object.assign(this.canvas.style,{width:notesCanvas.width+'px',height:notesCanvas.height+'px',margin:`-${notesCanvas.pad}px`});
+    const measureLatin=word=>textRenderer.measure(word,bodyInk.fontSize);
+    this.pages=dialoguePages(remakeNotes,{...notesLayout,fontHeight:bodyInk.fontSize,measureLatin});
+  }
+  get ready(){return Boolean(this.pages);}
+  open(){
+    if(!this.ready)return;
+    this.playback=new DialoguePlayback(this.pages,{now:performance.now(),interval:notesInterval});
+    // 打开时首页直接显示完整，后续页才逐字出现。
+    this.playback.advance(performance.now());
+    this.started=performance.now();this.loop();
+  }
+  close(){cancelAnimationFrame(this.raf);this.raf=null;this.playback=null;}
+  advance(){
+    const playback=this.playback;
+    if(!playback||playback.complete&&playback.page===playback.pages.length-1)return false;
+    playback.advance(performance.now());
+    if(!this.raf)this.loop();
+    return true;
+  }
+  loop(){
+    const frame=now=>{
+      if(!this.playback){this.raf=null;return;}
+      this.draw(now);
+      this.raf=requestAnimationFrame(frame);
+    };
+    this.draw(performance.now());
+    this.raf=requestAnimationFrame(frame);
+  }
+  ink(char){
+    let ink=this.inks.get(char);
+    if(!ink){
+      const canvas=document.createElement('canvas');
+      ink={canvas,...this.textRenderer.paint(canvas,char,{...this.bodyInk,composite:false})};
+      this.inks.set(char,ink);
+    }
+    return ink;
+  }
+  draw(now){
+    const playback=this.playback,context=this.canvas.getContext('2d'),pad=notesCanvas.pad;
+    context.setTransform(1,0,0,1,0,0);context.clearRect(0,0,this.canvas.width,this.canvas.height);
+    context.setTransform(this.scale,0,0,this.scale,0,0);context.imageSmoothingEnabled=false;
+    playback.tick(now);
+    for(const run of playback.current.runs.slice(0,playback.revealed)){
+      if(!run.text)continue;
+      const ink=this.ink(run.text);
+      drawImageRegion(context,ink.canvas,pad+run.x-1+ink.offsetX,pad+run.y-1+ink.offsetY);
+    }
+    if(playback.complete&&playback.page<playback.pages.length-1){
+      const {bitmaps,interval,height}=this.wait,pen=playback.current.pen;
+      const index=Math.floor((now-this.started)/interval)%bitmaps.length;
+      drawImageRegion(context,bitmaps[index],pad+pen.x+2,pad+pen.y+this.bodyInk.fontSize-height);
+    }
+    this.node.dataset.page=String(playback.page);this.node.dataset.pages=String(playback.pages.length);
+  }
+}
 
 function paintInk(node,text,renderer,style){
   let canvas=node.querySelector('.startup-help-ink');
@@ -59,11 +141,13 @@ export async function loadStartupHelpResources(json,image){
   const [dialogue,operation]=await Promise.all([json('data/dialogue_ui.json'),json('data/operation_menu.json')]);
   const system=operation.menus.find(menu=>menu.id==='game005_2');
   const widget=system.widgets.find(widget=>widget.name==='CBTN01');
-  const [board,hdMark]=await Promise.all([
+  const wait=dialogue.resources.wait1;
+  const [board,hdMark,waitBitmaps]=await Promise.all([
     image(dialogue.resources.board.frames[0].image),
     image(widget.active_images.at(-1)),
+    Promise.all(wait.frames.map(frame=>image(frame.image))),
   ]);
-  return {board,hdMark};
+  return {board,hdMark,wait:{bitmaps:waitBitmaps,interval:wait.interval_ms,height:wait.height}};
 }
 
 export class StartupHelpView {
@@ -75,6 +159,7 @@ export class StartupHelpView {
     this.hdMark=$('startupHelpHdMark');
     this.hdState=$('startupHelpHdState');
     this.hdHint=$('startupHelpHdHint');
+    this.notes=new RemakeNotesPager(this.pages[0]);this.visiblePage=null;
     this.loadText=loadText;this.onChangeHd=onChangeHd;
     this.hdButton.onclick=()=>this.onChangeHd(!hdImagesPreference());
   }
@@ -86,14 +171,22 @@ export class StartupHelpView {
         paintInk(node,node.textContent,textRenderer,styles[node.dataset.helpInk]);
       }
       Object.assign(this,{textRenderer,bodyInk});
+      this.notes.prepare({textRenderer,bodyInk});
     }).catch(error=>{this.textReady=null;throw error;});
     return this.textReady;
   }
   show(index){
     this.root.hidden=index===null;
     this.pages.forEach((page,pageIndex)=>{page.hidden=pageIndex!==index;});
+    if(index!==this.visiblePage){
+      this.visiblePage=index;
+      if(index===0&&this.resources){this.notes.wait=this.resources.wait;this.notes.open();}
+      else this.notes.close();
+    }
     if(index===settingsIndex)this.refreshSettings();
   }
+  // 空格先用于翻阅重制说明；已到最后一页时返回 false，由主菜单关闭面板。
+  advanceNotes(){return this.visiblePage===0&&this.notes.advance();}
   focus(index){
     const target=index===settingsIndex?this.hdButton:this.root;
     target.focus({preventScroll:true});
