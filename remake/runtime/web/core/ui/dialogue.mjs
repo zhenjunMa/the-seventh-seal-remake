@@ -2,8 +2,8 @@
 // These are presentation pages; no script mutation or world state lives here.
 export const AUTO_ADVANCE_DELAY_MS=120;
 
-// hangPunctuation 让行首禁则标点悬挂在行尾，只供重制界面的长文使用，原版对白不启用。
-const closingPunctuation=/^[，。、；：！？」』）》]$/u;
+// Keep closing punctuation at line end when enabled (used for remake UI notes, not original dialogue).
+const closingPunctuation=/^[，。、；：！？」）]$/u;
 export function dialoguePages(text,{width,height,fontHeight,lineHeight,scroll=false,hangPunctuation=false,measureLatin=word=>word.length*fontHeight/2}){
   const tokens=[];
   for(const part of String(text).replace(/\r\n?/g,'\n').match(/\n|[^\x00-\x7f]|[^\S\n]|[^\s\x80-\uffff]+ ?/gu)??[]){
