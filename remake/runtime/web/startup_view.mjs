@@ -29,8 +29,17 @@ export class StartupView {
     const notice=this.$('startupReleaseNotice');
     if(notice){
       const ink=notice.ownerDocument.createElement('canvas');
-      const {width}=this.textRenderer.paint(ink,notice.textContent,{fontSize:10,bold:true,foreground:'#fff2ce',shadow:'#201106',embedded:true});
-      this.releaseNotice={ink,x:(this.canvas.width-width)/2};
+      const {width,height}=this.textRenderer.paint(ink,notice.textContent,{fontSize:10,bold:true,foreground:'#fff4d6',shadow:'#1a0d04',composite:false});
+      const scale=ink.gpuPixelScale??1,padX=10,padY=2,boxW=width+padX*2,boxH=height+padY*2;
+      const banner=notice.ownerDocument.createElement('canvas');
+      banner.width=boxW*scale;banner.height=boxH*scale;banner.gpuPixelScale=scale;banner.gpuRasterRevision=1;
+      const ctx=banner.getContext('2d');
+      ctx.scale(scale,scale);
+      ctx.fillStyle='rgba(12,8,6,0.62)';
+      ctx.beginPath();ctx.roundRect(0.5,0.5,boxW-1,boxH-1,3);ctx.fill();
+      ctx.strokeStyle='rgba(255,232,176,0.28)';ctx.lineWidth=1;ctx.stroke();
+      ctx.drawImage(ink,padX,padY,width,height);
+      this.releaseNotice={ink:banner,x:Math.round((this.canvas.width-boxW)/2),y:86-padY};
     }
     this.manifest=manifest;
     const assets=manifest.assets;
@@ -288,7 +297,7 @@ export class StartupView {
   draw(){
     const c=this.ctx;c.clearRect(0,0,640,480);c.fillStyle='#000';c.fillRect(0,0,640,480);
     this.asset('menuback',this.backgroundIndex);
-    if(this.releaseNotice)drawImageRegion(c,this.releaseNotice.ink,this.releaseNotice.x,86);
+    if(this.releaseNotice)drawImageRegion(c,this.releaseNotice.ink,this.releaseNotice.x,this.releaseNotice.y);
     this.asset('menubtn',this.frame,420,320);
     for(let i=0;i<this.plaqueCount();i++){
       const x=this.plaqueX?.[i]??450,y=100+50*i;
