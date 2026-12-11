@@ -9,7 +9,7 @@ export {drawImageRegion as drawBattleImage} from '../resources/image_regions.mjs
 const canonical=path=>'/'+path.replace(/^\/+/, '');
 const need=(ok,message)=>{if(!ok)throw new Error(`战斗资源：${message}`);};
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
-const safe=path=>/^\/assets\/battle_packs\/[a-f0-9]{24}\.png$/.test(path);
+const safe=path=>/^\/assets\/battle_packs\/[a-f0-9]{24}\.(?:png|webp)$/.test(path);
 export {bitmapResident as battleBitmapResident,onBitmapEvicted as onBattleBitmapEvicted};
 
 export class BattleResources {

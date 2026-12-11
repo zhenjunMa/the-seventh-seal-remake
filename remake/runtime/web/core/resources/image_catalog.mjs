@@ -3,7 +3,7 @@ export const imageDescriptor=path=>typeof path==='string'?catalog?.images['/'+pa
 export const imageCatalog=()=>catalog;
 export function installImageCatalog(data,{partial=false}={}){
   if(data?.schema!=='seventh-seal-image-catalog'||data.version!==1||!Array.isArray(data.pages)||!data.images)throw new Error('图片资源索引无效');
-  for(const page of data.pages)if(!(partial&&page===null)&&(!/^\/assets\/(?:image_packs|battle_packs)\/[a-f0-9]{24}\.png$/.test(page?.path)||
+  for(const page of data.pages)if(!(partial&&page===null)&&(!/^\/assets\/(?:image_packs|battle_packs)\/[a-f0-9]{24}\.(?:png|webp)$/.test(page?.path)||
     !/^[a-f0-9]{64}$/.test(page.sha256)||!Number.isInteger(page.width)||!Number.isInteger(page.height)||
     page.width<=0||page.height<=0||page.width>2048||page.height>2048))throw new Error('图片纹理页描述无效');
   for(const [path,image]of Object.entries(data.images)){

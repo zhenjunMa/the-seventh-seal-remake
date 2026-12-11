@@ -18,7 +18,7 @@ from urllib.request import urlopen
 
 from PIL import Image
 from export_game_font import publish_font
-from release_hd_assets import build_hd_assets
+from release_hd_assets import build_hd_assets, build_original_packs
 
 
 RUNTIME = Path(__file__).resolve().parents[1]
@@ -129,7 +129,7 @@ def copy_game(target, metadata):
         if path == WEB / 'assets/fonts':
             omitted.update({'menu', 'dialogue', 'prologue'})
         if path == WEB / 'assets':
-            omitted.add('hd')
+            omitted.update(('hd', 'image_packs', 'battle_packs'))
         return [name for name in names if name in omitted or name.endswith('.lock')]
 
     web = target / 'web'
@@ -203,7 +203,10 @@ def build(output_dir, installer):
         copy_python(resources / 'python')
         publish_font()
         copy_game(resources / 'runtime', metadata)
-        build_hd_assets(WEB / 'assets/hd', resources / 'runtime/web/assets/hd', RUNTIME / '.cache/release_assets')
+        release_cache = RUNTIME / '.cache/release_assets'
+        build_original_packs(WEB / 'assets', resources / 'runtime/web/assets',
+                             [name.removeprefix('assets/') for name in CATALOGS], release_cache)
+        build_hd_assets(WEB / 'assets/hd', resources / 'runtime/web/assets/hd', release_cache)
         build_app_icon(resources, icon)
         licenses = resources / 'licenses'
         licenses.mkdir()

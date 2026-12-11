@@ -80,7 +80,7 @@ def encode_webp(job):
         return cached, file_digest(stream, 'sha256').hexdigest()
 
 
-def encode_files(source, requests, cache):
+def encode_files(source, requests, cache, *, label='高清素材 WebP', force_lossless=False):
     webp = features.version('webp')
     if not webp:
         raise ValueError('打包用的 Pillow 缺少 WebP 编码支持。')
@@ -96,7 +96,7 @@ def encode_files(source, requests, cache):
         digest = fingerprints[identity]
         if regions:
             digest = sha256((digest + repr(regions)).encode()).hexdigest()
-        lossless = any(tag in path.stem for tag in ('_mask', '_indexed'))
+        lossless = force_lossless or any(tag in path.stem for tag in ('_mask', '_indexed'))
         preset = 'lossless' if lossless else 'q90'
         cached = cache / preset / digest[:2] / f'{digest}.webp'
         keys[path] = cached
@@ -104,13 +104,13 @@ def encode_files(source, requests, cache):
 
     count = len(jobs)
     misses = sum(not file.is_file() for file in jobs)
-    print(f'高清素材 WebP：{count} 份唯一输入，{misses} 份需编码。', flush=True)
+    print(f'{label}：{count} 份唯一输入，{misses} 份需编码。', flush=True)
     outputs = {}
     with ProcessPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:
         for done, (cached, digest) in enumerate(pool.map(encode_webp, jobs.values(), chunksize=4), 1):
             outputs[cached] = digest
             if misses and (done % 250 == 0 or done == count):
-                print(f'高清素材 WebP：{done}/{count}', flush=True)
+                print(f'{label}：{done}/{count}', flush=True)
     return {path: (key, outputs[key]) for path, key in keys.items()}
 
 
@@ -170,3 +170,25 @@ def build_hd_assets(source, target, cache):
                 tile[4] = names[tile[4]]
     write_json(target / 'manifest.json', static, compact=True)
     write_json(target / 'animations/manifest.json', animations, compact=True)
+
+
+def build_original_packs(source, target, catalogs, cache):
+    """Encode original PNG texture packs to lossless WebP and rewrite catalog metadata."""
+    loaded = {name: json.loads((source / name).read_bytes()) for name in catalogs}
+    requests = {}
+    for data in loaded.values():
+        for page in data['pages']:
+            if page:
+                requests[Path(page['path'].removeprefix('/assets/'))] = ()
+    files = encode_files(source, requests, cache, label='原版图集无损 WebP', force_lossless=True)
+    published = {}
+    for rel, (cached, digest) in files.items():
+        new_rel = rel.with_name(f'{digest[:24]}.webp')
+        publish_image(cached, target / new_rel)
+        published[rel] = (f'/assets/{new_rel.as_posix()}', digest, cached.stat().st_size)
+    for name, data in loaded.items():
+        for page in data['pages']:
+            if page:
+                rel = Path(page['path'].removeprefix('/assets/'))
+                page['path'], page['sha256'], page['bytes'] = published[rel]
+        write_json(target / name, data, compact=True)
