@@ -1,0 +1,34 @@
+remake/runtime/launcher/main.js
+  h_6487f5ff6d1000 1,44-45,104-109,141-153
+remake/runtime/launcher/preload.js
+  h_6487f5ff6d1000 1-5
+remake/runtime/serve.py
+  h_6487f5ff6d1000 12,24-70,167-172,260-279,326-327,334-349,394-402,409-471,501,504
+remake/runtime/tools/package_release.py
+  h_6487f5ff6d1000 236,304
+remake/runtime/web/controllers/boot.mjs
+  h_6487f5ff6d1000 87-90,155
+remake/runtime/web/controllers/services.mjs
+  h_6487f5ff6d1000 182-222,232
+remake/runtime/web/core/world/save_storage.mjs
+  h_6487f5ff6d1000 61-76
+remake/runtime/web/index.html
+  h_6487f5ff6d1000 76,80-83
+remake/runtime/web/startup.css
+  h_6487f5ff6d1000 44-67,76-93
+remake/runtime/web/startup_help_view.mjs
+  h_6487f5ff6d1000 152-164,166,170,174-175,177,179-194,216-223,227-248,250,262-296,313-324
+remake/runtime/web/startup_view.mjs
+  h_6487f5ff6d1000 82,88,229-235,238-241,246-247
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a797bc58a503faa361e7c257581a987ca5847fdb",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
