@@ -1,0 +1,20 @@
+remake/runtime/tools/package_release.py
+  h_6487f5ff6d1000 21,132,206-209
+remake/runtime/tools/release_hd_assets.py
+  h_6487f5ff6d1000 83,99,107,113,173-194
+remake/runtime/web/core/battle/battle_resources.mjs
+  h_6487f5ff6d1000 12
+remake/runtime/web/core/resources/image_catalog.mjs
+  h_6487f5ff6d1000 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a7e5c2a175fb491dd452439c222cb081cf9a410d",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
