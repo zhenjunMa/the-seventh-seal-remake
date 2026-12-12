@@ -25,6 +25,8 @@
 !/.gitattributes
 !/LICENSE
 !/README.md
+!/版权说明.txt
+!/变更日志.txt
 !/remake/
 
 # Extracted media, source observations, reports, and historical snapshots.

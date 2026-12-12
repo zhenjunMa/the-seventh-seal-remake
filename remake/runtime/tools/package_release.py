@@ -45,6 +45,7 @@ RUNTIME_FILES = ('serve.py', 'native_save.py', 'tools/source/__init__.py',
 CATALOGS = ('assets/image_catalog.json', 'assets/startup_image_catalog.json', 'assets/battle_index.json')
 ICON_FILE = 'SeventhSealInstaller.icns'
 WIN_ICON_FILE = 'SeventhSeal.ico'
+RELEASE_DOCS = ('版权说明.txt', '变更日志.txt')
 INSTALLER = PROJECT / '第七封印简体中文版.exe'
 INSTALLER_ICON_OFFSET = 39_088
 INSTALLER_ICON_BYTES = 118_570
@@ -56,6 +57,9 @@ def verify_inputs():
         raise ValueError('请在 Apple Silicon Mac 上运行打包脚本。')
     if sys.version_info[:2] != (3, 12):
         raise ValueError('请使用装有 Pillow 的 arm64 Python 3.12 环境。')
+    for name in RELEASE_DOCS:
+        if not (PROJECT / name).is_file():
+            raise ValueError(f'缺少发布文档 {name}。')
     for name in ('index.html', 'data/startup_media.json', 'data/startup_menu.json', 'data/items.json',
                  'data/opening_seed.json', 'vendor/phaser/phaser-3.90.0.min.js',
                  'assets/hd/manifest.json', 'assets/hd/animations/manifest.json', *CATALOGS):
@@ -259,6 +263,8 @@ def build_win(output_dir, installer):
         shutil.copy2(RUNTIME / 'builtin/fonts/LICENSE.txt', licenses / 'Fonts-OFL.txt')
         for license_file in bundle.glob('LICENSE*'):
             shutil.move(license_file, licenses / license_file.name)
+        for doc in RELEASE_DOCS:
+            shutil.copy2(PROJECT / doc, bundle / doc)
 
         backup = working / 'previous'
         if result.exists():
@@ -319,6 +325,8 @@ def build(output_dir, installer):
         shutil.copy2(RUNTIME / 'builtin/fonts/LICENSE.txt', licenses / 'Fonts-OFL.txt')
         for license_file in working.glob('LICENSE*'):
             shutil.copy2(license_file, licenses)
+        for doc in RELEASE_DOCS:
+            shutil.copy2(PROJECT / doc, resources / doc)
 
         print('签名并校验本机试玩包 …', flush=True)
         subprocess.run(['codesign', '--force', '--deep', '--sign', '-', bundle], check=True)
