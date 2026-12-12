@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
-const [exePath, icoPath, productName = '第七封印', version = '0.8.0'] = process.argv.slice(2);
+const [exePath, icoPath, productName = '第七封印', version = '1.0.0'] = process.argv.slice(2);
 if (!exePath || !icoPath) {
   console.error('Usage: node patch_win_exe.mjs <exePath> <icoPath> [productName] [version]');
   process.exit(2);
