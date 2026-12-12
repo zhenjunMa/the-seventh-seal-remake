@@ -15,6 +15,7 @@ import sys
 import sysconfig
 import tempfile
 from urllib.request import urlopen
+import zipfile
 
 from PIL import Image
 from export_game_font import publish_font
@@ -28,6 +29,14 @@ LAUNCHER = RUNTIME / 'launcher'
 ELECTRON_VERSION = '45.6.1'
 ELECTRON_ZIP = f'electron-v{ELECTRON_VERSION}-darwin-arm64.zip'
 ELECTRON_SHA256 = 'dc75a922132e76691ab5fbbbd35c57faf0f584752ceb047cdb1cd207b3711eec'
+ELECTRON_WIN_ZIP = f'electron-v{ELECTRON_VERSION}-win32-x64.zip'
+ELECTRON_WIN_SHA256 = 'e7677a96d51a3c6f4eb6b3d9fc68600f50720e31b9d9ce2f5afab1bbe091348d'
+WIN_PYTHON_ZIP = 'python-3.12.9-embed-amd64.zip'
+WIN_PYTHON_URL = f'https://www.python.org/ftp/python/3.12.9/{WIN_PYTHON_ZIP}'
+WIN_PYTHON_SHA256 = '615861fb801e8b04c847598db4e1e46e4b046295017caa37cb5486dde72b5865'
+WIN_PILLOW_WHL = 'pillow-12.3.0-cp312-cp312-win_amd64.whl'
+WIN_PILLOW_URL = 'https://files.pythonhosted.org/packages/py3/p/pillow/' + WIN_PILLOW_WHL
+WIN_PILLOW_SHA256 = 'a2b55dd6b2a4c4b7d87ffa56bdb33fdc5fdb9a462173861a7bc097f17d91cb09'
 APP_NAME = '第七封印'
 BUNDLE_ID = 'com.seventhseal.remake'
 PYTHON_VERSION = '3.12'
@@ -35,6 +44,7 @@ RUNTIME_FILES = ('serve.py', 'native_save.py', 'tools/source/__init__.py',
                  'tools/source/save_format.py', 'tools/source/read_inventory.py')
 CATALOGS = ('assets/image_catalog.json', 'assets/startup_image_catalog.json', 'assets/battle_index.json')
 ICON_FILE = 'SeventhSealInstaller.icns'
+WIN_ICON_FILE = 'SeventhSeal.ico'
 INSTALLER = PROJECT / '第七封印简体中文版.exe'
 INSTALLER_ICON_OFFSET = 39_088
 INSTALLER_ICON_BYTES = 118_570
@@ -64,23 +74,30 @@ def file_digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def electron_archive():
+def cached_download(filename, url, expected_sha256):
     cache = RUNTIME / '.cache/release_runtimes'
     cache.mkdir(parents=True, exist_ok=True)
-    archive = cache / ELECTRON_ZIP
-    if archive.is_file() and file_digest(archive) == ELECTRON_SHA256:
+    archive = cache / filename
+    if archive.is_file() and file_digest(archive) == expected_sha256:
         return archive
 
-    print(f'下载 Electron {ELECTRON_VERSION} arm64 …', flush=True)
-    url = f'https://github.com/electron/electron/releases/download/v{ELECTRON_VERSION}/{ELECTRON_ZIP}'
+    print(f'下载 {filename} …', flush=True)
     with tempfile.TemporaryDirectory(dir=cache) as pending:
-        downloaded = Path(pending) / ELECTRON_ZIP
-        with urlopen(url, timeout=60) as response, downloaded.open('wb') as output:
+        downloaded = Path(pending) / filename
+        with urlopen(url, timeout=180) as response, downloaded.open('wb') as output:
             shutil.copyfileobj(response, output)
-        if file_digest(downloaded) != ELECTRON_SHA256:
-            raise ValueError(f'{ELECTRON_ZIP} 校验失败。')
+        if file_digest(downloaded) != expected_sha256:
+            raise ValueError(f'{filename} 校验失败。')
         downloaded.replace(archive)
     return archive
+
+
+def electron_archive(target='mac'):
+    if target == 'win':
+        url = f'https://github.com/electron/electron/releases/download/v{ELECTRON_VERSION}/{ELECTRON_WIN_ZIP}'
+        return cached_download(ELECTRON_WIN_ZIP, url, ELECTRON_WIN_SHA256)
+    url = f'https://github.com/electron/electron/releases/download/v{ELECTRON_VERSION}/{ELECTRON_ZIP}'
+    return cached_download(ELECTRON_ZIP, url, ELECTRON_SHA256)
 
 
 def copy_python(target):
@@ -115,7 +132,27 @@ def copy_python(target):
                    cwd=target, check=True, timeout=20)
 
 
-def copy_game(target, metadata):
+def copy_windows_python(target):
+    python_zip = cached_download(WIN_PYTHON_ZIP, WIN_PYTHON_URL, WIN_PYTHON_SHA256)
+    pillow_whl = cached_download(WIN_PILLOW_WHL, WIN_PILLOW_URL, WIN_PILLOW_SHA256)
+    target.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(python_zip) as archive:
+        archive.extractall(target)
+    pth = target / f'python{PYTHON_VERSION.replace(".", "")}._pth'
+    if not pth.is_file():
+        raise ValueError(f'Windows 嵌入式 Python 缺少路径文件：{pth.name}')
+    lines = [line.strip() for line in pth.read_text(encoding='utf-8').splitlines()
+             if line.strip() and not line.strip().startswith('#')]
+    if 'Lib/site-packages' not in lines:
+        lines.append('Lib/site-packages')
+    pth.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    site = target / 'Lib/site-packages'
+    site.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(pillow_whl) as archive:
+        archive.extractall(site)
+
+
+def copy_game(target, metadata, *, custom_titlebar=True):
     for name in RUNTIME_FILES:
         output = target / name
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -140,13 +177,14 @@ def copy_game(target, metadata):
     if '<html lang="zh-CN">' not in html or '</head>' not in html or '<body>' not in html:
         raise ValueError('游戏入口格式有变化，无法设置发布模式。')
     title = escape(metadata['windowTitle'])
-    height = metadata['titleBarHeight']
+    height = metadata['titleBarHeight'] if custom_titlebar else 0
     html = html.replace('<html lang="zh-CN">',
                         f'<html lang="zh-CN" data-release="1" style="--desktop-titlebar-height:{height}px">', 1)
     html = re.sub(r'<title>[^<]*</title>', lambda _: f'<title>{title}</title>', html, count=1)
     html = html.replace('</head>', '<link rel="stylesheet" href="release.css"></head>', 1)
-    html = html.replace('<body>', '<body>\n  <header class="desktop-titlebar">'
-                        f'<img src="desktop-icon.png" alt=""><span>{title}</span></header>', 1)
+    if custom_titlebar:
+        html = html.replace('<body>', '<body>\n  <header class="desktop-titlebar">'
+                            f'<img src="desktop-icon.png" alt=""><span>{title}</span></header>', 1)
     index.write_text(html, encoding='utf-8')
 
 
@@ -166,6 +204,73 @@ def build_app_icon(resources, source):
     images = {side: source.resize((side, side), Image.Resampling.LANCZOS) for side in sizes}
     images[512].save(resources / 'runtime/web/desktop-icon.png')
     images[1024].save(resources / ICON_FILE, append_images=list(images.values()))
+
+
+def build_win_icon(resources, source):
+    source.resize((512, 512), Image.Resampling.LANCZOS).save(resources / 'runtime/web/desktop-icon.png')
+    source.save(resources / WIN_ICON_FILE, format='ICO',
+                sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+
+
+def build_win(output_dir, installer):
+    verify_inputs()
+    icon = read_installer_icon(installer)
+    archive = electron_archive('win')
+    output_dir.mkdir(parents=True, exist_ok=True)
+    result = output_dir / APP_NAME
+    if result.exists() or result.is_symlink():
+        if result.is_symlink() or not (result / f'{APP_NAME}.exe').is_file():
+            raise ValueError(f'输出路径已有其他文件：{result}')
+
+    with tempfile.TemporaryDirectory(prefix='.seventh-seal-win-', dir=output_dir) as work:
+        working = Path(work)
+        bundle = working / APP_NAME
+        bundle.mkdir()
+        with zipfile.ZipFile(archive) as zf:
+            zf.extractall(bundle)
+        (bundle / 'electron.exe').rename(bundle / f'{APP_NAME}.exe')
+        resources = bundle / 'resources'
+        (resources / 'default_app.asar').unlink(missing_ok=True)
+        app = resources / 'app'
+        app.mkdir()
+        for name in ('package.json', 'main.js'):
+            shutil.copy2(LAUNCHER / name, app / name)
+        metadata = json.loads((LAUNCHER / 'package.json').read_bytes())
+
+        print('组装 Windows 独立 Python 和原版画质游戏文件 …', flush=True)
+        copy_windows_python(resources / 'python')
+        publish_font()
+        copy_game(resources / 'runtime', metadata, custom_titlebar=False)
+        release_cache = RUNTIME / '.cache/release_assets'
+        build_original_packs(WEB / 'assets', resources / 'runtime/web/assets',
+                             [name.removeprefix('assets/') for name in CATALOGS], release_cache)
+        build_hd_assets(WEB / 'assets/hd', resources / 'runtime/web/assets/hd', release_cache)
+        build_win_icon(resources, icon)
+        patch_script = RUNTIME / 'tools/patch_win_exe.mjs'
+        resedit_entry = RUNTIME / '.cache/release_tools/node_modules/resedit/dist/index.js'
+        if not resedit_entry.is_file():
+            subprocess.run(['npm', 'install', '--no-fund', '--no-audit', '--prefix',
+                            str(RUNTIME / '.cache/release_tools'), 'resedit'], check=True)
+        subprocess.run(['node', str(patch_script), str(bundle / f'{APP_NAME}.exe'),
+                        str(resources / WIN_ICON_FILE), APP_NAME, metadata['version']], check=True)
+        licenses = resources / 'licenses'
+        licenses.mkdir()
+        shutil.copy2(PROJECT / 'LICENSE', licenses / 'SeventhSeal-MIT.txt')
+        shutil.copy2(RUNTIME / 'builtin/fonts/LICENSE.txt', licenses / 'Fonts-OFL.txt')
+        for license_file in bundle.glob('LICENSE*'):
+            shutil.move(license_file, licenses / license_file.name)
+
+        backup = working / 'previous'
+        if result.exists():
+            result.rename(backup)
+        try:
+            bundle.rename(result)
+        except OSError:
+            if backup.exists():
+                backup.rename(result)
+            raise
+
+    print(f'打包完成：{result}')
 
 
 def build(output_dir, installer):
@@ -235,11 +340,16 @@ def build(output_dir, installer):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output-dir', type=Path, default=PROJECT / 'dist/mac', help='输出目录，默认 dist/mac')
+    parser.add_argument('--target', choices=('mac', 'win'), default='mac', help='打包目标平台，默认 mac')
+    parser.add_argument('--output-dir', type=Path, help='输出目录，默认 dist/mac 或 dist/win')
     parser.add_argument('--installer', type=Path, default=INSTALLER, help='简体版安装程序的路径')
     args = parser.parse_args()
+    output_dir = args.output_dir or (PROJECT / 'dist' / args.target)
     try:
-        build(args.output_dir.resolve(), args.installer.resolve())
+        if args.target == 'win':
+            build_win(output_dir.resolve(), args.installer.resolve())
+        else:
+            build(output_dir.resolve(), args.installer.resolve())
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         parser.exit(1, f'打包失败：{error}\n')
 

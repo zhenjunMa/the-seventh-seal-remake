@@ -5,6 +5,10 @@ const path = require('node:path');
 const readline = require('node:readline');
 const {windowTitle, titleBarHeight} = require('./package.json');
 
+const isMac = process.platform === 'darwin';
+const isWin = process.platform === 'win32';
+const reservedTitleBar = isMac ? titleBarHeight : 0;
+
 const port = 48767;
 const origin = `http://127.0.0.1:${port}`;
 const profile = path.resolve(app.commandLine.getSwitchValue('user-data-dir') ||
@@ -26,18 +30,21 @@ function focusGameWindow() {
   if (!gameWindow || quitting) return;
   if (gameWindow.isMinimized()) gameWindow.restore();
   if (!gameWindow.isVisible()) return;
-  app.focus({steal: true});
+  if (isMac) app.focus({steal: true});
   gameWindow.focus();
   gameWindow.webContents.focus();
 }
 
 function startServer() {
   const runtime = path.join(process.resourcesPath, 'runtime');
-  const python = path.join(process.resourcesPath, 'python', 'bin', 'python3.12');
+  const python = isWin
+    ? path.join(process.resourcesPath, 'python', 'python.exe')
+    : path.join(process.resourcesPath, 'python', 'bin', 'python3.12');
   const child = spawn(python, ['-I', '-B', path.join(runtime, 'serve.py'),
     '--port', String(port), '--save-dir', path.join(profile, 'saves'), '--exit-on-stdin-close'], {
     cwd: runtime,
     stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
   });
   server = child;
   child.stdin.on('error', () => child.kill());
@@ -63,7 +70,7 @@ function startServer() {
       clearTimeout(timeout);
       server = undefined;
       if (quitting) return app.quit();
-      const message = stderr.includes('Address already in use')
+      const message = stderr.includes('Address already in use') || stderr.includes('10048')
         ? `本地端口 ${port} 已被占用，请关闭占用该端口的程序后重试。`
         : `本地游戏服务已退出（${code ?? signal}）。\n${stderr.trim()}`;
       const error = new Error(message);
@@ -74,22 +81,30 @@ function startServer() {
 }
 
 async function start() {
-  app.dock.setIcon(path.join(process.resourcesPath, 'runtime', 'web', 'desktop-icon.png'));
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {label: '第七封印', submenu: [{role: 'quit', label: '退出第七封印'}]},
-    {label: '显示', submenu: [{role: 'togglefullscreen', label: '切换全屏', accelerator: 'Command+Control+F'}]},
-  ]));
+  const iconPath = path.join(process.resourcesPath, 'runtime', 'web', 'desktop-icon.png');
+  app.dock?.setIcon(iconPath);
+  if (isMac) {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      {label: '第七封印', submenu: [{role: 'quit', label: '退出第七封印'}]},
+      {label: '显示', submenu: [{role: 'togglefullscreen', label: '切换全屏', accelerator: 'Command+Control+F'}]},
+    ]));
+  } else {
+    Menu.setApplicationMenu(null);
+  }
   await startServer();
   const {width, height} = screen.getPrimaryDisplay().workAreaSize;
   gameWindow = new BrowserWindow({
-    width: Math.min(1280, width), height: Math.min(960 + titleBarHeight, height),
-    minWidth: 480, minHeight: 360 + titleBarHeight, show: false,
-    title: windowTitle, titleBarStyle: 'hiddenInset', backgroundColor: '#000000',
+    width: Math.min(1280, width), height: Math.min(960 + reservedTitleBar, height),
+    minWidth: 480, minHeight: 360 + reservedTitleBar, show: false,
+    title: windowTitle,
+    icon: isWin ? path.join(process.resourcesPath, 'SeventhSeal.ico') : iconPath,
+    ...(isMac ? {titleBarStyle: 'hiddenInset'} : {autoHideMenuBar: true}),
+    backgroundColor: '#000000',
     webPreferences: {nodeIntegration: false, contextIsolation: true, sandbox: true},
   });
   const frameHeight = gameWindow.getSize()[1] - gameWindow.getContentSize()[1];
-  const size = Math.floor(Math.min(320, width / 4, (height - frameHeight - titleBarHeight) / 3));
-  gameWindow.setContentSize(size * 4, size * 3 + titleBarHeight);
+  const size = Math.floor(Math.min(320, width / 4, (height - frameHeight - reservedTitleBar) / 3));
+  gameWindow.setContentSize(size * 4, size * 3 + reservedTitleBar);
   gameWindow.center();
   const contents = gameWindow.webContents;
   const updateFullscreen = enabled => {
