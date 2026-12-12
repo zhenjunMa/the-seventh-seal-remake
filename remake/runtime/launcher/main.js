@@ -1,4 +1,4 @@
-const {app, BrowserWindow, Menu, dialog, screen} = require('electron');
+const {app, BrowserWindow, Menu, dialog, ipcMain, screen} = require('electron');
 const {spawn} = require('node:child_process');
 const {mkdirSync} = require('node:fs');
 const path = require('node:path');
@@ -41,7 +41,8 @@ function startServer() {
     ? path.join(process.resourcesPath, 'python', 'python.exe')
     : path.join(process.resourcesPath, 'python', 'bin', 'python3.12');
   const child = spawn(python, ['-I', '-B', path.join(runtime, 'serve.py'),
-    '--port', String(port), '--save-dir', path.join(profile, 'saves'), '--exit-on-stdin-close'], {
+    '--port', String(port), '--save-dir', path.join(profile, 'saves'),
+    '--save-config', path.join(profile, 'save_location.json'), '--exit-on-stdin-close'], {
     cwd: runtime,
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
@@ -100,7 +101,12 @@ async function start() {
     icon: isWin ? path.join(process.resourcesPath, 'SeventhSeal.ico') : iconPath,
     ...(isMac ? {titleBarStyle: 'hiddenInset'} : {autoHideMenuBar: true}),
     backgroundColor: '#000000',
-    webPreferences: {nodeIntegration: false, contextIsolation: true, sandbox: true},
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      preload: path.join(__dirname, 'preload.js'),
+    },
   });
   const frameHeight = gameWindow.getSize()[1] - gameWindow.getContentSize()[1];
   const size = Math.floor(Math.min(320, width / 4, (height - frameHeight - reservedTitleBar) / 3));
@@ -132,6 +138,19 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', focusGameWindow);
+  ipcMain.handle('pick-save-dir', async (_event, currentPath) => {
+    const defaultPath = typeof currentPath === 'string' && currentPath.trim()
+      ? currentPath.trim()
+      : path.join(profile, 'saves');
+    const result = await dialog.showOpenDialog(gameWindow, {
+      title: '选择存档位置',
+      defaultPath,
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    focusGameWindow();
+    if (result.canceled || !result.filePaths.length) return {cancelled: true, path: null};
+    return {cancelled: false, path: result.filePaths[0]};
+  });
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', event => {
     if (!server) return;

@@ -79,13 +79,13 @@ export class StartupView {
     this.ctx??=drawingContext(this.canvas);
     if(this.sequence.stage==='menu')this.changeStage(this.sequence.snapshot());
   }
-  constructor({manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,onChangeHd,isBusy=()=>false,status,log}) {
+  constructor({manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,onChangeHd,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation,isBusy=()=>false,status,log}) {
     Object.assign(this,{manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onStage,refreshSaves,loadHelpResources,isBusy,status,log});
     this.readSaves=getSaves??(()=>{const summary=getSave?.();return summary?[{slot:'manual',label:'普通存档',summary}]:[];});
     this.root=$('startMenu');this.canvas=$('startupCanvas');this.ctx=manifest?drawingContext(this.canvas):null;
     this.video=$('startupVideo');this.pressVideo=$('startupPressVideo');
     this.bonusVideo=$('startupBonusVideo');
-    this.helpView=new StartupHelpView({$,loadText:loadHelpText,onChangeHd});
+    this.helpView=new StartupHelpView({$,loadText:loadHelpText,onChangeHd,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation});
     this.extraCategories=extras.filter(({key})=>key==='music'||media.extras?.[key]?.length);
     this.images=new Map();this.pending=false;
     this.sequence=new StartupSequence(snapshot=>this.changeStage(snapshot));
@@ -226,16 +226,25 @@ export class StartupView {
     }
     if(this.sequence.stage!=='menu')return this.sequence.key(key,repeat);
     if(!this.ctx||repeat||this.pending||this.isBusy()||this.rotation)return true;
-    if(key==='Escape'){this.closeSubmenu();return true;}
+    if(key==='Escape'){
+      if(this.submenu==='help'&&this.plaqueIndex===helpSections.length-1&&this.helpView.exitSettings()){
+        this.cue('cancel');
+        return true;
+      }
+      this.closeSubmenu();return true;
+    }
     if(this.submenu){
       if(this.submenu==='help'){
-        if(key==='ArrowUp'||key==='ArrowDown'){
+        const settingsResult=this.plaqueIndex===helpSections.length-1?this.helpView.settingsKey(key):false;
+        if(settingsResult){
+          if(settingsResult==='move'||settingsResult==='confirm'||settingsResult==='cancel')this.cue(settingsResult);
+        }else if(key==='ArrowUp'||key==='ArrowDown'){
           const next=Math.max(0,Math.min(helpSections.length-1,this.plaqueIndex+(key==='ArrowUp'?-1:1)));
           if(next!==this.plaqueIndex){this.cue('move');this.showHelpPage(next);}
         }else if(key===' '&&this.helpView.advanceNotes()){
           // 重制说明还有下一页时，空格只翻页，不关闭面板。
-        }else if(this.plaqueIndex!==helpSections.length-1||!this.helpView.settingsKey(key)){
-          if(key===' ')this.closeSubmenu();
+        }else if(key===' '){
+          this.closeSubmenu();
         }
         return true;
       }

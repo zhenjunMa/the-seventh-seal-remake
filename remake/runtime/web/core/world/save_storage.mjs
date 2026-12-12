@@ -58,5 +58,20 @@ export function createSaveStorage({fetchImpl=globalThis.fetch}={}) {
   function encodeFile(envelope) {
     return request('/api/saves/encode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(envelope)},true);
   }
-  return {read,write,list,decodeFile,encodeFile};
+  async function getSaveLocation() {
+    const value=await request('/api/save-location');
+    if(!value||typeof value.path!=='string'||typeof value.is_default!=='boolean')throw new Error('存档位置信息无效');
+    return value;
+  }
+  async function setSaveLocation(path) {
+    const value=await request('/api/save-location',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:path??null})});
+    if(!value||typeof value.path!=='string'||typeof value.is_default!=='boolean')throw new Error('存档位置信息无效');
+    return value;
+  }
+  async function pickSaveLocation() {
+    const value=await request('/api/save-location/pick',{method:'POST'});
+    if(!value||typeof value.path!=='string'||typeof value.is_default!=='boolean')throw new Error('存档位置信息无效');
+    return value;
+  }
+  return {read,write,list,decodeFile,encodeFile,getSaveLocation,setSaveLocation,pickSaveLocation};
 }

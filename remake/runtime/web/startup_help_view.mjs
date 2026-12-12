@@ -149,17 +149,49 @@ export async function loadStartupHelpResources(json,image){
   return {board,hdMark,wait:{bitmaps:waitBitmaps,interval:wait.interval_ms,height:wait.height}};
 }
 
+function formatShortSavePath(fullPath){
+  if(!fullPath)return '选择';
+  const parts=fullPath.split(/[\\/]+/).filter(Boolean);
+  if(parts.length<=1)return fullPath;
+  const leaf=parts.at(-1);
+  if(parts.length>=2){
+    const parent=parts.at(-2);
+    const pair=`…/${parent}/${leaf}`;
+    if(pair.length<=22)return pair;
+  }
+  return `…/${leaf}`;
+}
+
 export class StartupHelpView {
-  constructor({$,loadText,onChangeHd}){
+  constructor({$,loadText,onChangeHd,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation}){
     this.root=$('startupHelp');
     this.root.style.height=`${boardHeight}px`;
     this.pages=[$('startupRemake'),$('startupControls'),$('startupSettings')];
+    this.settingRows=[...this.pages[settingsIndex].querySelectorAll('.startup-setting-row')];
     this.hdButton=$('startupHelpHd');
     this.hdMark=$('startupHelpHdMark');
     this.hdState=$('startupHelpHdState');
+    this.saveDirButton=$('startupHelpSaveDir');
+    this.saveDirValue=$('startupHelpSaveDirValue');
     this.notes=new RemakeNotesPager(this.pages[0]);this.visiblePage=null;
+    this.settingsActive=false;this.settingIndex=0;
     this.loadText=loadText;this.onChangeHd=onChangeHd;
-    this.hdButton.onclick=()=>this.onChangeHd(!hdImagesPreference());
+    this.getSaveLocation=getSaveLocation;
+    this.onChooseSaveLocation=onChooseSaveLocation;
+    this.onResetSaveLocation=onResetSaveLocation;
+    this.refreshSaveLocation=refreshSaveLocation;
+    this.settingRows.forEach((row,index)=>{
+      row.onclick=()=>{
+        this.enterSettings(index);
+        if(index===0)this.onChangeHd(!hdImagesPreference());
+        else this.onChooseSaveLocation?.();
+      };
+      row.onpointerenter=()=>{
+        if(!this.settingsActive||this.settingIndex===index)return;
+        this.settingIndex=index;
+        this.syncSettingsSelection(true);
+      };
+    });
   }
   prepareText(){
     if(!this.loadText)return;
@@ -181,12 +213,41 @@ export class StartupHelpView {
       if(index===0&&this.resources){this.notes.wait=this.resources.wait;this.notes.open();}
       else this.notes.close();
     }
-    if(index===settingsIndex)this.refreshSettings();
+    if(index===settingsIndex){
+      this.settingsActive=false;this.settingIndex=0;
+      this.refreshSettings();
+      if(!this.getSaveLocation?.())this.refreshSaveLocation?.();
+    }else{
+      this.settingsActive=false;
+      this.syncSettingsSelection(false);
+    }
   }
   // 空格先用于翻阅重制说明；已到最后一页时返回 false，由主菜单关闭面板。
   advanceNotes(){return this.visiblePage===0&&this.notes.advance();}
+  activeSettingButton(){
+    return this.settingIndex===0?this.hdButton:this.saveDirButton;
+  }
+  syncSettingsSelection(moveFocus=false){
+    this.settingRows.forEach((row,index)=>{
+      row.dataset.selected=String(this.settingsActive&&index===this.settingIndex);
+    });
+    if(moveFocus){
+      (this.settingsActive?this.activeSettingButton():this.root).focus({preventScroll:true});
+    }
+  }
+  enterSettings(index=0){
+    this.settingsActive=true;
+    this.settingIndex=Math.max(0,Math.min(this.settingRows.length-1,index));
+    this.syncSettingsSelection(true);
+  }
+  exitSettings(){
+    if(!this.settingsActive)return false;
+    this.settingsActive=false;
+    this.syncSettingsSelection(true);
+    return true;
+  }
   focus(index){
-    const target=index===settingsIndex?this.hdButton:this.root;
+    const target=index===settingsIndex&&this.settingsActive?this.activeSettingButton():this.root;
     target.focus({preventScroll:true});
   }
   drawBoard(context,x){
@@ -198,11 +259,41 @@ export class StartupHelpView {
     drawImageRegion(context,board,0,height-bottom,width,bottom,x,y+boardHeight-bottom,width,bottom);
   }
   settingsKey(key){
-    if(key==='ArrowLeft')this.onChangeHd(false);
-    else if(key==='ArrowRight')this.onChangeHd(true);
-    else if(key===' ')this.onChangeHd(!hdImagesPreference());
-    else return false;
-    return true;
+    if(!this.settingsActive){
+      if(key===' '){
+        this.enterSettings(0);
+        return 'confirm';
+      }
+      return false;
+    }
+    if(key==='ArrowDown'||key==='ArrowUp'){
+      const next=Math.max(0,Math.min(this.settingRows.length-1,this.settingIndex+(key==='ArrowUp'?-1:1)));
+      if(next!==this.settingIndex){
+        this.settingIndex=next;
+        this.syncSettingsSelection(true);
+        return 'move';
+      }
+      return 'handled';
+    }
+    if(this.settingIndex===0){
+      if(key==='ArrowLeft'){this.onChangeHd(false);return 'move';}
+      if(key==='ArrowRight'){this.onChangeHd(true);return 'move';}
+      if(key===' '){this.onChangeHd(!hdImagesPreference());return 'confirm';}
+      return false;
+    }
+    if(key===' '){
+      this.onChooseSaveLocation?.();
+      return 'confirm';
+    }
+    if(key==='Backspace'||key==='Delete'){
+      const location=this.getSaveLocation?.();
+      if(location&&!location.is_default){
+        this.onResetSaveLocation?.();
+        return 'cancel';
+      }
+      return 'handled';
+    }
+    return false;
   }
   refreshSettings(){
     if(!this.resources||this.pages[settingsIndex].hidden)return;
@@ -219,5 +310,17 @@ export class StartupHelpView {
       // 原素材右侧还有文字，只取左边的红色对勾。
       drawImageRegion(context,mark,0,0,width,size,2*scale,0,width*scale,size*scale);
     }
+    const location=this.getSaveLocation?.();
+    const isDefault=!location||location.is_default;
+    if(isDefault){
+      this.saveDirValue.classList.remove('is-path');
+      paintInk(this.saveDirValue,'选择',this.textRenderer,this.bodyInk);
+      this.saveDirButton.title=location?.path?`默认：${location.path}`:'选择存档位置';
+    }else{
+      this.saveDirValue.classList.add('is-path');
+      this.saveDirValue.replaceChildren(document.createTextNode(formatShortSavePath(location.path)));
+      this.saveDirButton.title=location.path;
+    }
+    this.syncSettingsSelection(false);
   }
 }

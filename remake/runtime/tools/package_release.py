@@ -233,7 +233,7 @@ def build_win(output_dir, installer):
         (resources / 'default_app.asar').unlink(missing_ok=True)
         app = resources / 'app'
         app.mkdir()
-        for name in ('package.json', 'main.js'):
+        for name in ('package.json', 'main.js', 'preload.js'):
             shutil.copy2(LAUNCHER / name, app / name)
         metadata = json.loads((LAUNCHER / 'package.json').read_bytes())
 
@@ -301,7 +301,7 @@ def build(output_dir, installer):
         (resources / 'default_app.asar').unlink(missing_ok=True)
         app = resources / 'app'
         app.mkdir()
-        for name in ('package.json', 'main.js'):
+        for name in ('package.json', 'main.js', 'preload.js'):
             shutil.copy2(LAUNCHER / name, app / name)
 
         print('复制独立 Python 和原版画质游戏文件 …', flush=True)

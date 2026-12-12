@@ -179,6 +179,47 @@ export function createServicesController({state, actions, $, canvas, focusTarget
     else $('saveStatus').textContent=slots.some(slot=>state.saveSlots[slot])?'已有重制存档，可从游戏读取继续。':'尚无重制存档；F4 快速保存，F5 快速读取。';
     return errors;
   }
+  async function refreshSaveLocation({quiet=true}={}){
+    if(!state.saveStorage?.getSaveLocation)return null;
+    try{
+      const info=await state.saveStorage.getSaveLocation();
+      state.saveLocation=info;
+      state.startupView?.helpView?.refreshSettings();
+      return info;
+    }catch(error){
+      if(!quiet)status(error.message,true);
+      log({type:'save-location-read-failed',error:error.message});
+      return null;
+    }
+  }
+  async function chooseSaveLocation(){
+    if(!state.saveStorage?.setSaveLocation)return null;
+    let updated;
+    if(globalThis.seventhSealDesktop?.pickSaveDir){
+      const picked=await globalThis.seventhSealDesktop.pickSaveDir(state.saveLocation?.path);
+      if(!picked||picked.cancelled||!picked.path)return null;
+      updated=await state.saveStorage.setSaveLocation(picked.path);
+    }else{
+      updated=await state.saveStorage.pickSaveLocation();
+      if(updated.cancelled)return null;
+    }
+    state.saveLocation=updated;
+    await refreshSaveSlots({quiet:true});
+    state.startupView?.helpView?.refreshSettings();
+    log({type:'save-location-changed',path:updated.path,is_default:updated.is_default});
+    status(updated.is_default?'存档位置已恢复默认。':`存档位置已设为 ${updated.path}。`);
+    return updated;
+  }
+  async function resetSaveLocation(){
+    if(!state.saveStorage?.setSaveLocation)return null;
+    const updated=await state.saveStorage.setSaveLocation(null);
+    state.saveLocation=updated;
+    await refreshSaveSlots({quiet:true});
+    state.startupView?.helpView?.refreshSettings();
+    log({type:'save-location-reset',path:updated.path});
+    status('存档位置已恢复默认。');
+    return updated;
+  }
   function saveEntries(){return [...MANUAL_SAVE_SLOTS,'quick'].map(slot=>({slot,label:slot==='quick'?'快速存档':`存档 ${slot}`,summary:state.saveSlots[slot]??null,error:state.saveErrors?.[slot]??null}));}
   function option(value,text,disabled=false){const node=document.createElement('option');node.value=value;node.textContent=text;node.disabled=disabled;return node;}
   function updateInterface(now){
@@ -188,5 +229,5 @@ export function createServicesController({state, actions, $, canvas, focusTarget
   function releaseInput(){
     state.keys.clear();actions.releaseDialogueKeys?.();actions.battleKeyUp?.(' ');
   }
-  return {status, log, json, initializeRuntimeConfiguration, readConfiguredData, readMenuConfiguration, image, busy, download, exportRuntimeLog, guarded, saveEnvelope, withSaveOperation,saveProgress,loadProgress,refreshSaveSlots,saveEntries,option,updateInterface,releaseInput,currentPlayTime,resetPlayTime,setPlayTimeHidden};
+  return {status, log, json, initializeRuntimeConfiguration, readConfiguredData, readMenuConfiguration, image, busy, download, exportRuntimeLog, guarded, saveEnvelope, withSaveOperation,saveProgress,loadProgress,refreshSaveSlots,refreshSaveLocation,chooseSaveLocation,resetSaveLocation,saveEntries,option,updateInterface,releaseInput,currentPlayTime,resetPlayTime,setPlayTimeHidden};
 }

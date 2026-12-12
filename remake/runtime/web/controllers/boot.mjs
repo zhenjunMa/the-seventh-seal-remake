@@ -84,6 +84,10 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
       loadHelpResources:async()=>{await pictures;await loadFullCatalog();return loadStartupHelpResources(actions.json,actions.image);},
       loadHelpText:async()=>loadStartupHelpText(actions.json,await fontReady),
       onChangeHd:enabled=>actions.guarded(()=>actions.setHdPreference(enabled))(),
+      getSaveLocation:()=>state.saveLocation??null,
+      onChooseSaveLocation:actions.guarded(()=>actions.chooseSaveLocation()),
+      onResetSaveLocation:actions.guarded(()=>actions.resetSaveLocation()),
+      refreshSaveLocation:()=>actions.refreshSaveLocation(),
       getSaves:()=>actions.saveEntries().filter(row=>row.summary),
       refreshSaves:()=>actions.refreshSaveSlots(),isBusy:()=>Boolean(state.saveOperation),status:actions.status,log:actions.log});
     actions.wireStartupInput();
@@ -148,6 +152,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
       return view.prepareMenu(audio.startupManifest);
     });
     void actions.refreshSaveSlots({quiet:true});
+    void actions.refreshSaveLocation({quiet:true});
 
     const catalogReady=menuReady.then(async()=>{
       // The opening rotation also blocks menu input. Give it time to finish

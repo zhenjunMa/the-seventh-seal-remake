@@ -41,8 +41,30 @@
 .startup-help dd { margin:0; }
 .startup-help kbd { font:inherit; }
 .startup-help button { pointer-events:auto; }
-.startup-setting-row { display:flex; align-items:center; justify-content:space-between; }
-#startupHelpHd {
+#startupSettings {
+  top:40px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+#startupSettings[hidden] { display:none; }
+.startup-setting-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:0 -6px;
+  padding:3px 6px;
+  border:1px solid transparent;
+  cursor:pointer;
+  pointer-events:auto;
+}
+.startup-setting-row[data-selected="true"] {
+  background:rgb(171,168,105);
+  border-color:rgb(116,106,62);
+}
+#startupHelpHd,
+#startupHelpSaveDir {
   display:flex;
   align-items:center;
   gap:6px;
@@ -51,18 +73,31 @@
   background:transparent;
   color:inherit;
   font:inherit;
+  cursor:pointer;
 }
-#startupHelpHd:focus-visible { outline:none; }
+#startupHelpHd:focus-visible,
+#startupHelpSaveDir:focus-visible { outline:none; }
+#startupHelpSaveDir {
+  max-width:210px;
+  min-width:0;
+}
+#startupHelpSaveDirValue {
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#startupHelpSaveDirValue.is-path {
+  color:#4b1410;
+  font:16px/21px "Noto Serif CJK SC","Songti SC",SimSun,serif;
+  text-shadow:1px 1px 0 #fb8c39b8;
+}
 .startup-help-hd-mark {
   position:relative;
   width:20px;
   height:20px;
   flex:none;
   border:2px solid #8b6039;
-}
-#startupHelpHd:focus-visible .startup-help-hd-mark {
-  border-color:#674525;
-  box-shadow:0 0 0 1px #674525;
 }
 #startupHelpHd[aria-checked="true"] .startup-help-hd-mark { background:#9c71353d; }
 #startupHelpHdMark {

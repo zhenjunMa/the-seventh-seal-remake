@@ -73,9 +73,13 @@
                 <div><dt data-help-ink="body">开启 / 关闭双倍加速</dt><dd data-help-ink="key"><kbd>Ctrl</kbd></dd></div>
               </dl>
               <section id="startupSettings" class="startup-help-copy" aria-label="游戏设置" hidden>
-                <div class="startup-setting-row">
+                <div class="startup-setting-row" data-setting="0">
                   <span id="startupHelpHdLabel" data-help-ink="body">高清素材</span>
                   <button id="startupHelpHd" type="button" role="switch" aria-checked="false" aria-labelledby="startupHelpHdLabel"><span class="startup-help-hd-mark" aria-hidden="true"><canvas id="startupHelpHdMark" width="24" height="24"></canvas></span><span id="startupHelpHdState" aria-hidden="true">关</span></button>
+                </div>
+                <div class="startup-setting-row" data-setting="1">
+                  <span id="startupHelpSaveDirLabel" data-help-ink="body">存档位置</span>
+                  <button id="startupHelpSaveDir" type="button" aria-labelledby="startupHelpSaveDirLabel"><span id="startupHelpSaveDirValue">选择</span></button>
                 </div>
               </section>
             </section>
