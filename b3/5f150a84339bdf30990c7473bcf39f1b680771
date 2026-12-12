@@ -1,0 +1,18 @@
+remake/runtime/tests/test_operation_system_view.mjs
+  h_6487f5ff6d1000 31-69
+remake/runtime/web/operation_menu_view.mjs
+  h_6487f5ff6d1000 25,69,159,161
+remake/runtime/web/operation_system_view.mjs
+  h_6487f5ff6d1000 12,17,24,39,57-58,61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b35f150a84339bdf30990c7473bcf39f1b680771",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
