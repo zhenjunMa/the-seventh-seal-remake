@@ -1,0 +1,18 @@
+remake/runtime/launcher/main.js
+  h_6487f5ff6d1000 8-11,33,40-42,47,73,84-93,97-102,106-107
+remake/runtime/tools/package_release.py
+  h_6487f5ff6d1000 18,32-39,47,77,80-81,84,86-87,89-90,95-102,135-155,180,185-187,209-275,343-344,347,349-352
+remake/runtime/tools/patch_win_exe.mjs
+  h_6487f5ff6d1000 1-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "24cc1e9602e7dc96bb87edf4f22e5652699f4103",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
