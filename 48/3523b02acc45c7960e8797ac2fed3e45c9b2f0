@@ -1,0 +1,14 @@
+remake/runtime/web/core/ui/dialogue.mjs
+  h_6487f5ff6d1000 5-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "483523b02acc45c7960e8797ac2fed3e45c9b2f0",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
