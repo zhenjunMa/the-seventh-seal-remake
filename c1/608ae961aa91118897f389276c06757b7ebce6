@@ -1,0 +1,20 @@
+.gitignore
+  h_6487f5ff6d1000 28-29
+remake/runtime/tools/package_release.py
+  h_6487f5ff6d1000 48,60-62,266-267,328-329
+变更日志.txt
+  h_6487f5ff6d1000 1-32
+版权说明.txt
+  h_6487f5ff6d1000 1-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c1608ae961aa91118897f389276c06757b7ebce6",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
