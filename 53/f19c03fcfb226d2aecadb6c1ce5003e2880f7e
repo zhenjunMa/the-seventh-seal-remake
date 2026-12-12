@@ -1,0 +1,18 @@
+remake/runtime/launcher/package.json
+  h_6487f5ff6d1000 6
+remake/runtime/tools/patch_win_exe.mjs
+  h_6487f5ff6d1000 5
+remake/runtime/web/index.html
+  h_6487f5ff6d1000 3,5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "53f19c03fcfb226d2aecadb6c1ce5003e2880f7e",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
