@@ -1,0 +1,16 @@
+remake/runtime/web/index.html
+  h_6487f5ff6d1000 61,68-69
+remake/runtime/web/startup_help_view.mjs
+  h_6487f5ff6d1000 11,167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e9323e4875c18d2b9a9d7118fab9445feac1f00d",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
