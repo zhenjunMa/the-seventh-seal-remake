@@ -4,6 +4,10 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {BattleResources,drawBattleImage} from '../web/core/battle/battle_resources.mjs';
 import {BattleView} from '../web/battle_view.mjs';
+import {BattleSurface} from '../web/phaser/rendering/battle_surface.mjs';
+import {TextureCache} from '../web/phaser/rendering/texture_cache.mjs';
+import {ActionClock} from '../web/phaser/components/action_clock.mjs';
+import {ownBitmap} from '../web/core/resources/bitmap_residency.mjs';
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 function fixture({budgetBytes=128,failOnce=false}={}){
@@ -104,4 +108,69 @@ test('different stages share immutable definitions and compiled lifecycle tables
   assert.throws(()=>{first.meta.roles[0].actions[0].frame_count++;},TypeError);
   first.stop();assert.equal(second.ready,true);assert.equal(second.resourceScopes.size,1);
  }finally{first.destroy();second.destroy();}
+});
+
+test('preparePaths respects background decode concurrency limit',async()=>{
+  let active=0,peak=0;
+  const bytes=[0,1,2,3].map(i=>new Uint8Array([i+1]));
+  const data={schema:'seventh-seal-battle-packs',version:1,
+    pages:bytes.map((b,i)=>({path:`/assets/battle_packs/${String(i).repeat(24)}.png`,sha256:hash(b),width:4,height:4})),
+    images:Object.fromEntries(bytes.map((_,i)=>[`/p${i}.png`,{sha256:String(i).repeat(64),width:4,height:4,regions:[[0,0,4,4,i,0,0]]}])),
+    manifests:{}};
+  const pool=new BattleResources({budgetBytes:1024,
+    read:async path=>{
+      if(path.endsWith('.json'))return {ok:true,json:async()=>structuredClone(data)};
+      active++;peak=Math.max(peak,active);
+      await new Promise(r=>setTimeout(r,5));
+      active--;
+      const index=data.pages.findIndex(p=>p.path===path);
+      return {ok:true,arrayBuffer:async()=>bytes[index].slice().buffer};
+    },
+    decode:async()=>({width:4,height:4,close(){}})});
+  await pool.preparePaths(['/p0.png','/p1.png','/p2.png','/p3.png'],{concurrency:2});
+  assert.equal(peak,2);
+});
+
+test('BattleSurface.prepareEntryImages caps background uploads to one per frame and allows urgent flush',async()=>{
+  const uploaded=[];
+  const scene={game:{renderer:{gl:null}},textures:{
+    addImage(key,source){uploaded.push(source);return {key,source:[{width:source.width,height:source.height}],frames:{},setFilter(){},has:()=>false,add:()=>{},remove:()=>{}};},
+    remove(){}
+  }};
+  const surface=new BattleSurface(scene),clock=new ActionClock();
+  const s1={width:16,height:16},s2={width:16,height:16},s3={width:16,height:16};
+  const images=new Map([['a',s1],['b',s2],['c',s3]]);
+  const pending=surface.prepareEntryImages(images,{clock});
+  await Promise.resolve();
+  assert.equal(uploaded.length,1);
+  clock.advance(16);await Promise.resolve();await Promise.resolve();
+  assert.equal(uploaded.length,2);
+  clock.advance(16);await pending;
+  assert.equal(uploaded.length,3);
+
+  const u1={width:16,height:16},u2={width:16,height:16};
+  await surface.prepareEntryImages(new Map([['u1',u1],['u2',u2]]),{clock,urgent:true});
+  assert.equal(uploaded.length,5);
+  surface.destroy();clock.destroy();
+});
+
+test('TextureCache prunes oldest managed atlas textures above atlasBudgetBytes without closing bitmaps',()=>{
+  const removed=[];
+  const scene={game:{renderer:{gl:null}},textures:{
+    addImage(key,source){return {key,source:[{width:source.width,height:source.height}],frames:{},setFilter(){},has:()=>false,add:()=>{},remove:()=>{}};},
+    remove(key){removed.push(key);}
+  }};
+  const cache=new TextureCache(scene,{atlasBudgetBytes:64});
+  const pages=new Map(),pool={pages};
+  const make=id=>{let closed=false;const bmp={width:4,height:4,close(){closed=true;},get closed(){return closed;}};pages.set(id,{bitmap:bmp});ownBitmap(bmp,pool,id);return bmp;};
+  const b0=make(0),b1=make(1);
+  cache.begin();cache.texture(b0);cache.prune();
+  assert.equal(cache.snapshot().resident,1);
+  cache.begin();cache.texture(b1);cache.prune();
+  assert.equal(cache.snapshot().resident,1);
+  assert.equal(cache.sources.has(b0),false);
+  assert.equal(cache.sources.has(b1),true);
+  assert.equal(b0.closed,false);
+  assert.equal(removed.length,1);
+  cache.destroy();
 });

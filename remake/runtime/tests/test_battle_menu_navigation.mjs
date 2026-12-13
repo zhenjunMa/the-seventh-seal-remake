@@ -127,3 +127,33 @@ test('An uncharged teammate remains selectable when the current actor is busy, i
   view.cycleActor();assert.deepEqual(selected,['002']);
   view.snapshot.player_id='001';view.selectActor('002');assert.deepEqual(selected,['002','002']);
 });
+
+test('Browsing wheel or skill list does not prefetch; choosing a skill prefetches once',()=>{
+  const prefetched=[];
+  const makeNode=()=>{const n={style:{},dataset:{},attrs:new Map(),children:[],hidden:false,
+    setAttribute(k,v){this.attrs.set(k,v);},getAttribute(k){return this.attrs.get(k)??null;},
+    append(...items){this.children.push(...items);},replaceChildren(...items){this.children=[...items];},
+    getBoundingClientRect(){return {width:640,height:480};},getContext(){return {};},
+    focus(){doc.activeElement=this;this.onfocus?.();}};return n;};
+  const doc={activeElement:null,createElement:()=>makeNode()};
+  const root=makeNode();root.ownerDocument=doc;
+  const origRO=globalThis.ResizeObserver;
+  globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};
+  const skills={s1:{id:'s1',actor_id:'001',name:'炎突',mp_cost:0,original_skill_index:0,type_raw:1},
+    s2:{id:'s2',actor_id:'001',name:'裂地',mp_cost:0,original_skill_index:1,type_raw:1}};
+  const battle={skills,canCommand:()=>true,canChoose:()=>true,readyPlayerIds:()=>['001'],items:()=>[],
+    presentationSnapshot:()=>({phase:'command',player_id:'001',source:{player_command_order:{'001':['s1','s2']}},
+      actors:[{id:'001',side:'player',name:'主角',hp:{current:100,maximum:100},mp:{current:50,maximum:50},charge:{gauge:100,delay:0,recovery:0}},
+        {id:'e1',side:'enemy',name:'怪',hp:{current:100,maximum:100},mp:{current:0,maximum:0}}]})};
+  const view=new BattleMenuView({root,manifest,battle,getCursorHeight:()=>40,prefetchCommand:cmd=>prefetched.push(cmd)});
+  try{
+    view.update(battle.presentationSnapshot());
+    view.setStage('wheel');view.syncWheel();
+    view.wheelButtons[0].focus();view.wheelButtons[1].focus();
+    assert.deepEqual(prefetched,[]);
+    view.openSkills();view.selectListCategory(2);view.moveList(1);
+    assert.deepEqual(prefetched,[]);
+    view.selectEntry(1);
+    assert.deepEqual(prefetched,[{actor_id:'001',skill_id:'s2'}]);
+  }finally{view.dispose();globalThis.ResizeObserver=origRO;}
+});

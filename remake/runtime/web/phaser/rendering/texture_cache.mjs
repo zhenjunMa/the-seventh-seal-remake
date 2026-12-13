@@ -6,8 +6,8 @@ const cutKey=(left,top,width,height)=>`${left},${top},${width},${height}`;
 // ImageResources and BattleResources keep ownership of decoded pixels and hashes.
 // This cache only owns Phaser textures / frames referencing those same pixels.
 export class TextureCache {
-  constructor(scene,{idleFrames=120,budgetBytes=64*1024*1024,maxFrames=512}={}){
-    Object.assign(this,{scene,idleFrames,budgetBytes,maxFrames});this.sources=new WeakMap();this.entries=new Set();this.frame=0;
+  constructor(scene,{idleFrames=120,budgetBytes=64*1024*1024,atlasBudgetBytes=384*1024*1024,maxFrames=512}={}){
+    Object.assign(this,{scene,idleFrames,budgetBytes,atlasBudgetBytes,maxFrames});this.sources=new WeakMap();this.entries=new Set();this.frame=0;
     this.byTexture=new WeakMap();
     const gl=scene.game?.renderer?.gl;this.maxSize=Math.min(4096,gl?gl.getParameter(gl.MAX_TEXTURE_SIZE):2048);
     this.cuts=new WeakMap();this.cutOwners=new WeakMap();
@@ -108,12 +108,23 @@ export class TextureCache {
   }
   prune(){
     for(const entry of this.entries)if(entry.releaseBitmap&&entry.used!==this.frame)this.remove(entry);
-    // Atlas residency belongs to BattleResources. Dropping a texture merely
-    // because its animation changed pages would undo that cache under WebGL.
-    const unmanaged=[...this.entries].filter(entry=>bitmapResident(entry.source)===null).sort((a,b)=>a.used-b.used);
+    // Atlas bitmaps stay decoded in BattleResources; cap resident WebGL textures
+    // by LRU so long battles do not exhaust GPU VRAM on discrete/integrated GPUs.
+    const unmanaged=[],managed=[];
+    for(const entry of this.entries)(bitmapResident(entry.source)===null?unmanaged:managed).push(entry);
+    unmanaged.sort((a,b)=>a.used-b.used);
     let bytes=unmanaged.reduce((sum,entry)=>sum+entry.bytes,0);
     for(const entry of unmanaged)if(entry.used<this.frame&&(this.frame-entry.used>this.idleFrames||bytes>this.budgetBytes||entry.source.width===0)){
       this.remove(entry);bytes-=entry.bytes;
+    }
+    if(Number.isFinite(this.atlasBudgetBytes)){
+      managed.sort((a,b)=>a.used-b.used);
+      let atlasBytes=managed.reduce((sum,entry)=>sum+entry.bytes,0);
+      for(const entry of managed){
+        if(atlasBytes<=this.atlasBudgetBytes)break;
+        if(entry.used>=this.frame)continue;
+        this.remove(entry);atlasBytes-=entry.bytes;
+      }
     }
     for(const entry of this.entries)if(entry.frames.size>this.maxFrames)for(const [name,used]of entry.frames){
       if(entry.frames.size<=this.maxFrames)break;

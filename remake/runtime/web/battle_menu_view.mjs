@@ -55,7 +55,6 @@ export class BattleMenuView{
       const b=this.button('battle-wheel-hit',()=>this.activateWheel(i));b.dataset.slot=String(i);this.place(b,490+rect.left,340+rect.top,rect.right-rect.left+1,rect.bottom-rect.top+1);
       b.onfocus=()=>{
         this.focusIndex=i;this.remember();this.syncInfo();
-        if(this.stage==='wheel')this.prefetchFocusedSkill(this.commandSlots?.[i]?.skill);
       };
       this.frame.append(b);return b;
     });
@@ -75,7 +74,6 @@ export class BattleMenuView{
       const b=this.button('battle-list-hit',()=>this.selectEntry(this.listOffset+i));
       b.onfocus=()=>{
         this.listIndex=this.listOffset+i;this.remember();this.syncInfo();
-        if(this.stage==='skills')this.prefetchFocusedSkill(this.entries?.[this.listIndex]?.skill);
       };
       this.frame.append(b);return b;
     });
@@ -232,10 +230,7 @@ export class BattleMenuView{
     this.syncInfo();
     const button=this.listButtons[this.listIndex-this.listOffset];
     if(this.entries?.length){
-      const alreadyFocused=button&&this.doc.activeElement===button;
       button?.focus({preventScroll:true});
-      // Scrolling can assign a new skill to the same focused button.
-      if(alreadyFocused&&this.stage==='skills')this.prefetchFocusedSkill(this.entries[this.listIndex]?.skill);
     }else{
       this.categoryButtons[this.stage][this.listCategory()].focus({preventScroll:true});
     }
@@ -289,11 +284,6 @@ export class BattleMenuView{
   }
   moveList(amount){if(!this.entries?.length)return;const before=this.listIndex;this.listIndex=Math.max(0,Math.min(this.entries.length-1,this.listIndex+amount));if(before===this.listIndex)return;this.listOffset=Math.max(0,Math.min(this.listOffset,this.listIndex));if(this.listIndex>=this.listOffset+6)this.listOffset=this.listIndex-5;this.syncList();this.remember();this.focusListEntry();this.cue('menuSelect');}
   selectEntry(index){const entry=this.entries?.[index];if(!entry?.available||!this.available()){this.reject(this.stage==='skills'&&this.battle.skillUnavailableReason?.(entry?.id)||'此项当前无法使用。');return;}this.listIndex=index;this.remember();if(this.stage==='skills')this.chooseSkill(entry.skill,'skills');else{this.prefetchCommand({actor_id:this.snapshot.player_id,item_id:entry.item.id});this.draft={kind:'item',instanceId:entry.id,actorId:this.snapshot.player_id,name:entry.name};this.openTarget('items');}}
-  prefetchFocusedSkill(skill){
-    if(skill&&this.available()&&this.battle.canChoose(skill.id)){
-      this.prefetchCommand({actor_id:this.snapshot.player_id,skill_id:skill.id});
-    }
-  }
   chooseSkill(skill,from){this.prefetchCommand({actor_id:this.snapshot.player_id,skill_id:skill.id});this.draft={kind:'skill',skillId:skill.id,actorId:this.snapshot.player_id,name:skill.name};this.openTarget(from);}
   targetActors(){if(this.draft?.kind==='item'&&this.battle.itemTargetIds){const ids=this.battle.itemTargetIds(this.draft.instanceId);return this.snapshot.actors.filter(a=>ids.includes(a.id));}if(this.draft?.kind==='skill'&&this.battle.targetIdsForSkill){const ids=this.battle.targetIdsForSkill(this.draft.skillId);return this.snapshot.actors.filter(a=>ids.includes(a.id));}const side=this.draft?.kind==='item'?'player':'enemy';return this.snapshot.actors.filter(a=>a.side===side&&a.hp.current>0&&!a.escaped&&a.state_raw!==11);}
   targetPreview(){

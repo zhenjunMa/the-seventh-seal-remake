@@ -645,14 +645,14 @@ export class BattleView {
     previous?.release();this.images=new Map(this.entryLease.images);this.entryImageCount=this.entryLease.images.size;
   }
 
-  async _loadAssets(assets,label,{onProgress=()=>{},isCurrent=()=>true,signal,prefetchedResources}={}){
+  async _loadAssets(assets,label,{onProgress=()=>{},isCurrent=()=>true,signal,prefetchedResources,concurrency}={}){
     signal?.throwIfAborted();
     const scope=this.resourcePool?.createScope(label);let closed=false;
     const lease={images:null,release:()=>{if(closed)return;closed=true;scope?.release();this.resourceScopes.delete(lease);}};
     this.resourceScopes.add(lease);
     signal?.addEventListener('abort',lease.release,{once:true});
     try{
-      lease.images=scope?await scope.prepare(assets,{...prefetchedResources,onProgress,isCurrent}):await this._prepareImages(assets,null,onProgress,()=>!closed&&isCurrent());
+      lease.images=scope?await scope.prepare(assets,{...prefetchedResources,onProgress,isCurrent,concurrency}):await this._prepareImages(assets,null,onProgress,()=>!closed&&isCurrent());
       if(closed||!isCurrent())throw abortError();
       for(const [path,image]of lease.images)this.images.set(path,image);
       return lease;
@@ -685,7 +685,7 @@ export class BattleView {
     const signal=this.resourceController?.signal;
     const lease=await this._loadAssets(this.actionAssets(result),'battle-action',{signal});
     try{
-      await this.onResourcesPrepared?.(lease.images,signal);
+      await this.onResourcesPrepared?.(lease.images,signal,{urgent:true});
       signal?.throwIfAborted();
       if(queued&&this.queuedPrefetches.get(key)===queued){
         this.queuedPrefetches.delete(key);
@@ -746,10 +746,10 @@ export class BattleView {
       await Promise.resolve();
       signal.throwIfAborted();
       const paths=command.item_id!==undefined?plan.item(command.actor_id,command.item_id):plan.skill(command.actor_id,command.skill_id);
-      const lease=await this._loadAssets(plan.assets(paths),'battle-lookahead',{signal});
+      const lease=await this._loadAssets(plan.assets(paths),'battle-lookahead',{signal,concurrency:2});
       if(signal.aborted){lease.release();return;}
       prefetch.lease=lease;
-      await this.onResourcesPrepared?.(lease.images,signal);
+      await this.onResourcesPrepared?.(lease.images,signal,{maxPerFrame:1});
     }catch(error){
       if(signal.aborted)return;
       if(this.commandPrefetch===prefetch)this.commandPrefetch=null;
