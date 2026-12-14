@@ -50,7 +50,11 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
   function sheetAction(index=state.view.action) { return role().actions.find(action=>action.index===index); }
   function buildHud({resourcesOnly=false,actors=null}={}) {
     const snapshot=resourcesOnly?state.world.value:state.world.snapshot();
-    if(!resourcesOnly)state.questProgress=state.storyRepository?.journal(snapshot)??[];
+    if(!resourcesOnly){
+      state.questProgress=state.storyRepository?.journal(snapshot)??[];
+      state.questGuideRevision=snapshot.revision;
+      actions.syncQuestGuide?.();
+    }
     let effective=[];state.battleUnavailable='';
     if(state.partyCombat)try{effective=actors??createPartyActors(snapshot,state.partyCombat,{},state.itemData);if(!effective.some(a=>a.side==='player'&&a.hp.current>0))state.battleUnavailable='队伍已经倒下，请载入进度。';}catch(error){state.battleUnavailable=error.message;}
     $('battleOpen').disabled=true;$('battleOpen').title='请在野外行走遇敌。';
@@ -396,6 +400,7 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
     const rect=$('screen').getBoundingClientRect();
     state.cssWidth=rect.width;state.cssHeight=rect.height;
     state.engine?.resize();
+    state.questGuideView?.updateLayout();
   }
   function npcAvailable(npc) {
     return mapNpcVisible(npc,state.scenes.current.data,state.world.value);
@@ -706,7 +711,11 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
         if(encounterAdvanced&&!encounter)state.world.setEncounterState(encounterState);
         const reached=movement.at(moved.x,moved.y),exit=enteredExit(reached);
         if(!exit&&!moved.moved)visitStoryTrigger(reached);
-        if(storyFlagsChanged)state.questProgress=state.storyRepository?.journal(state.world.value)??[];
+        if(storyFlagsChanged){
+          state.questProgress=state.storyRepository?.journal(state.world.value)??[];
+          state.questGuideRevision=state.world.value.revision;
+          actions.syncQuestGuide?.();
+        }
         if(pendingStory)actions.runChapter({mapId:at.map_id,triggerId:pendingStory.id});
         if(exit){
           const tag=`${at.map_id}:${exit.id}`;

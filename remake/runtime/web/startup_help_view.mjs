@@ -1,5 +1,6 @@
 import {drawImageRegion} from './core/resources/image_regions.mjs';
 import {hdImagesEnabled,hdImagesPreference} from './core/resources/hd_images.mjs';
+import {questGuidePreference} from './core/ui/quest_guide.mjs';
 import {dialoguePages,DialoguePlayback} from './core/ui/dialogue.mjs';
 
 export const helpSections=['重制说明','游戏操作','游戏设置'];
@@ -163,7 +164,7 @@ function formatShortSavePath(fullPath){
 }
 
 export class StartupHelpView {
-  constructor({$,loadText,onChangeHd,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation}){
+  constructor({$,loadText,onChangeHd,onChangeQuestGuide,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation}){
     this.root=$('startupHelp');
     this.root.style.height=`${boardHeight}px`;
     this.pages=[$('startupRemake'),$('startupControls'),$('startupSettings')];
@@ -171,11 +172,14 @@ export class StartupHelpView {
     this.hdButton=$('startupHelpHd');
     this.hdMark=$('startupHelpHdMark');
     this.hdState=$('startupHelpHdState');
+    this.questGuideButton=$('startupHelpQuestGuide');
+    this.questGuideMark=$('startupHelpQuestGuideMark');
+    this.questGuideState=$('startupHelpQuestGuideState');
     this.saveDirButton=$('startupHelpSaveDir');
     this.saveDirValue=$('startupHelpSaveDirValue');
     this.notes=new RemakeNotesPager(this.pages[0]);this.visiblePage=null;
     this.settingsActive=false;this.settingIndex=0;
-    this.loadText=loadText;this.onChangeHd=onChangeHd;
+    this.loadText=loadText;this.onChangeHd=onChangeHd;this.onChangeQuestGuide=onChangeQuestGuide;
     this.getSaveLocation=getSaveLocation;
     this.onChooseSaveLocation=onChooseSaveLocation;
     this.onResetSaveLocation=onResetSaveLocation;
@@ -184,6 +188,7 @@ export class StartupHelpView {
       row.onclick=()=>{
         this.enterSettings(index);
         if(index===0)this.onChangeHd(!hdImagesPreference());
+        else if(index===1)this.onChangeQuestGuide?.(!questGuidePreference());
         else this.onChooseSaveLocation?.();
       };
       row.onpointerenter=()=>{
@@ -225,7 +230,9 @@ export class StartupHelpView {
   // 空格先用于翻阅重制说明；已到最后一页时返回 false，由主菜单关闭面板。
   advanceNotes(){return this.visiblePage===0&&this.notes.advance();}
   activeSettingButton(){
-    return this.settingIndex===0?this.hdButton:this.saveDirButton;
+    if(this.settingIndex===0)return this.hdButton;
+    if(this.settingIndex===1)return this.questGuideButton;
+    return this.saveDirButton;
   }
   syncSettingsSelection(moveFocus=false){
     this.settingRows.forEach((row,index)=>{
@@ -281,6 +288,12 @@ export class StartupHelpView {
       if(key===' '){this.onChangeHd(!hdImagesPreference());return 'confirm';}
       return false;
     }
+    if(this.settingIndex===1){
+      if(key==='ArrowLeft'){this.onChangeQuestGuide?.(false);return 'move';}
+      if(key==='ArrowRight'){this.onChangeQuestGuide?.(true);return 'move';}
+      if(key===' '){this.onChangeQuestGuide?.(!questGuidePreference());return 'confirm';}
+      return false;
+    }
     if(key===' '){
       this.onChooseSaveLocation?.();
       return 'confirm';
@@ -295,21 +308,23 @@ export class StartupHelpView {
     }
     return false;
   }
-  refreshSettings(){
-    if(!this.resources||this.pages[settingsIndex].hidden)return;
-    const enabled=hdImagesPreference();
-    this.hdButton.setAttribute('aria-checked',String(enabled));
-    const text=enabled?'开':'关';
-    paintInk(this.hdState,text,this.textRenderer,this.bodyInk);
+  paintSwitch(button,markCanvas,stateNode,enabled){
+    button.setAttribute('aria-checked',String(enabled));
+    paintInk(stateNode,enabled?'开':'关',this.textRenderer,this.bodyInk);
     if(enabled){
       const mark=this.resources.hdMark,scale=mark.pixelScale??1;
       const size=mark.height,width=size-2;
-      this.hdMark.width=this.hdMark.height=size*scale;
-      const context=this.hdMark.getContext('2d');
+      markCanvas.width=markCanvas.height=size*scale;
+      const context=markCanvas.getContext('2d');
       context.imageSmoothingEnabled=false;
       // 原素材右侧还有文字，只取左边的红色对勾。
       drawImageRegion(context,mark,0,0,width,size,2*scale,0,width*scale,size*scale);
     }
+  }
+  refreshSettings(){
+    if(!this.resources||this.pages[settingsIndex].hidden)return;
+    this.paintSwitch(this.hdButton,this.hdMark,this.hdState,hdImagesPreference());
+    if(this.questGuideButton)this.paintSwitch(this.questGuideButton,this.questGuideMark,this.questGuideState,questGuidePreference());
     const location=this.getSaveLocation?.();
     const isDefault=!location||location.is_default;
     if(isDefault){

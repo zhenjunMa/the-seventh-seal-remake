@@ -31,6 +31,7 @@ import {createSaveStorage} from "../core/world/save_storage.mjs";
 import {SaveMenuView} from "../save_menu_view.mjs";
 import {imageDescriptor,loadImageCatalog} from '../core/resources/image_catalog.mjs';
 import {configureHdImages,hdImagesPreference} from '../core/resources/hd_images.mjs';
+import {QuestGuideView} from '../quest_guide_view.mjs';
 
 function loadConfiguration(catalog,manifests,signal){
   return new Promise((resolve,reject)=>{
@@ -65,6 +66,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
   async function boot(startEngine,signal){
     actions.busy('boot');
     configureHdImages(hdImagesPreference());
+    state.questGuideView=new QuestGuideView({root:$('questGuide'),screen:$('screen')});
     state.saveStorage=createSaveStorage();
     const startupMedia=await actions.json('data/startup_media.json');
     signal.throwIfAborted();
@@ -84,6 +86,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
       loadHelpResources:async()=>{await pictures;await loadFullCatalog();return loadStartupHelpResources(actions.json,actions.image);},
       loadHelpText:async()=>loadStartupHelpText(actions.json,await fontReady),
       onChangeHd:enabled=>actions.guarded(()=>actions.setHdPreference(enabled))(),
+      onChangeQuestGuide:enabled=>actions.guarded(()=>actions.setQuestGuidePreference(enabled))(),
       getSaveLocation:()=>state.saveLocation??null,
       onChooseSaveLocation:actions.guarded(()=>actions.chooseSaveLocation()),
       onResetSaveLocation:actions.guarded(()=>actions.resetSaveLocation()),

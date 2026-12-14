@@ -5,24 +5,70 @@
     {
       "id": "fire-valley-departure",
       "name": "离开火之谷的准备",
+      "category": "main",
+      "order": 10,
       "maps": ["M17020", "M17029", "M17026", "M17010"],
       "stages": [
         {
           "id": "ready",
           "status": "completed",
           "text": "凯已经加入队伍，出发所需的装备已经领取。",
-          "when": {"all": [{"party_member": "002"}, {"flag": {"index": 51, "bit": 1, "value": true}}, {"flag": {"index": 48, "bit": 1, "value": true}}]}
+          "when": {"all": [{"flag": {"index": 51, "bit": 1, "value": true}}, {"flag": {"index": 48, "bit": 1, "value": true}}]}
         },
         {
           "id": "equipment",
           "status": "active",
           "text": "回英格妮住处领取装备。",
+          "summary": "回英格妮住处领取装备",
           "when": {"all": [{"party_member": "002"}, {"flag": {"index": 51, "bit": 1, "value": true}}]}
         },
         {
           "id": "invite-kai",
           "status": "active",
           "text": "到火妖精王厅邀请凯同行。",
+          "summary": "到火妖精王厅邀请凯同行",
+          "when": {"all": []}
+        }
+      ]
+    },
+    {
+      "id": "fire-valley-ahbao",
+      "name": "寻找阿宝",
+      "category": "side",
+      "order": 5,
+      "maps": ["M17028", "M17024"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已向烈南回报阿宝的下落。",
+          "when": {"flag": {"index": 50, "bit": 3, "value": true}}
+        },
+        {
+          "id": "missed",
+          "status": "hidden",
+          "text": "",
+          "when": {"flag": {"index": 10, "bit": 5, "value": true}}
+        },
+        {
+          "id": "report-to-lienan",
+          "status": "active",
+          "text": "已在地心找到阿宝，回火之谷烈南居所向烈南回报。",
+          "summary": "回火之谷烈南居所向烈南回报",
+          "when": {"all": [{"flag": {"index": 50, "bit": 2, "value": true}}, {"flag": {"index": 43, "bit": 1, "value": true}}]}
+        },
+        {
+          "id": "find-ahbao",
+          "status": "active",
+          "text": "烈南拜托你去火之谷地心叫徒弟阿宝回来。",
+          "summary": "前往火之谷地心寻找阿宝",
+          "when": {"flag": {"index": 50, "bit": 2, "value": true}}
+        },
+        {
+          "id": "available",
+          "status": "available",
+          "text": "火之谷的烈南似乎有事相求，前往烈南居所找他。",
+          "summary": "前往火之谷烈南居所找烈南",
           "when": {"all": []}
         }
       ]

@@ -64,6 +64,7 @@
   border-color:rgb(116,106,62);
 }
 #startupHelpHd,
+#startupHelpQuestGuide,
 #startupHelpSaveDir {
   display:flex;
   align-items:center;
@@ -76,6 +77,7 @@
   cursor:pointer;
 }
 #startupHelpHd:focus-visible,
+#startupHelpQuestGuide:focus-visible,
 #startupHelpSaveDir:focus-visible { outline:none; }
 #startupHelpSaveDir {
   max-width:210px;
@@ -99,8 +101,10 @@
   flex:none;
   border:2px solid #8b6039;
 }
-#startupHelpHd[aria-checked="true"] .startup-help-hd-mark { background:#9c71353d; }
-#startupHelpHdMark {
+#startupHelpHd[aria-checked="true"] .startup-help-hd-mark,
+#startupHelpQuestGuide[aria-checked="true"] .startup-help-hd-mark { background:#9c71353d; }
+#startupHelpHdMark,
+#startupHelpQuestGuideMark {
   display:none;
   position:absolute;
   left:50%;
@@ -110,5 +114,6 @@
   transform:translate(-50%,-50%);
   image-rendering:pixelated;
 }
-#startupHelpHd[aria-checked="true"] #startupHelpHdMark { display:block; }
+#startupHelpHd[aria-checked="true"] #startupHelpHdMark,
+#startupHelpQuestGuide[aria-checked="true"] #startupHelpQuestGuideMark { display:block; }
 .startup-help-ink { display:block;pointer-events:none; }

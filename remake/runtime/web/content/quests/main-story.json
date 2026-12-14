@@ -1,0 +1,195 @@
+{
+  "schema": "seventh-seal-quests",
+  "version": 1,
+  "quests": [
+    {
+      "id": "main-story-progression",
+      "name": "主线旅程",
+      "category": "main",
+      "order": 15,
+      "maps": [
+        "M17010",
+        "M17030-1",
+        "M71014",
+        "M01060",
+        "M01040",
+        "M01022",
+        "M70010",
+        "M03060",
+        "M03023",
+        "M29011",
+        "M72010-0-A",
+        "M72050-1",
+        "M72061",
+        "M17023"
+      ],
+      "stages": [
+        {
+          "id": "ending-complete",
+          "status": "completed",
+          "text": "旅程已结束。",
+          "when": {"flag": {"index": 1999, "bit": 1, "value": true}}
+        },
+        {
+          "id": "finale-altar",
+          "status": "active",
+          "text": "前往火之谷祭坛。",
+          "summary": "前往火之谷祭坛",
+          "when": {"all": [{"flag": {"index": 10, "bit": 5, "value": true}}, {"flag": {"index": 23, "bit": 1, "value": true}}]}
+        },
+        {
+          "id": "finale-return",
+          "status": "active",
+          "text": "前往火之谷王厅与祭坛。",
+          "summary": "前往火之谷王厅与祭坛",
+          "when": {"flag": {"index": 10, "bit": 5, "value": true}}
+        },
+        {
+          "id": "during-wind-region",
+          "status": "hidden",
+          "text": "",
+          "when": {"flag": {"index": 465, "bit": 1, "value": true}}
+        },
+        {
+          "id": "fairy-temple",
+          "status": "active",
+          "text": "深入妖精神殿。",
+          "summary": "深入妖精神殿",
+          "when": {"flag": {"index": 615, "bit": 1, "value": true}}
+        },
+        {
+          "id": "fairy-forest",
+          "status": "active",
+          "text": "在妖精森林开启六处机关。",
+          "summary": "在妖精森林开启六处机关",
+          "when": {"all": [{"flag": {"index": 456, "bit": 1, "value": true}}, {"party_member": "006"}]}
+        },
+        {
+          "id": "floating-city-departure",
+          "status": "active",
+          "text": "前往飘城空塔乘飞船出发。",
+          "summary": "前往飘城空塔乘飞船出发",
+          "when": {"any": [{"flag": {"index": 456, "bit": 1, "value": true}}, {"flag": {"index": 40, "bit": 25, "value": true}}]}
+        },
+        {
+          "id": "ember-city-boarding",
+          "status": "active",
+          "text": "前往炎城空塔搭乘飞船前往飘城。",
+          "summary": "前往炎城空塔搭乘飞船前往飘城",
+          "when": {"flag": {"index": 384, "bit": 1, "value": true}}
+        },
+        {
+          "id": "ember-city-pursuit",
+          "status": "active",
+          "text": "在炎城街道与白木森林继续追查。",
+          "summary": "在炎城街道与白木森林继续追查",
+          "when": {"flag": {"index": 384, "bit": 2, "value": true}}
+        },
+        {
+          "id": "return-ember-city",
+          "status": "active",
+          "text": "从火之谷返回炎城。",
+          "summary": "从火之谷返回炎城",
+          "when": {"flag": {"index": 471, "bit": 1, "value": true}}
+        },
+        {
+          "id": "fire-valley-elder",
+          "status": "active",
+          "text": "前往火之谷祭坛与长老对话。",
+          "summary": "前往火之谷祭坛与长老对话",
+          "when": {"flag": {"index": 10, "bit": 2, "value": true}}
+        },
+        {
+          "id": "franco-rest",
+          "status": "active",
+          "text": "返回飘城佛兰珂房间休息。",
+          "summary": "返回飘城佛兰珂房间休息",
+          "when": {"flag": {"index": 428, "bit": 3, "value": true}}
+        },
+        {
+          "id": "franco-dream",
+          "status": "active",
+          "text": "探索地下设施最深处。",
+          "summary": "探索地下设施最深处",
+          "when": {"flag": {"index": 428, "bit": 2, "value": true}}
+        },
+        {
+          "id": "franco-library",
+          "status": "active",
+          "text": "前往飘城图书馆底层查阅古籍。",
+          "summary": "前往飘城图书馆底层查阅古籍",
+          "when": {"flag": {"index": 421, "bit": 1, "value": true}}
+        },
+        {
+          "id": "franco-palace",
+          "status": "active",
+          "text": "前往飘城法王城接取委托。",
+          "summary": "前往飘城法王城接取委托",
+          "when": {"flag": {"index": 426, "bit": 1, "value": true}}
+        },
+        {
+          "id": "ember-city-detective",
+          "status": "active",
+          "text": "回炎城找侦探戴丽尔。",
+          "summary": "回炎城找侦探戴丽尔",
+          "when": {"flag": {"index": 107, "bit": 1, "value": true}}
+        },
+        {
+          "id": "white-forest-seal-sword",
+          "status": "active",
+          "text": "带法雷斯剑前往白木森林深处。",
+          "summary": "带法雷斯剑前往白木森林深处",
+          "when": {"all": [{"flag": {"index": 26, "bit": 2, "value": true}}, {"item": 298}]}
+        },
+        {
+          "id": "white-forest-forge-sword",
+          "status": "active",
+          "text": "回炎城锻材店合成法雷斯剑。",
+          "summary": "回炎城锻材店合成法雷斯剑",
+          "when": {"all": [{"flag": {"index": 26, "bit": 2, "value": true}}, {"item": 295}, {"item": 296}, {"item": 297}]}
+        },
+        {
+          "id": "white-forest-artifacts",
+          "status": "active",
+          "text": "前往白木森林深处收集三件神器。",
+          "summary": "前往白木森林深处收集三件神器",
+          "when": {"flag": {"index": 26, "bit": 2, "value": true}}
+        },
+        {
+          "id": "tabas-second-visit",
+          "status": "active",
+          "text": "再访炎城塔巴斯家向塔巴斯打听线索。",
+          "summary": "再访炎城塔巴斯家向塔巴斯打听线索",
+          "when": {"flag": {"index": 26, "bit": 1, "value": true}}
+        },
+        {
+          "id": "tabas-first-visit",
+          "status": "active",
+          "text": "回炎城前往塔巴斯家。",
+          "summary": "回炎城前往塔巴斯家",
+          "when": {"flag": {"index": 16, "bit": 1, "value": true}}
+        },
+        {
+          "id": "ember-city-white-forest",
+          "status": "active",
+          "text": "在炎城打听消息后前往白木森林。",
+          "summary": "在炎城打听消息后前往白木森林",
+          "when": {"all": [{"flag": {"index": 48, "bit": 1, "value": true}}, {"flag": {"index": 51, "bit": 1, "value": true}}, {"world_map_unlocked": {"area": 0, "index": 0}}]}
+        },
+        {
+          "id": "leave-fire-valley",
+          "status": "active",
+          "text": "离开火之谷，经翠碧湖前往炎城。",
+          "summary": "离开火之谷，经翠碧湖前往炎城",
+          "when": {"all": [{"flag": {"index": 48, "bit": 1, "value": true}}, {"flag": {"index": 51, "bit": 1, "value": true}}]}
+        },
+        {
+          "id": "pre-departure",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    }
+  ]
+}

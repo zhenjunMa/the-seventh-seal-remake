@@ -5,6 +5,7 @@ import {loadRuntimeConfiguration, createRuntimeConfigurationSession} from "../co
 import {attachSavePreview} from "../core/world/save_preview.mjs";
 import {MANUAL_SAVE_SLOTS,normalizeSaveSlot,saveSlotLabel} from "../core/world/save_slots.mjs";
 import {captureMapNpcState} from '../core/exploration/map_npc_state.mjs';
+import {questGuidePreference,questGuideVisibleInPhase} from '../core/ui/quest_guide.mjs';
 
 export function createServicesController({state, actions, $, canvas, focusTarget=canvas, now=()=>performance.now()}) {
   let configurationReady, saveListPending;
@@ -67,6 +68,22 @@ export function createServicesController({state, actions, $, canvas, focusTarget
     return (await configurationReady).menu();
   }
   function image(path, scope = 'shared', options) { return state.resources.load(path, scope, options); }
+  function syncQuestGuide({force=false}={}) {
+    const view=state.questGuideView;
+    if(!view)return;
+    const enabled=questGuidePreference();
+    const phase=state.scenes?.phase??null;
+    const visible=enabled&&questGuideVisibleInPhase(phase,{
+      hasScene:Boolean(state.scenes?.current),
+      originPhase:state.saveMenuContext?.originPhase??null,
+    });
+    if(state.world?.value&&state.storyRepository&&(force||state.questGuideRevision!==state.world.value.revision)){
+      state.questProgress=state.storyRepository.journal(state.world.value);
+      state.questGuideRevision=state.world.value.revision;
+    }
+    if(visible)view.render(state.questProgress);
+    view.setVisible(visible);
+  }
   function busy(phase) {
     // Save menus and I/O inherit the previous phase's timing policy.
     if(!['save-menu','save-io'].includes(phase))playTimeEnabled=!untimedPhases.includes(phase);
@@ -91,6 +108,7 @@ export function createServicesController({state, actions, $, canvas, focusTarget
       const poolId=encounters?.global_pool_map_id===undefined?location.map_id:encounters.global_pool_map_id,pool=maps[poolId];
       void actions.warmBattleEntry?.({pool:map?.frequency&&pool?.members.length?pool:null,poolId});
     }
+    syncQuestGuide();
   }
   function download(value,filename){const url=URL.createObjectURL(value instanceof Blob?value:new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   function exportRuntimeLog(){
@@ -229,5 +247,5 @@ export function createServicesController({state, actions, $, canvas, focusTarget
   function releaseInput(){
     state.keys.clear();actions.releaseDialogueKeys?.();actions.battleKeyUp?.(' ');
   }
-  return {status, log, json, initializeRuntimeConfiguration, readConfiguredData, readMenuConfiguration, image, busy, download, exportRuntimeLog, guarded, saveEnvelope, withSaveOperation,saveProgress,loadProgress,refreshSaveSlots,refreshSaveLocation,chooseSaveLocation,resetSaveLocation,saveEntries,option,updateInterface,releaseInput,currentPlayTime,resetPlayTime,setPlayTimeHidden};
+  return {status, log, json, initializeRuntimeConfiguration, readConfiguredData, readMenuConfiguration, image, busy, syncQuestGuide, download, exportRuntimeLog, guarded, saveEnvelope, withSaveOperation,saveProgress,loadProgress,refreshSaveSlots,refreshSaveLocation,chooseSaveLocation,resetSaveLocation,saveEntries,option,updateInterface,releaseInput,currentPlayTime,resetPlayTime,setPlayTimeHidden};
 }

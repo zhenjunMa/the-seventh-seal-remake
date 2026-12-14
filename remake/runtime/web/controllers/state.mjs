@@ -36,6 +36,8 @@ export function createRuntimeState($) {
     chapterResources: null,
     storyRepository: null,
     questProgress: [],
+    questGuideView: null,
+    questGuideRevision: null,
     mapShadows: null,
     mapEffects: null,
     chapterStory: null,

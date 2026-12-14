@@ -1,0 +1,414 @@
+{
+  "schema": "seventh-seal-quests",
+  "version": 1,
+  "quests": [
+    {
+      "id": "fire-valley-lienan-aid",
+      "name": "烈南援攻",
+      "category": "side",
+      "order": 8,
+      "maps": ["M17028"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已习得烈南援攻。",
+          "when": {"flag": {"index": 50, "bit": 4, "value": true}}
+        },
+        {
+          "id": "missed",
+          "status": "hidden",
+          "text": "",
+          "when": {"flag": {"index": 10, "bit": 5, "value": true}}
+        },
+        {
+          "id": "available",
+          "status": "available",
+          "text": "前往火之谷烈南居所找烈南。",
+          "summary": "前往火之谷烈南居所找烈南",
+          "when": {"all": [{"flag": {"index": 50, "bit": 3, "value": true}}, {"flag": {"index": 10, "bit": 2, "value": true}}]}
+        },
+        {
+          "id": "unavailable",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    },
+    {
+      "id": "ember-forge-material",
+      "name": "锻材店老板的委托",
+      "category": "side",
+      "order": 12,
+      "maps": ["M01051", "M70010"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已将血花镧交还炎城锻材店老板。",
+          "when": {"flag": {"index": 31, "bit": 2, "value": true}}
+        },
+        {
+          "id": "missed",
+          "status": "hidden",
+          "text": "",
+          "when": {"flag": {"index": 10, "bit": 2, "value": true}}
+        },
+        {
+          "id": "return-material",
+          "status": "active",
+          "text": "已寻回血花镧，回炎城锻材店交给老板。",
+          "summary": "将血花镧交还炎城锻材店老板",
+          "when": {"all": [{"flag": {"index": 31, "bit": 1, "value": true}}, {"item": 349}]}
+        },
+        {
+          "id": "find-material",
+          "status": "active",
+          "text": "前往白木森林帮炎城锻材店老板寻回血花镧。",
+          "summary": "前往白木森林寻找血花镧",
+          "when": {"flag": {"index": 31, "bit": 1, "value": true}}
+        },
+        {
+          "id": "available",
+          "status": "available",
+          "text": "前往炎城锻材店找老板。",
+          "summary": "前往炎城锻材店找老板",
+          "when": {"world_map_unlocked": {"area": 0, "index": 0}}
+        },
+        {
+          "id": "unavailable",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    },
+    {
+      "id": "ember-lost-armband",
+      "name": "遗失的臂环",
+      "category": "side",
+      "order": 14,
+      "maps": ["M01050"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已将臂环交还炎城锻材店外学徒。",
+          "when": {"flag": {"index": 5, "bit": 3, "value": true}}
+        },
+        {
+          "id": "missed",
+          "status": "hidden",
+          "text": "",
+          "when": {"flag": {"index": 10, "bit": 2, "value": true}}
+        },
+        {
+          "id": "return-armband",
+          "status": "active",
+          "text": "已找回臂环，交给炎城锻材店外学徒。",
+          "summary": "将臂环交还炎城锻材店外学徒",
+          "when": {"all": [{"flag": {"index": 5, "bit": 1, "value": true}}, {"item": 299}]}
+        },
+        {
+          "id": "find-armband",
+          "status": "active",
+          "text": "前往里白木森林寻找学徒遗失的臂环。",
+          "summary": "前往里白木森林寻找遗失的臂环",
+          "when": {"flag": {"index": 5, "bit": 1, "value": true}}
+        },
+        {
+          "id": "available",
+          "status": "available",
+          "text": "前往炎城锻材店外找学徒。",
+          "summary": "前往炎城锻材店外找学徒",
+          "when": {"flag": {"index": 31, "bit": 2, "value": true}}
+        },
+        {
+          "id": "unavailable",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    },
+    {
+      "id": "ember-hide-and-seek",
+      "name": "炎城捉迷藏",
+      "category": "side",
+      "order": 16,
+      "maps": ["M01040", "M71013"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已帮炎城的小女孩完成捉迷藏。",
+          "when": {"flag": {"index": 4, "bit": 9, "value": true}}
+        },
+        {
+          "id": "missed",
+          "status": "hidden",
+          "text": "",
+          "when": {"flag": {"index": 10, "bit": 2, "value": true}}
+        },
+        {
+          "id": "round2-report",
+          "status": "active",
+          "text": "已找到全部躲藏的孩子，回炎城街道向小女孩回报。",
+          "summary": "回炎城街道向小女孩回报",
+          "when": {"all": [{"flag": {"index": 4, "bit": 5, "value": true}}, {"flag": {"index": 4, "bit": 6, "value": true}}, {"flag": {"index": 4, "bit": 7, "value": true}}, {"flag": {"index": 4, "bit": 8, "value": true}}]}
+        },
+        {
+          "id": "round2-search",
+          "status": "active",
+          "text": "在炎城周围找出再次躲藏的三个孩子。",
+          "summary": "在炎城周围找出躲藏的三个孩子",
+          "when": {"flag": {"index": 4, "bit": 5, "value": true}}
+        },
+        {
+          "id": "round2-available",
+          "status": "available",
+          "text": "在炎城街道再找小女孩玩捉迷藏。",
+          "summary": "在炎城街道找小女孩再玩捉迷藏",
+          "when": {"all": [{"flag": {"index": 4, "bit": 4, "value": true}}, {"flag": {"index": 31, "bit": 2, "value": true}}]}
+        },
+        {
+          "id": "round1-available",
+          "status": "available",
+          "text": "在炎城街道找小女孩玩捉迷藏。",
+          "summary": "在炎城街道找小女孩玩捉迷藏",
+          "when": {"all": [{"world_map_unlocked": {"area": 0, "index": 0}}, {"not": {"flag": {"index": 4, "bit": 4, "value": true}}}]}
+        },
+        {
+          "id": "unavailable",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    },
+    {
+      "id": "ember-ram-materials",
+      "name": "拉姆的通道材料",
+      "category": "side",
+      "order": 18,
+      "maps": ["M01041"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已将三样材料交给拉姆。",
+          "when": {"flag": {"index": 33, "bit": 2, "value": true}}
+        },
+        {
+          "id": "missed",
+          "status": "hidden",
+          "text": "",
+          "when": {"flag": {"index": 10, "bit": 2, "value": true}}
+        },
+        {
+          "id": "deliver",
+          "status": "active",
+          "text": "已收齐引雷砂、角化石与水银，回炎城交给拉姆。",
+          "summary": "将引雷砂、角化石、硃砂水银交给拉姆",
+          "when": {"all": [{"flag": {"index": 33, "bit": 1, "value": true}}, {"item": 357}, {"item": 358}, {"item": 348}]}
+        },
+        {
+          "id": "collect",
+          "status": "active",
+          "text": "收集引雷砂、角化石、硃砂水银交给炎城拉姆。",
+          "summary": "收集引雷砂、角化石、硃砂水银交给拉姆",
+          "when": {"flag": {"index": 33, "bit": 1, "value": true}}
+        },
+        {
+          "id": "unavailable",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    },
+    {
+      "id": "ember-inn-theft",
+      "name": "宿屋失窃",
+      "category": "side",
+      "order": 19,
+      "maps": ["M01030"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已查明炎城失窃案真相。",
+          "when": {"flag": {"index": 386, "bit": 9, "value": true}}
+        },
+        {
+          "id": "investigate",
+          "status": "active",
+          "text": "帮炎城宿屋后院女孩追查失窃真凶。",
+          "summary": "帮炎城宿屋后院女孩追查失窃真凶",
+          "when": {"flag": {"index": 3, "bit": 2, "value": true}}
+        },
+        {
+          "id": "unavailable",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    },
+    {
+      "id": "floating-inn-puzzle",
+      "name": "飘城宿屋魔法阵",
+      "category": "side",
+      "order": 25,
+      "maps": ["M03012_1F"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已解开飘城宿屋的魔法石阵谜题。",
+          "when": {"item": 305}
+        },
+        {
+          "id": "solving",
+          "status": "active",
+          "text": "向飘城宿屋各层兄弟打听线索并解开魔法石阵。",
+          "summary": "在飘城宿屋解开魔法石阵谜题",
+          "when": {"flag": {"index": 410, "bit": 1, "value": true}}
+        },
+        {
+          "id": "available",
+          "status": "available",
+          "text": "前往飘城宿屋一楼找宿屋总管。",
+          "summary": "前往飘城宿屋一楼找宿屋总管",
+          "when": {"flag": {"index": 456, "bit": 1, "value": true}}
+        },
+        {
+          "id": "unavailable",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    },
+    {
+      "id": "seal-rofi-tablet",
+      "name": "罗菲的古文石板",
+      "category": "side",
+      "order": 31,
+      "maps": ["M03043-4"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已帮罗菲查明古文含义并取得日之石版。",
+          "when": {"any": [{"flag": {"index": 227, "bit": 1, "value": true}}, {"item": 293}]}
+        },
+        {
+          "id": "report",
+          "status": "active",
+          "text": "已查明古文含义，回飘城图书馆找罗菲回报。",
+          "summary": "回飘城图书馆找罗菲回报古文含义",
+          "when": {"flag": {"index": 434, "bit": 3, "value": true}}
+        },
+        {
+          "id": "research",
+          "status": "active",
+          "text": "带石板拓印纸查明古文含义后再找罗菲。",
+          "summary": "带石板拓印纸查明古文后回找罗菲",
+          "when": {"flag": {"index": 434, "bit": 2, "value": true}}
+        },
+        {
+          "id": "unavailable",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    },
+    {
+      "id": "seal-wind-harp",
+      "name": "小流风竖琴",
+      "category": "side",
+      "order": 32,
+      "maps": ["M03061", "M03065"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已用小流风竖琴换取风之石版。",
+          "when": {"any": [{"flag": {"index": 227, "bit": 1, "value": true}}, {"item": 290}]}
+        },
+        {
+          "id": "deliver-harp",
+          "status": "active",
+          "text": "已取得小流风竖琴，带回飘城交给风之石版持有者。",
+          "summary": "将小流风竖琴交给飘城石版持有者",
+          "when": {"all": [{"flag": {"index": 446, "bit": 2, "value": true}}, {"item": 390}]}
+        },
+        {
+          "id": "deliver-crystal",
+          "status": "active",
+          "text": "已取得琉璃水晶，回飘城交给音乐家换取小流风竖琴。",
+          "summary": "将琉璃水晶交给飘城音乐家",
+          "when": {"all": [{"flag": {"index": 446, "bit": 1, "value": true}}, {"item": 177}]}
+        },
+        {
+          "id": "find-crystal",
+          "status": "active",
+          "text": "寻找琉璃水晶交给飘城音乐家。",
+          "summary": "寻找琉璃水晶交给飘城音乐家",
+          "when": {"flag": {"index": 446, "bit": 1, "value": true}}
+        },
+        {
+          "id": "unavailable",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    },
+    {
+      "id": "seal-sido-antidote",
+      "name": "席多老伴的解药",
+      "category": "side",
+      "order": 33,
+      "maps": ["M29011", "M29014"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已将恍神解药交给席多。",
+          "when": {"any": [{"flag": {"index": 519, "bit": 3, "value": true}}, {"flag": {"index": 227, "bit": 1, "value": true}}]}
+        },
+        {
+          "id": "deliver-antidote",
+          "status": "active",
+          "text": "已取得恍神解药，回力城空塔交给席多。",
+          "summary": "将恍神解药交给力城空塔的席多",
+          "when": {"all": [{"flag": {"index": 519, "bit": 2, "value": true}}, {"item": 401}]}
+        },
+        {
+          "id": "collect-herbs",
+          "status": "active",
+          "text": "备齐药材与费用回力城宿屋找索罗医生配制解药。",
+          "summary": "备齐药材回力城宿屋找索罗医生配药",
+          "when": {"all": [{"flag": {"index": 519, "bit": 2, "value": true}}, {"flag": {"index": 521, "bit": 1, "value": true}}]}
+        },
+        {
+          "id": "ask-doctor",
+          "status": "active",
+          "text": "前往力城宿屋找索罗医生询问解药。",
+          "summary": "前往力城宿屋找索罗医生询问解药",
+          "when": {"flag": {"index": 519, "bit": 2, "value": true}}
+        },
+        {
+          "id": "unavailable",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    }
+  ]
+}

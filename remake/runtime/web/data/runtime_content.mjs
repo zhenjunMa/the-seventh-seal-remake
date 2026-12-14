@@ -7937,9 +7937,11 @@ export const definition = {
     "events": [],
     "quests": [
       "content/quests/fire-valley.json",
+      "content/quests/main-story.json",
       "content/quests/wind-region.json",
       "content/quests/guild.json",
-      "content/quests/seal-region.json"
+      "content/quests/seal-region.json",
+      "content/quests/side-quests.json"
     ]
   }
 };
@@ -19217,9 +19219,11 @@ export default {
     "events": [],
     "quests": [
       "content/quests/fire-valley.json",
+      "content/quests/main-story.json",
       "content/quests/wind-region.json",
       "content/quests/guild.json",
-      "content/quests/seal-region.json"
+      "content/quests/seal-region.json",
+      "content/quests/side-quests.json"
     ]
   }
 };

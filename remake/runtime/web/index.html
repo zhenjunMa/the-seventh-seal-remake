@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>第七封印 · 重制 1.0.0</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="native_casino_frame.css"><link rel="stylesheet" href="native_statue_view.css"><link rel="stylesheet" href="battle_shell.css"><link rel="stylesheet" href="operation_menu.css"><link rel="stylesheet" href="startup.css"><link rel="stylesheet" href="save_menu.css"><link rel="stylesheet" href="caption.css"><link rel="stylesheet" href="dialogue.css"><link rel="stylesheet" href="world_map.css"><link rel="stylesheet" href="native_service_view.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>第七封印 · 重制 1.0.0</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="native_casino_frame.css"><link rel="stylesheet" href="native_statue_view.css"><link rel="stylesheet" href="battle_shell.css"><link rel="stylesheet" href="operation_menu.css"><link rel="stylesheet" href="startup.css"><link rel="stylesheet" href="save_menu.css"><link rel="stylesheet" href="caption.css"><link rel="stylesheet" href="dialogue.css"><link rel="stylesheet" href="world_map.css"><link rel="stylesheet" href="native_service_view.css"><link rel="stylesheet" href="quest_guide.css"></head>
 <body>
   <header class="masthead"><div class="brand"><span class="seal">VII</span><div><h1>第七封印</h1><p>THE SEVENTH SEAL</p></div></div><span class="edition">重制版 <b>1.0.0</b></span></header>
   <main>
@@ -78,6 +78,10 @@
                   <button id="startupHelpHd" type="button" role="switch" aria-checked="false" aria-labelledby="startupHelpHdLabel"><span class="startup-help-hd-mark" aria-hidden="true"><canvas id="startupHelpHdMark" width="24" height="24"></canvas></span><span id="startupHelpHdState" aria-hidden="true">关</span></button>
                 </div>
                 <div class="startup-setting-row" data-setting="1">
+                  <span id="startupHelpQuestGuideLabel" data-help-ink="body">任务指引</span>
+                  <button id="startupHelpQuestGuide" type="button" role="switch" aria-checked="false" aria-labelledby="startupHelpQuestGuideLabel"><span class="startup-help-hd-mark" aria-hidden="true"><canvas id="startupHelpQuestGuideMark" width="24" height="24"></canvas></span><span id="startupHelpQuestGuideState" aria-hidden="true">关</span></button>
+                </div>
+                <div class="startup-setting-row" data-setting="2">
                   <span id="startupHelpSaveDirLabel" data-help-ink="body">存档位置</span>
                   <button id="startupHelpSaveDir" type="button" aria-labelledby="startupHelpSaveDirLabel"><span id="startupHelpSaveDirValue">选择</span></button>
                 </div>
@@ -93,6 +97,7 @@
         <div id="storyCaption" class="story-caption" role="dialog" aria-modal="true" aria-label="序章字幕" aria-describedby="captionText" hidden><div class="caption-viewport"><canvas width="640" height="480" aria-hidden="true"></canvas><p id="captionText" class="sr-only"></p><button aria-label="继续序章字幕"></button></div></div>
         <div id="dialogue" class="dialogue" role="dialog" aria-modal="true" aria-labelledby="speaker" aria-describedby="dialogueText" hidden><div class="dialogue-viewport"><canvas width="640" height="480" aria-hidden="true"></canvas><strong id="speaker" class="sr-only"></strong><p id="dialogueText" class="sr-only"></p><button id="dialogueNext" aria-label="继续对话"></button><div id="dialogueChoices" role="group" aria-label="对话选择" hidden></div></div></div>
         <div id="fullscreenControls" class="fullscreen-controls" hidden><span id="fullscreenHint" role="status"></span><button id="fullscreenExit" type="button">退出全屏</button></div>
+        <div id="questGuide" class="quest-guide" role="complementary" aria-label="任务指引" hidden></div>
       </div>
       <div class="game-controls"><span><kbd>WASD</kbd> / 方向键移动　<kbd>Shift</kbd> 切换跑／走　<kbd>空格</kbd> 交互／确认　<kbd>Esc</kbd> 打开菜单／返回　<kbd>Tab</kbd> 切换人物　<kbd>F4</kbd> 快速保存　<kbd>F5</kbd> 快速读取　<kbd>Ctrl</kbd> 切换加速 <span id="gameSpeed">1×</span></span><div><button id="zoomOut" aria-label="缩小">−</button><span id="zoomValue">100%</span><button id="zoomIn" aria-label="放大">＋</button><button id="fit">全图</button><button id="follow">跟随</button><button id="hdImages" type="button" aria-pressed="false" title="切换后刷新页面生效">高清素材：关</button><button id="fullscreen">全屏</button></div></div>
       <p id="status" role="status" class="status">正在准备世界状态…</p>

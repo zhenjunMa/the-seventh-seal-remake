@@ -8,6 +8,7 @@ import {createContentSample} from "../core/content/content_sample.mjs";
 import {createPartySkillSample,PARTY_SKILL_SAMPLE_ROSTERS} from "../core/party/party_skill_sample.mjs";
 import {createFullscreenController} from "./fullscreen.mjs";
 import {hdImagesEnabled,hdImagesPreference,saveHdImagesPreference} from '../core/resources/hd_images.mjs';
+import {saveQuestGuidePreference} from '../core/ui/quest_guide.mjs';
 
 export function createInputController({state, actions, $, canvas, focusTarget=canvas}) {
   const listeners=new AbortController(),options={signal:listeners.signal};
@@ -73,6 +74,12 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
       location.reload();return;
     }
     if(enabled!==hdImagesEnabled())actions.status('高清素材设置已保存，刷新页面后生效。');
+  }
+  function setQuestGuidePreference(enabled){
+    saveQuestGuidePreference(enabled);
+    state.startupView?.helpView?.refreshSettings();
+    actions.syncQuestGuide?.({force:true});
+    actions.status(`任务指引已${enabled?'开启':'关闭'}。`);
   }
   function wire(){
     $('partyMenuOpen').onclick=()=>actions.openPartyMenu();
@@ -191,6 +198,6 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
     pointerTarget.addEventListener('pointerdown',event=>{focusTarget.focus();actions.mapPointerDown?.(event);},options);
     pointerTarget.addEventListener('wheel',event=>{event.preventDefault();if(!state.engine?.paused&&state.scenes.phase==='map')state.view.zoom=Math.min(3,Math.max(.15,state.view.zoom*(event.deltaY<0?1.1:1/1.1)));},{...options,passive:false});
   }
-  function disposeInput(){listeners.abort();fullscreen.dispose();setFastForward(false);state.keys.clear();}
-  return {wire,wireStartupInput,setHdPreference,disposeInput,saveKey,isGameFastForwarding,releaseGameInput};
+  function disposeInput(){listeners.abort();fullscreen.dispose();state.questGuideView?.dispose();setFastForward(false);state.keys.clear();}
+  return {wire,wireStartupInput,setHdPreference,setQuestGuidePreference,disposeInput,saveKey,isGameFastForwarding,releaseGameInput};
 }
