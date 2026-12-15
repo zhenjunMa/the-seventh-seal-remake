@@ -15,6 +15,17 @@ import {createNativeRng} from '../core/battle/combat_rules.mjs';
 import {raiseRoleToLevel} from '../core/battle/battle_rewards.mjs';
 import {learnEligiblePartySkills} from '../core/battle/battle_skill_growth.mjs';
 import {initializeMapSequence} from '../core/exploration/map_stage.mjs';
+import {validateWorld} from '../core/world/world.mjs';
+import {
+  isSecretTestNpc,
+  ensureSecretTestGuideNpc,
+  SECRET_TEST_BOSSES,
+  buildSecretTestBossGroup,
+  buildPartyStepPrompt,
+  applySecretTestPartySelection,
+  prepareEnterSecretTestGround,
+  prepareLeaveSecretTestGround,
+} from '../core/story/mtest_challenge.mjs';
 
 import {createStoryPresentation} from './presentation_handoff.mjs';
 
@@ -170,12 +181,114 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
     try{
       if(!selected.event){
         const slot=selected.slot_zero_based;
+        if(isSecretTestNpc(mapId,slot)){await runSecretTestNpc(mapId,slot,target);return;}
         const entry=state.chapterStory.maps[mapId]?.index_nonzero.find(row=>row.slot===slot);
         if(entry){await runChapter({mapId,recordId:entry.record,context:{steps:0,explicitInteraction:true,npcMapId:mapId,npcSlot:slot}},target);return;}
         actions.status('这里暂时没有可执行的对白。');return;
       }
       await runChapter({event:selected.event},target);
     }finally{release?.();}
+  }
+  async function runSecretTestNpc(mapId,slot,npc){
+    if(state.scenes.phase!=='map')return;
+    const previous={scene:state.scenes.current,view:state.scenes.captureView()};
+    let pendingMapTransfer=null,approached=true,statusMessage='';
+    try{
+      state.scenes.setPhase('event');
+      await playStory(async playback=>{
+        try{
+          if(npc&&actions.approachConversation){
+            if(!await actions.approachConversation(npc,playback)){approached=false;return;}
+            previous.view=state.scenes.captureView();
+            if(playback.clock)await playbackFrame(playback.clock,playback.signal);
+          }
+          const speaker=slot+1;
+          if(mapId==='M17010'&&slot===12){
+            const choice=await present({
+              speaker:'火妖精',text:'是否前往秘密测试地？',style:1,
+              record:{speaker,style:1},mapId,signal:playback.signal,
+              choices:[{index:0,text:'进入秘测之地'},{index:1,text:'离开'}],
+            });
+            if(choice===0){
+              pendingMapTransfer=validateWorld(prepareEnterSecretTestGround(state.world.snapshot()),state.world.mapIds);
+            }
+          }else if(mapId==='MTEST'&&slot===10){
+            const choice=await present({
+              speaker:'空中沙帝斯',text:'这里是秘密测试地，需要什么协助？',style:1,
+              record:{speaker,style:1},mapId,signal:playback.signal,
+              choices:[{index:0,text:'自由编队'},{index:1,text:'返回火之谷'},{index:2,text:'离开'}],
+            });
+            if(choice===1){
+              pendingMapTransfer=validateWorld(
+                prepareLeaveSecretTestGround(state.world.snapshot(),{definitions:state.chapterStory?.role_definitions}),
+                state.world.mapIds,
+              );
+            }else if(choice===0){
+              const picked=[];
+              while(picked.length<4){
+                const step=buildPartyStepPrompt(picked);
+                const idx=await present({
+                  speaker:'空中沙帝斯',text:step.text,style:1,
+                  record:{speaker,style:1},mapId,signal:playback.signal,
+                  choices:step.choices,
+                });
+                const chosen=step.choices.find(row=>row.index===idx);
+                if(!chosen||chosen.finish)break;
+                picked.push(chosen.roleId);
+              }
+              if(picked.length){
+                const draft=state.world.snapshot();
+                applySecretTestPartySelection(draft,picked,{
+                  definitions:state.chapterStory?.role_definitions,
+                  partyRewards:state.partyRewards,
+                  partySkills:state.partySkills,
+                });
+                draft.revision=(state.world.value.revision+1)>>>0;
+                validateWorld(draft,state.world.mapIds);
+                await playbackTask(actions.ensurePartyMapSprites?.(draft.party),playback.signal);
+                await playbackTask(actions.prepareMapView?.(state.scenes.current,draft,{signal:playback.signal}),playback.signal);
+                state.world.replace(draft);
+                actions.commitView(state.scenes.current,draft.location);
+                actions.buildHud();
+                actions.updateNearest();
+                statusMessage=`编队已更新：${draft.party.map(r=>r.name).join('、')}。`;
+              }
+            }
+          }else if(mapId==='MTEST'&&slot===12){
+            const choices=[...SECRET_TEST_BOSSES,{index:SECRET_TEST_BOSSES.length,text:'离开',exit:true}];
+            const idx=await present({
+              speaker:'小妖精',text:'要挑战哪一位头目？',style:1,
+              record:{speaker,style:1},mapId,signal:playback.signal,
+              choices,
+            });
+            const boss=SECRET_TEST_BOSSES.find(row=>row.index===idx);
+            if(boss){
+              const draft=state.world.snapshot();
+              const group=buildSecretTestBossGroup(boss);
+              await chapterBattle({group,draft,playback,signal:playback.signal});
+              draft.revision=(state.world.value.revision+1)>>>0;
+              validateWorld(draft,state.world.mapIds);
+              state.world.replace(draft);
+              actions.commitView(state.scenes.current,state.world.location);
+              actions.buildHud();
+              actions.updateNearest();
+            }
+          }
+        }catch(error){state.scenes.current=previous.scene;state.scenes.rollbackView(previous.view);throw error;}
+      });
+      if(!approached){actions.status('请从可通行的一侧靠近再交谈。');return;}
+      if(statusMessage)actions.status(statusMessage);
+    }catch(error){
+      if(error.name==='AbortError')return;
+      if(error.gameOverPolicy)await actions.presentGameOver(error.gameOverPolicy);else actions.status(error.message,true);
+    }finally{
+      if(state.scenes.phase==='event')state.scenes.setPhase('map');
+    }
+    if(pendingMapTransfer){
+      await actions.changeMap(pendingMapTransfer.location,'exit',pendingMapTransfer);
+      return;
+    }
+    focusTarget.focus({preventScroll:true});
   }
   function chapterSpeaker(mapId,record){
     if(typeof record.speaker_name==='string')return record.speaker_name;
@@ -306,7 +419,10 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
         playback.nativeCompletion={draft,program_id:program.id,source:program.source};
       }else actions.validateEntry(state.scenes.current,location);
       draft.location=location;
-      if(!terminal)state.scenes.current.npcRuntime?.adoptActors(view.actors);
+      if(!terminal){
+        state.scenes.current.npcRuntime?.adoptActors(view.actors);
+        ensureSecretTestGuideNpc(state.scenes.current?.data.id,state.scenes.current?.npcs);
+      }
       captureActors();
       actions.log({type:'chapter-animation-complete',program:program.id,...result,
         limitations:['Browser paths/timing/blending are previews; original execution not observed.']});

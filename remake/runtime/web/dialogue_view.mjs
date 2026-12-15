@@ -93,12 +93,16 @@ export class DialogueView {
     drawImageRegion(this.context,ink.canvas,x-1+ink.offsetX,y-1+ink.offsetY);
   }
   choiceLayout(){
-    const l=this.geometry(),height=this.profile.fontHeight,pen=this.playback.current.pen;
-    let x=l.text.x;const y=l.text.y+pen.y+(pen.y+this.profile.lineHeight<this.profile.height?this.profile.lineHeight:0);
-    return this.playback.choices.map(choice=>{
+    const l=this.geometry(),height=this.profile.fontHeight,pen=this.playback.current.pen,maxRight=l.text.x+this.profile.width;
+    let x=l.text.x,y=l.text.y+pen.y+(pen.y+this.profile.lineHeight<this.profile.height?this.profile.lineHeight:0);
+    const items=this.playback.choices.map(choice=>{
       const width=[...choice.text].reduce((sum,char)=>sum+(char.codePointAt(0)>127?height:this.textRenderer.measure(char,this.profile.fontHeight)),0);
+      if(x>l.text.x&&(choice.newRow||x+width>maxRight)){x=l.text.x;y+=this.profile.lineHeight;}
       const result={...choice,x,y,width,height:height+2};x+=width+height;return result;
     });
+    const maxBottom=items.reduce((max,item)=>Math.max(max,item.y-l.text.y+height),0);
+    const overflow=maxBottom>this.profile.height?Math.ceil((maxBottom-this.profile.height)/this.profile.lineHeight)*this.profile.lineHeight:0;
+    return overflow?items.map(item=>({...item,y:item.y-overflow})):items;
   }
   paintChoice(choice,selected){
     const colors=this.manifest.colors,c=this.context;
@@ -133,9 +137,12 @@ export class DialogueView {
     const colors=this.manifest.colors,player=(this.record?.speaker??1)<colors.speaker_cutoff;
     const {foreground,shadow}=player?colors.party:colors.npc;
     if(this.playback.stage==='choices'){
-      const shift=this.playback.current.pen.y+this.profile.lineHeight<this.profile.height?0:this.profile.lineHeight;
+      const layouts=this.choiceLayout();
+      const baseShift=this.playback.current.pen.y+this.profile.lineHeight<this.profile.height?0:this.profile.lineHeight;
+      const firstRowY=layouts.length?Math.min(...layouts.map(item=>item.y))-l.text.y:this.profile.height;
+      const shift=Math.max(baseShift,this.playback.current.pen.y+this.profile.lineHeight>firstRowY?this.playback.current.pen.y+this.profile.lineHeight-firstRowY:0);
       for(const run of [...this.playback.current.carriedRuns,...this.playback.current.runs])if(run.text&&run.y>=shift)this.paintText(run.text,l.text.x+run.x,l.text.y+run.y-shift,foreground,shadow);
-      this.choiceLayout().forEach((choice,index)=>this.paintChoice(choice,index===this.playback.selected));
+      layouts.forEach((choice,index)=>this.paintChoice(choice,index===this.playback.selected));
     }else{
       for(const run of [...this.playback.current.carriedRuns,...this.playback.current.runs.slice(0,this.playback.revealed)])if(run.text)this.paintText(run.text,l.text.x+run.x,l.text.y+run.y,foreground,shadow);
       if(this.playback.complete){
@@ -175,7 +182,17 @@ export class DialogueView {
     if(!this.active||this.suspended)return false;
     if(['ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(key)){
       if(this.playback.stage==='choices'){
-        this.playback.move(['ArrowUp','ArrowLeft'].includes(key)?-1:1);
+        const layouts=this.choiceLayout(),rows=[...new Set(layouts.map(item=>item.y))];
+        if(rows.length>1&&(key==='ArrowUp'||key==='ArrowDown')){
+          const current=layouts[this.playback.selected];
+          const nextY=rows[rows.indexOf(current.y)+(key==='ArrowUp'?-1:1)];
+          if(nextY!==undefined){
+            const center=current.x+current.width/2;
+            const target=layouts.filter(item=>item.y===nextY).reduce((best,item)=>
+              Math.abs(item.x+item.width/2-center)<Math.abs(best.x+best.width/2-center)?item:best);
+            this.playback.select(target.index);
+          }
+        }else this.playback.move(['ArrowUp','ArrowLeft'].includes(key)?-1:1);
         this.choicesRoot.children[this.playback.selected]?.focus({preventScroll:true});this.draw(this.now());
       }
       return true;

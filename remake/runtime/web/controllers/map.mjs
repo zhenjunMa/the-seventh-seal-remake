@@ -21,6 +21,7 @@ import {DistanceGait,MapLocomotion,mapTravelDistance,playerMapMotionProfile,nati
 import {mapPresentation,mapViewport,mapPoseBounds,mapNpcVisible,playerMapDrawAnchor,npcMapDrawAnchor} from '../core/ui/map_presentation.mjs';
 import {mapWorldPoint,mapTargetInFront,mapInteractionCellsDistance,pickMapDialogueObject,pickMapNpc,pickMapConversationTarget,mapConversationRoute,mapConversationFacing} from '../core/exploration/map_interaction.mjs';
 import {playbackFrame} from '../core/story/story_playback.mjs';
+import {isSecretTestNpc, ensureSecretTestGuideNpc} from '../core/story/mtest_challenge.mjs';
 
 import {createExplorationPresentation} from './presentation_handoff.mjs';
 
@@ -157,6 +158,7 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
       &&(event.npc.id===npc.id||event.npc.slot_zero_based!==undefined&&event.npc.slot_zero_based===npc.slot_zero_based)));
     data.opening_npcs=await projectMapStage({mapId:id,world,story:state.chapterStory,npcs:data.opening_npcs,
       roles:state.openingResources.roles,duringAnimation});
+    ensureSecretTestGuideNpc(id,data.opening_npcs,{duringAnimation});
     const npcGroundPositions=state.npcGroundPositions?.[id];
     if(npcGroundPositions){
       // Correct the source position after restoring it from an older save as well.
@@ -371,6 +373,13 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
     return state.engine.exploration.prepareViewport({scene,world,role,action,view,
       objectBitmap:(scene,obj)=>objectBitmap(scene,obj,world,false)},options);
   }
+  async function ensurePartyMapSprites(party){
+    if(!state.resources||!state.catalog?.roles)return;
+    const ids=new Set(party.map(row=>row.id));
+    const images=state.catalog.roles.filter(row=>ids.has(row.id))
+      .flatMap(row=>roleImages(row.id,row.actions.filter(action=>action.index<=2)));
+    await Promise.all(images.map(({pose,path,scope,field})=>state.resources.attach(pose,path,scope,field)));
+  }
   function commitView(scene,at,reason) {
     if(scene!==gaitScene&&reason!=='boot'){
       if(scene.data.name)state.mapNameNoticeView?.show(scene.data.name);
@@ -406,7 +415,7 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
     return mapNpcVisible(npc,state.scenes.current.data,state.world.value);
   }
   function npcCanTalk(npc,bindings=storyBindings(state.world.location.map_id)){
-    return npcAvailable(npc)&&(npc.event||!bindings.npcs||bindings.npcs.includes(npc.slot_zero_based));
+    return npcAvailable(npc)&&(npc.event||isSecretTestNpc(state.world.location.map_id,npc.slot_zero_based)||!bindings.npcs||bindings.npcs.includes(npc.slot_zero_based));
   }
   function mapPointerDown(event){
     if(event.button!==0||state.engine?.paused||state.scenes.phase!=='map')return false;
@@ -746,5 +755,5 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
       void scene.loadRemaining().catch(error=>actions.log?.({type:'map-background-load-failed',map_id:scene.data.id,error:error.message}));
     }
   }
-  return {explorationPresentation:presentation,role, sheetAction, buildHud, prepareMap, prepareMapView, stopMapPreload, validateEntry, commitView, changeMap, follow, fit, resize, npcAvailable, updateNearest, mapPointerDown, approachConversation, objectBitmap, transitionFor, renderWorldMap,selectWorldMapDestination,closeWorldMap, routeExit, paint, presentLoadedMap, updateExploration,renderExploration,captureSavePreview};
+  return {explorationPresentation:presentation,role, sheetAction, buildHud, prepareMap, prepareMapView, ensurePartyMapSprites, stopMapPreload, validateEntry, commitView, changeMap, follow, fit, resize, npcAvailable, updateNearest, mapPointerDown, approachConversation, objectBitmap, transitionFor, renderWorldMap,selectWorldMapDestination,closeWorldMap, routeExit, paint, presentLoadedMap, updateExploration,renderExploration,captureSavePreview};
 }

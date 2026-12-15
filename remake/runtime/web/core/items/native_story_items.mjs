@@ -33,7 +33,7 @@ export function validateChapterItemDefinition(definition, {allowWeapon = false} 
   const b = bytes(definition?.raw_hex, 0x3bf, '剧情道具定义'),
     v = view(b);
   need(
-    v.getUint32(0, true) === definition.id && (allowWeapon ? [1, 2, 3, 5] : [2, 3, 5]).includes(b[0x24]),
+    v.getUint32(0, true) === definition.id && (allowWeapon ? [1, 2, 3, 5, 19] : [2, 3, 5]).includes(b[0x24]),
     '剧情道具类别尚未接入',
   );
   return b;

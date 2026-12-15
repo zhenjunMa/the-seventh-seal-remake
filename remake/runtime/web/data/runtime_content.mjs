@@ -1102,7 +1102,10 @@ export const definition = {
     "m72040-q",
     "m03011",
     "m29011-1",
-    "m03061-1"
+    "m03061-1",
+    "mtest-1",
+    "mtest-2",
+    "mtest-3"
   ],
   "maps": {
     "M01060": {
@@ -7931,6 +7934,44 @@ export const definition = {
       "export": {
         "story": false
       }
+    },
+    "MTEST": {
+      "npcs": [
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        26,
+        27
+      ],
+      "objects": [
+        {
+          "index": 0,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 1,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 2,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 3,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 4,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 5,
+          "handler": "keyed-chest"
+        }
+      ]
     }
   },
   "story": {
@@ -10189,6 +10230,21 @@ export default {
       "path": "Animate/m03061-1.anm",
       "sha256": "faa2cf1b98a331b4a3900f20715c155331c4b6bc30d603929a6519d93dbbd7b7",
       "bytes": 1103
+    },
+    "mtest-1": {
+      "path": "Animate/mtest-1.anm",
+      "sha256": "ab59db020df5ac8fc6f9924042f9eae529f77ea37149d0cb5f73b20d068f9a8f",
+      "bytes": 659
+    },
+    "mtest-2": {
+      "path": "Animate/mtest-2.anm",
+      "sha256": "b9d4eb42c77a4faf2f3682dddb6320354db67034a181f8c33127d50adc992a85",
+      "bytes": 511
+    },
+    "mtest-3": {
+      "path": "Animate/mtest-3.anm",
+      "sha256": "a734af6e222edcb7577e693b505427cfffefa7d21f86a467b0909443bcdd1848",
+      "bytes": 585
     }
   },
   "maps": {
@@ -19213,6 +19269,49 @@ export default {
       "routes": [],
       "npcs": [],
       "flag_index": 63
+    },
+    "MTEST": {
+      "path": "data/maps/mtest.json",
+      "triggers": [],
+      "objects": [
+        {
+          "index": 0,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 1,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 2,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 3,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 4,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 5,
+          "handler": "keyed-chest"
+        }
+      ],
+      "rests": [],
+      "routes": [],
+      "npcs": [
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        26,
+        27
+      ],
+      "flag_index": 998
     }
   },
   "story": {

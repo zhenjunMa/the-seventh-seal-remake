@@ -103,6 +103,9 @@
     "animate/m72064-1.anm": "8d11b04677a1528f6bc25e9b6297d000f5c86fa2065295c148ff514af81f6ef4",
     "animate/m72065.anm": "cf4c40f519f83e65da04df8bfea92e7ae28ca8eb85aa8ad62f6fc848c0da2b38",
     "animate/m73013-1.anm": "8ca0c95e33705caf7dce15dbc1187d22c206ddf18d73ffdeabaecc7ecb87bbdc",
+    "animate/mtest-1.anm": "ab59db020df5ac8fc6f9924042f9eae529f77ea37149d0cb5f73b20d068f9a8f",
+    "animate/mtest-2.anm": "b9d4eb42c77a4faf2f3682dddb6320354db67034a181f8c33127d50adc992a85",
+    "animate/mtest-3.anm": "a734af6e222edcb7577e693b505427cfffefa7d21f86a467b0909443bcdd1848",
     "animate/music1.anm": "2916a5430fbbb2bc873934f0730941eb2d6b49316fdd40f2bccb272360dc99cf",
     "animate/rest.anm": "c2b80a140cfd57e01b220d489d3f7040a59c5ee49971074e165e24ea511a1288",
     "animate/resurrect.anm": "6dc46a32c4733931b4b2e37e1e5c9c2a54f71f426be04d1d2809a8dbb19f7268",
@@ -1440,6 +1443,7 @@
     "role/184.dgp": "6badd4dfbfa7ec97197eb13ae6edd9141437eea4934a1cf52d1fa0c68363454a",
     "role/185.dgp": "a29cdcab62cf8c0001dccf2baea9387a18f90b691eee54d224777c35db8aa6fe",
     "role/187.dgp": "3c8ab19a605ebb87d10b80b4480b8552f3e39985a2b9d5efc5900a8d933e5199",
+    "role/192.dgp": "bbb0616add499d61f7327355eec5228ad2e2dae24b3a7b19604f1478eb2c9224",
     "role/199.dgp": "637e0f318cc561c0468b2ed01c1d15cc84d0a5dec2a582b80bbe67d55f51f9d3",
     "role/200.dgp": "24eb533446c908e69059bcf170b28caf40158a7f80a25edc41bdb9db73cc7601",
     "role/205.dgp": "d34d1f485c13446a8550d53cc07a6312c948b00ceca28037afce7cf5002781a1",
@@ -1531,6 +1535,7 @@
     "sound/fightbgm03.wav": "0c778448a48be27c236f0694426f66f8207844c659951ac1ac2c5e6d0c0232a5",
     "sound/lotto/ballclick.wav": "259eb6925bd2eeeea780e43800df8ab1d104dcdff28ec83bd8ebd872be529ff9",
     "sound/lotto/loss.wav": "7e62946949e6982633ecf3c5a67121c6a101407e6deb6c01d21a97344175acc5",
+    "sound/lotto/random.wav": "50ccbc5dc1e40bac57e5ab10fec081b9c2705b016361c50934b79b2cea7171b0",
     "sound/lotto/roll.wav": "61985b428eb0ce161d040610181924ac6677a24316fb904e9cbf2b16c148ca32",
     "sound/lotto/win.wav": "d3a08078810050fe0d9c0efd00322d42e4d794bfd9d0a68e40ae07cb7349b613",
     "sound/m33awz01.wav": "e71e1008f081346fb62362746f180cbb2ec03fb3e9bd4bc5aa7ae0af82e42658",
@@ -1551,6 +1556,7 @@
     "sound/newcantop.wav": "c672f89bb7cfb0c63846582e326d0b1bfc7234c4f6b211838443482115993d30",
     "sound/newlever1.wav": "f3e71dc15d7a49811c6d5b3cb7fd40a52a50618c90dc2c1c2ecf07df03405225",
     "sound/numberdisc/roll.wav": "77b249a6b0d6aebd63ed94df1cacd22e40d2d99f4f0cef39218e044ba6cf76c6",
+    "sound/opening_song.wav": "fa41b422377e279c871d7c277590a66fb5a77cad1c4a8f1884d8fbd0ba039db8",
     "sound/os01-03.wav": "0d9e34e70a8535ce9c2ec762a6fb21f2ddcfabb6933ed5dd20605c232c958b43",
     "sound/os01-04.wav": "ff533dd461bd63016600c6cbc05905a7ec5d3cb4bdb6e3a8c1ce9c7f42fc4c37",
     "sound/os01-05.wav": "9194dfad8959be4e25f3129d600f4b915e70ad0dfcc03e54cd1c6d48310c682c",
@@ -1712,7 +1718,7 @@
   "documents": {
     "audio.json": {
       "root": [
-        890085
+        897342
       ],
       "format": {
         "indent": 2,
@@ -1720,8 +1726,8 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "4135146f5b0bf7c59dcfeb50aeb73f6fe798d379f7a8785953c02fa05e684a8b",
-      "bytes": 3080599
+      "sha256": "f246470f55d9c72eaeb8bb9296da0eebbf4b70d354c5bb7f59c5a95ae145b3c8",
+      "bytes": 3084006
     },
     "battle_lifecycle.json": {
       "root": [
@@ -2947,7 +2953,7 @@
     },
     "catalog.json": {
       "root": [
-        279335
+        897113
       ],
       "format": {
         "indent": 2,
@@ -2955,12 +2961,12 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "9f968655709bed52f867849376da9a3b6989b1c3093f4a253f638df0a2b942a8",
-      "bytes": 153813
+      "sha256": "31d4601a0893ec1598e908a9774c2924b0ff09c18c5c3c0e0e4f956e872527fe",
+      "bytes": 153973
     },
     "chapter_map_resources.json": {
       "root": [
-        895586
+        896618
       ],
       "format": {
         "indent": 2,
@@ -2968,12 +2974,12 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "0c5b29169597ec732d5e84301442a15f6c16b67afda154754d66b809dd29824f",
-      "bytes": 12704442
+      "sha256": "d5903b57d7bb0c0f9f198b80903a6d31bdaca95adfa5d67790c66b1082eaa37b",
+      "bytes": 12803189
     },
     "chapter_story.json": {
       "root": [
-        895646
+        897091
       ],
       "format": {
         "indent": 2,
@@ -2981,8 +2987,8 @@
         "crlf": true,
         "newline": true
       },
-      "sha256": "440535bd65785c76bff888dee98110af41bcc49476c4f518e94009ad1f88bae0",
-      "bytes": 66825388
+      "sha256": "9855af6dcc0f466f11fd3c5ae8815e9ab64da51c661008f0285981b6246ce00a",
+      "bytes": 67488653
     },
     "combat_rules.json": {
       "root": [
@@ -12411,7 +12417,7 @@
     },
     "story/index.json": {
       "root": [
-        895781
+        897747
       ],
       "format": {
         "indent": 2,
@@ -12419,8 +12425,8 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "fed30162ba311a223745ef08fc780b3efadc50d9ec35c07efeb20e262eccb198",
-      "bytes": 89167
+      "sha256": "5383b097b4ac7c43696b0249fe7ad8fe08e00d8addc45d1eeba66bc5b9a0695e",
+      "bytes": 89316
     },
     "story/maps/elf-forest-a.json": {
       "root": [
@@ -19730,7 +19736,7 @@
     },
     "story/shared.json": {
       "root": [
-        688031
+        898242
       ],
       "format": {
         "indent": 2,
@@ -19738,8 +19744,8 @@
         "crlf": false,
         "newline": true
       },
-      "sha256": "a055a16a233dce94d5f574dd7715b5a482357562a9a1e93206428ea2a91c7919",
-      "bytes": 4734881
+      "sha256": "57f2486055307e2042672f204a2c915f48d4078fd581022e809b3517367bf689",
+      "bytes": 4839534
     },
     "story_media.json": {
       "root": [
@@ -19831,6 +19837,32 @@
       },
       "sha256": "f6f4beaff70d6bbcb7b42967e7ebed37bdef778f25027d94d31c4fece866c7b2",
       "bytes": 44494
+    },
+    "maps/mtest.json": {
+      "root": [
+        896058
+      ],
+      "format": {
+        "indent": 2,
+        "compact": false,
+        "crlf": false,
+        "newline": true
+      },
+      "sha256": "63436280765bc22dcb6a27bfbd70e30b9be811c16d8a12e7d05149d7766fcb77",
+      "bytes": 51059
+    },
+    "story/maps/mtest.json": {
+      "root": [
+        897739
+      ],
+      "format": {
+        "indent": 2,
+        "compact": false,
+        "crlf": false,
+        "newline": true
+      },
+      "sha256": "4b621ab7c06df3a5cf4e0560acc04caf5eda92664448b7d3bbbf51075f0d9abe",
+      "bytes": 230239
     }
   },
   "compression": "gzip",
@@ -19944,6 +19976,6 @@
     "0106": "8a4a95235ec6e32eec3451ff860e75afdbc7375c771d984faca84d4b2d9b7c4f",
     "0107": "d268b9a1ec7ab7aeb78121bc42d0c8b0ff63d8c0a509378b06cd4ea53cca74d6",
     "0108": "a7acffcf9f66e3379f6ccbbbd95542e46a5e66cd0fcfde64f7d89806fde03fac",
-    "0109": "cb9c939fc993aaecdebeda4bbecd178c52f81a847663a95c0d83b407ec9a1398"
+    "0109": "4248a6f3340affb0beefd11ac1748161c429475f3abdb462fcbcb92fcca4d58f"
   }
 }

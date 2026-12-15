@@ -1101,7 +1101,10 @@
     "m72040-q",
     "m03011",
     "m29011-1",
-    "m03061-1"
+    "m03061-1",
+    "mtest-1",
+    "mtest-2",
+    "mtest-3"
   ],
   "maps": {
     "M01060": {
@@ -7930,6 +7933,44 @@
       "export": {
         "story": false
       }
+    },
+    "MTEST": {
+      "npcs": [
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        26,
+        27
+      ],
+      "objects": [
+        {
+          "index": 0,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 1,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 2,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 3,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 4,
+          "handler": "keyed-chest"
+        },
+        {
+          "index": 5,
+          "handler": "keyed-chest"
+        }
+      ]
     }
   },
   "story": {

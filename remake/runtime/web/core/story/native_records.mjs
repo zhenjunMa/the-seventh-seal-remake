@@ -123,7 +123,7 @@ export function chapterChoices(record) {
     const text = new TextDecoder('gbk', {fatal: true}).decode(end < 0 ? textBytes : textBytes.slice(0, end));
     const target = v.getUint32(offset + 100, true);
     if (text) choices.push({index, text, recordId: target});
-    else need(target === 0, '剧情空选择含未支持的跳转');
+    else if (target !== 0) choices.push({index, text: `选项${index + 1}`, recordId: target});
   }
   return choices;
 }
