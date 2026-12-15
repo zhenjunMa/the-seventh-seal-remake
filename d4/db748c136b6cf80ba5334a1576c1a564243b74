@@ -1,0 +1,16 @@
+remake/runtime/web/phaser/rendering/texture_cache.mjs
+  h_6487f5ff6d1000 6-33,64,68-71
+remake/runtime/web/tests/webgl_rendering_checks.mjs
+  h_6487f5ff6d1000 186-220,225,227-228
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "d4db748c136b6cf80ba5334a1576c1a564243b74",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
