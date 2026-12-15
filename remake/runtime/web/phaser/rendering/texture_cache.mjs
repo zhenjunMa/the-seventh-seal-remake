@@ -3,6 +3,34 @@ import {imageRegions,isHdBitmap,markHdBitmap} from '../../core/resources/image_r
 let serial=0;
 const cutKey=(left,top,width,height)=>`${left},${top},${width},${height}`;
 
+function clampTexture(gl,texture){
+  if(!gl)return;
+  const clamp=gl.CLAMP_TO_EDGE;
+  const live=!gl.isContextLost?.();
+  let active=false,previousUnit=0,previousBinding=null;
+  for(const source of texture.source??[]){
+    const wrapper=source?.glTexture;
+    if(!wrapper||(wrapper.wrapS===clamp&&wrapper.wrapT===clamp))continue;
+    if(live&&wrapper.webGLTexture){
+      if(!active){
+        previousUnit=gl.getParameter(gl.ACTIVE_TEXTURE);
+        if(previousUnit!==gl.TEXTURE0)gl.activeTexture(gl.TEXTURE0);
+        previousBinding=gl.getParameter(gl.TEXTURE_BINDING_2D);
+        active=true;
+      }
+      gl.bindTexture(gl.TEXTURE_2D,wrapper.webGLTexture);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,clamp);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,clamp);
+    }
+    wrapper.wrapS=clamp;
+    wrapper.wrapT=clamp;
+  }
+  if(active){
+    gl.bindTexture(gl.TEXTURE_2D,previousBinding);
+    if(previousUnit!==gl.TEXTURE0)gl.activeTexture(previousUnit);
+  }
+}
+
 // ImageResources and BattleResources keep ownership of decoded pixels and hashes.
 // This cache only owns Phaser textures / frames referencing those same pixels.
 export class TextureCache {
@@ -33,10 +61,14 @@ export class TextureCache {
       if(!texture)throw new Error(`Phaser 无法建立纹理：${key}`);
       // LINEAR (0) for HD textures; NEAREST (1) preserves original pixel art.
       texture.setFilter(filter);
+      clampTexture(this.scene.game?.renderer?.gl,texture);
       entry={key,texture,source,filter,used:this.frame,revision:source.gpuRasterRevision,frames:new Map(),bytes:source.width*source.height*4};this.sources.set(source,entry);this.entries.add(entry);this.byTexture.set(texture,entry);this.stats.created++;
       this.stats.uploads++;this.stats.uploaded_bytes+=entry.bytes;
     }else if(entry.filter!==filter){entry.texture.setFilter(filter);entry.filter=filter;}
-    if(source.gpuRasterRevision!==undefined&&entry.revision!==source.gpuRasterRevision){entry.texture.refresh();entry.revision=source.gpuRasterRevision;this.stats.uploads++;this.stats.uploaded_bytes+=entry.bytes;}
+    if(source.gpuRasterRevision!==undefined&&entry.revision!==source.gpuRasterRevision){
+      entry.texture.refresh();entry.texture.setFilter(filter);clampTexture(this.scene.game?.renderer?.gl,entry.texture);
+      entry.revision=source.gpuRasterRevision;this.stats.uploads++;this.stats.uploaded_bytes+=entry.bytes;
+    }
     entry.used=this.frame;return entry;
   }
   touchFrame(texture,frame){

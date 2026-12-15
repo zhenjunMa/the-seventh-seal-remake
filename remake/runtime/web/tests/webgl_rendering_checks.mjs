@@ -183,10 +183,47 @@ export async function checkWebglRendering(runtime,record){
   assert(rasterRequests===0,'正式界面平面意外取得 Canvas 2D 上下文');
   panel.hidden=true;await until(()=>runtime.ui.visible.length===0,'关闭界面后 GPU 输出没有隐藏');panel.remove();stage.style.position=oldPosition;
   record('共享界面：主平面／缓存字形定位、显隐与主 WebGL 输出通过');
+  const seamTiles=[
+    [68.4,68.4,true,false,true,false,false],
+    [100.4,68.4,false,true,true,false,false],
+    [68.4,100.4,true,false,false,true,false],
+    [100.4,100.4,false,true,false,true,true],
+  ].map(([x,y,left,right,top,bottom,revised])=>{
+    const tile=document.createElement('canvas');tile.width=64;tile.height=64;tile.gpuPixelScale=2;
+    if(revised)tile.gpuRasterRevision=1;
+    const ctx=tile.getContext('2d');ctx.fillStyle='rgb(20,24,28)';ctx.fillRect(0,0,64,64);
+    ctx.fillStyle='#ffffff';
+    if(left)ctx.fillRect(0,0,2,64);
+    if(right)ctx.fillRect(62,0,2,64);
+    if(top)ctx.fillRect(0,0,64,2);
+    if(bottom)ctx.fillRect(0,62,64,2);
+    return {tile,x,y};
+  });
+  const drawSeam=()=>{
+    surface.beginFrame();surface.fillStyle='#000';surface.fillRect(0,0,640,480);
+    for(const {tile,x,y}of seamTiles)surface.drawImage(tile,x,y,32,32);
+    surface.endFrame();runtime.flush();
+  };
+  const assertSeam=label=>{
+    for(const [sx,sy]of [[100,84],[84,100],[100,100]]){
+      assert(near(pixel(runtime.game.renderer,sx,sy),[20,24,28,255]),`${label} 处 2 的幂高清切片拼缝出现越界混色：(${sx},${sy})=${pixel(runtime.game.renderer,sx,sy)}`);
+    }
+    const gl=runtime.game.renderer.gl;
+    assert(gl.getError()===0,`${label} 触发了 WebGL 错误`);
+    const entry=surface.textures.sources.get(seamTiles[3].tile),wrapper=entry?.texture?.source?.[0]?.glTexture;
+    assert(wrapper&&wrapper.wrapS===gl.CLAMP_TO_EDGE&&wrapper.wrapT===gl.CLAMP_TO_EDGE&&wrapper.minFilter===gl.LINEAR&&wrapper.magFilter===gl.LINEAR,
+      `${label} 未保持 LINEAR 与 CLAMP_TO_EDGE`);
+  };
+  drawSeam();assertSeam('初始上传');
+  seamTiles[3].tile.gpuRasterRevision=2;
+  drawSeam();assertSeam('Canvas 刷新后');
+  record('高清 2 的幂分块拼缝：LINEAR 过滤下 CLAMP_TO_EDGE 与 Canvas 刷新无跨边白线通过');
   const ext=runtime.game.renderer.gl.getExtension('WEBGL_lose_context');
   if(ext){ext.loseContext();await until(()=>runtime.pauseReasons.has('webgl-main'),'上下文丢失没有暂停游戏');const held=runtime.battle.clock.time;
     await frame();await frame();assert(runtime.battle.clock.time===held,'上下文丢失期间战斗仍在推进');ext.restoreContext();
     await until(()=>!runtime.pauseReasons.has('webgl-main'),'WebGL 上下文未恢复');await until(()=>runtime.battle.clock.time>held,'上下文恢复后战斗时钟未恢复');
+    drawSeam();assertSeam('上下文恢复后');
     fractional();assert(near(pixel(runtime.game.renderer,120,120),[255,0,0,255]),'上下文恢复后自定义粒子管线没有重建');
-    record('真实 WebGL 上下文丢失／重建：游戏暂停与恢复通过');}
+    record('真实 WebGL 上下文丢失／重建：游戏暂停、拼缝钳制与恢复通过');}
+  surface.beginFrame();for(const {tile}of seamTiles){const entry=surface.textures.sources.get(tile);if(entry)surface.textures.remove(entry);}surface.endFrame();
 }
