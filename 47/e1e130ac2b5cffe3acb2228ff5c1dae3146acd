@@ -1,0 +1,32 @@
+remake/runtime/tests/test_mtest_challenge.mjs
+  h_6487f5ff6d1000 1-248
+remake/runtime/tools/data_recipes/index.json
+  h_6487f5ff6d1000 106-108,1446,1538,1559,1721,1729-1730,2956,2964-2965,2969,2977-2978,2982,2990-2991,12420,12428-12429,19739,19747-19748,19840-19865,19979
+remake/runtime/web/controllers/map.mjs
+  h_6487f5ff6d1000 24,161,376-382,418,758
+remake/runtime/web/controllers/story.mjs
+  h_6487f5ff6d1000 18-28,184,192-292,422-425
+remake/runtime/web/core/items/native_story_items.mjs
+  h_6487f5ff6d1000 36
+remake/runtime/web/core/story/mtest_challenge.mjs
+  h_6487f5ff6d1000 1-300
+remake/runtime/web/core/story/native_records.mjs
+  h_6487f5ff6d1000 126
+remake/runtime/web/data/runtime_content.json
+  h_6487f5ff6d1000 1-7987
+remake/runtime/web/data/runtime_content.mjs
+  h_6487f5ff6d1000 1105-1108,7937-7974,10233-10247,19272-19314
+remake/runtime/web/dialogue_view.mjs
+  h_6487f5ff6d1000 96-98,100,103-105,140-143,145,185-195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "47e1e130ac2b5cffe3acb2228ff5c1dae3146acd",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
