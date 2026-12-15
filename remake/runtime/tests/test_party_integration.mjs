@@ -168,5 +168,5 @@ test('Source party, complete contact reactions, two-person rewards and re-entry 
   const done=battle.finish();assert.equal(done.rewards_applied,true);assert.ok(Object.hasOwn(done.resources_by_actor,'002'));
   const once=world.snapshot();assert.deepEqual(battle.finish(),done);assert.deepEqual(world.snapshot(),once);
   const reloaded=await decodeSave(await encodeSave(once),['M72061','M70010']);assert.deepEqual(reloaded,once);
-  const resumed=createPartyActors(reloaded,attributes);assert.equal(resumed.length,2);assert.equal(reloaded.reward_records.length,1);
+  const resumed=createPartyActors(reloaded,attributes);assert.equal(resumed.length,2);assert.equal(reloaded.reward_records?.length??0,0);
 });

@@ -262,5 +262,5 @@ test('full forest profile applies player MP enemy HP money drops and persists ex
   const f=await fullFixture(cfg);cfg.rewards.entries['013'].parameters.money=1000;cfg.skills.entries.yanci.parameters.mp_cost=50;
   const commands=await win(f);assert.equal(f.world.value.party[0].mp.current,72-commands*3);assert.equal(f.world.value.money,75);assert.equal(f.battle.state.rewards.experience[0].experience,123);assert.equal(f.battle.state.rewards.drops[0].quantity,1);
   const revision=f.world.value.revision,state=f.rng.state;f.battle.finish();assert.equal(f.world.value.revision,revision);assert.equal(f.rng.state,state);
-  const loaded=await decodeSave(await encodeSave(f.world.snapshot()),maps);assert.deepEqual(loaded,f.world.snapshot());assert.equal(loaded.reward_records.length,1);
+  const loaded=await decodeSave(await encodeSave(f.world.snapshot()),maps);assert.deepEqual(loaded,f.world.snapshot());assert.equal(loaded.reward_records?.length??0,0);
 });

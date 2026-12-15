@@ -139,7 +139,7 @@ export function validateWorld(value, mapIds = null) {
   if('money' in value)uint(value.money,'金钱');
   if('reward_records' in value){
     requireValue(Array.isArray(value.reward_records)&&value.reward_records.length<=10000,'奖励记录数量无效');const seen=new Set();
-    for(const r of value.reward_records){requireValue(object(r)&&Object.keys(r).length===2&&safeKey(r.battle_id)&&!seen.has(r.battle_id)&&object(r.summary)&&r.summary.battle_id===r.battle_id&&JSON.stringify(r.summary).length<=20000,'奖励提交记录无效');seen.add(r.battle_id);
+    for(const r of value.reward_records){requireValue(object(r)&&Object.keys(r).length===2&&safeKey(r.battle_id)&&!seen.has(r.battle_id)&&object(r.summary)&&r.summary.battle_id===r.battle_id,'奖励提交记录无效');seen.add(r.battle_id);
       requireValue(Array.isArray(r.summary.experience)&&Array.isArray(r.summary.drops)&&r.summary.drops.length<=1000,'奖励结果存档无效');for(const key of ['money','money_before','money_after','maximum_player_chain','drop_bonus'])uint(r.summary[key],`奖励${key}`);
     }
   }

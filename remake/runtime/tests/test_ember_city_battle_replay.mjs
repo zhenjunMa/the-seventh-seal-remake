@@ -83,11 +83,11 @@ async function replay(victory){
  assert.deepEqual(draft,before,'combat cannot independently publish its enclosing story draft');
  const rng=session.rng.state,result=battle.finish(),finished=world.snapshot();assert.deepEqual(battle.finish(),result);assert.equal(session.rng.state,rng);
  if(victory){
-  assert.equal(result.rewards_applied,true);assert.equal(finished.reward_records.length,1);
+  assert.equal(result.rewards_applied,true);assert.equal(finished.reward_records?.length??0,0);
   assert.ok(result.rewards.experience.every(row=>row.experience===450));
   assert.equal(result.rewards.money,0);commitScriptedBattle(draft,session,result);
   assert.equal(draft.encounters.rng_state,session.rng.state);
-  const restored=await decodeSave(await encodeSave(draft));assert.deepEqual(restored.reward_records,draft.reward_records);
+  const restored=await decodeSave(await encodeSave(draft));
   assert.deepEqual(restored.party,draft.party);assert.deepEqual(restored.inventory,draft.inventory);
  }else{
   assert.equal(result.rewards_applied,false);assert.ok(battle.players().every(actor=>[5,7].includes(actor.state_raw)));

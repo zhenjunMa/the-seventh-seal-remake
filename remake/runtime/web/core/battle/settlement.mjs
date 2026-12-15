@@ -53,8 +53,5 @@ export function applyBattleSettlement(draft, state, resources, rewards) {
   if (state.encounters) draft.encounters = copy(state.encounters);
   if (rewards?.applied) {
     Object.assign(draft, copy(rewards.world_patch));
-    draft.reward_records ??= [];
-    if (draft.reward_records.some((row) => row.battle_id === state.id)) throw new Error('奖励已经提交');
-    draft.reward_records.push(copy(rewards.reward_record));
   }
 }

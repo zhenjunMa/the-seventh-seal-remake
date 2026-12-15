@@ -55,6 +55,6 @@ test('recorded three-enemy victory preserves its rewards, native RNG and one-tim
   });
   assert.deepEqual(legacy,planned.summary);
   assert.equal(world.value.encounters.rng_state,afterRewards);
-  assert.equal(world.value.reward_records.filter(r=>r.battle_id===battle.state.id).length,1);
+  assert.equal(world.value.reward_records?.length??0,0);
   const first=world.snapshot();await controller.returnFromBattle();assert.deepEqual(world.snapshot(),first);
 });
