@@ -1,0 +1,26 @@
+remake/runtime/tests/test_ember_city_battle_replay.mjs
+  h_6487f5ff6d1000 86,90
+remake/runtime/tests/test_forest_pipeline.mjs
+  h_6487f5ff6d1000 60,62,104
+remake/runtime/tests/test_inner_white_forest_battle_replay.mjs
+  h_6487f5ff6d1000 177,181
+remake/runtime/tests/test_party_integration.mjs
+  h_6487f5ff6d1000 171
+remake/runtime/tests/test_recorded_victory.mjs
+  h_6487f5ff6d1000 58
+remake/runtime/tests/test_runtime_config.mjs
+  h_6487f5ff6d1000 265
+remake/runtime/web/core/world/world.mjs
+  h_6487f5ff6d1000 142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "e0c74fe6e2a2a43b7a12388bf7ec0298ecfc99de",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
