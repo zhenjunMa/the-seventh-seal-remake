@@ -68,6 +68,26 @@ test('source recipes consume exact ingredients, charge no money, and forge to th
   const decoded=await decodeSave(await encodeSave(value),Object.keys(runtimeContent.maps));assert.deepEqual(decoded.equipment,value.equipment);
 });
 
+test('recipes with no ingredients cannot be synthesized even after unlocking',()=>{
+  const synthesis=service('M01062',11),value=world();
+  value.recipe_unlock_indices=[200,204];
+  assert.deepEqual(catalog[201].ingredients,[]);
+  assert.deepEqual(catalog[205].ingredients,[]);
+  const rows=nativeServiceRows(synthesis,value,catalog,{mode:'synthesize',category:'crystal'});
+  assert.deepEqual(rows.map(row=>row.item_id),[201,205]);
+  for(const row of rows){
+    assert.equal(row.enabled,false);
+    assert.equal(row.blockedReason,'该配方没有合成材料，无法合成。');
+  }
+  const before=structuredClone(value);
+  for(const id of [201,205]){
+    const result=applyNativeServiceAction(value,synthesis,catalog,{mode:'synthesize',category:'crystal',id});
+    assert.equal(result.changed,false);
+    assert.equal(result.message,'该配方没有合成材料，无法合成。');
+  }
+  assert.deepEqual(value,before);
+});
+
 test('a real kind8 service uses the existing story draft and rolls purchases back if the interaction aborts',async()=>{
   const value=world();value.location={map_id:'M01033',x:640,y:480,direction:0};value.opening.status='complete';
   const store=new WorldStore(value,Object.keys(runtimeContent.maps));

@@ -62,6 +62,7 @@ export function nativeOwnedQuantity(world,id){
 }
 
 function hasRecipeIngredients(world,item){
+  if(!item.ingredients.length)return false;
   const required=new Map();
   for(const id of item.ingredients)required.set(id,(required.get(id)??0)+1);
   return [...required].every(([id,count])=>nativeOwnedQuantity(world,id)>=count);
@@ -106,9 +107,10 @@ export function nativeServiceRows(service,world,catalog,{mode,category='items',f
   return ids.filter(id=>mode!=='buy'||categoryMatches(catalog[id])).map(id=>{
     const item=catalog[id],owned=mode==='buy'?nativeOwnedQuantity(world,id):nativeBagQuantity(world,id);
     const target=mode==='forge'&&item.type===1?weaponForgeTarget(world,item):null;
+    const blockedReason=target?.blockedReason??(mode!=='buy'&&!item.ingredients.length?'该配方没有合成材料，无法合成。':null);
     return {id,item_id:id,name:item.name,quantity:owned,price:mode==='buy'?item.price:0,
-      ...target,enabled:mode==='buy'?item.price<=world.money&&owned<99:
-        recipeCategory!=='all'&&!target?.blockedReason&&hasRecipeIngredients(world,item)};
+      ...target,...(blockedReason?{blockedReason}:{}),enabled:mode==='buy'?item.price<=world.money&&owned<99:
+        recipeCategory!=='all'&&!blockedReason&&hasRecipeIngredients(world,item)};
   });
 }
 

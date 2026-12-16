@@ -23,7 +23,7 @@ test('the original guild errands, special synthesis, peaceful wolf resolution an
   assert.equal(world.value.flags[126]&0x3ff,0x3ff,'Every return portal was earned from its original floor trigger');
   assert.ok(trace.farming.some(row=>row.summary.drops.some(drop=>drop.id===331)),'The second seal stone comes from the original STG and reward RNG');
   assert.ok(trace.services.some(row=>row.action.mode==='sell')&&trace.services.some(row=>row.action.mode==='buy'));
-  assert.deepEqual(trace.services.filter(row=>row.action.mode==='forge').map(row=>row.action.id),[253,259]);
+  assert.deepEqual(trace.services.filter(row=>row.action.mode==='forge').map(row=>row.action.id),[256,263]);
   for(const id of [162,163,164,165,166,173,176,185,194,200,259,260,261,262,263])
     assert.ok(world.value.recipe_unlock_indices.includes(id-1),`Original recipe ${id} must be earned`);
   assert.ok(trace.checkpoints.some(row=>row.name==='research_final_before'));

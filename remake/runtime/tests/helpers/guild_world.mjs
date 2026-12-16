@@ -154,13 +154,17 @@ export async function guildComplete(source,{world,checkpoint=async()=>{},battle=
   const service=async(mapId,slot,actions)=>{await go(mapId);serviceActions=actions;await npc(mapId,slot);assert.equal(serviceActions.length,0,'Original NPC root must actually open its service');};
   const buy=async(id,count=1)=>service('M01051',11,[{mode:'buy',id,quantity:count}]);
   const synthesize=async id=>service('M01062',10,[{mode:'synthesize',category:catalog[id].type===3&&catalog[id].subtype===1?'crystal':'material',id}]);
-  const prepareRecipe=async id=>{
-    if(quantity(id)>0)return;
-    if([210,211,212,213,214,215,229].includes(id)){await buy(id);return;}
-    if([273,274,278].includes(id)){await service('M01030',10,[{mode:'buy',id,quantity:1}]);return;}
-    assert.ok(world.value.recipe_unlock_indices.includes(id-1),`Recipe ${id} must be earned before crafting`);
-    for(const component of catalog[id].ingredients)await prepareRecipe(component);
-    await synthesize(id);assert.ok(quantity(id)>0);
+  const prepareRecipe=async(id,need=1)=>{
+    while(quantity(id)<need){
+      if([210,211,212,213,214,215,229].includes(id)){await buy(id,need-quantity(id));return;}
+      if([273,274,278].includes(id)){await service('M01030',10,[{mode:'buy',id,quantity:need-quantity(id)}]);return;}
+      assert.ok(world.value.recipe_unlock_indices.includes(id-1),`Recipe ${id} must be earned before crafting`);
+      const counts=new Map();for(const component of catalog[id].ingredients)counts.set(component,(counts.get(component)??0)+1);
+      while([...counts].some(([component,count])=>quantity(component)<count)){
+        for(const [component,count]of counts)if(quantity(component)<count)await prepareRecipe(component,count);
+      }
+      await synthesize(id);
+    }
   };
   const farm=async(mapId,id,count=1)=>{
     await go(mapId);
@@ -182,10 +186,10 @@ export async function guildComplete(source,{world,checkpoint=async()=>{},battle=
   await save('guild_start');
   // Ordinary022 yields355/356 at the source's guaranteed rate0. These sale
   // materials fund the errands while retaining331/399 and existing equipment.
-  const moneyBefore=world.value.money,pairPrice=(catalog[355].price>>1)+(catalog[356].price>>1),salePairs=Math.max(0,Math.ceil((5000-moneyBefore)/pairPrice));
+  const moneyBefore=world.value.money,pairPrice=(catalog[355].price>>1)+(catalog[356].price>>1),salePairs=Math.max(0,Math.ceil((12000-moneyBefore)/pairPrice));
   if(salePairs){await farm('M71020',355,salePairs);
     await service('M01033',10,[355,356].map(id=>({mode:'sell',category:'items',id:world.value.inventory.find(row=>row.id===id).instance_id,quantity:salePairs})));}
-  trace.financing={money_before:moneyBefore,cash_needed_for_observed_errands:5000,sale_pairs:salePairs,pair_sale_price:pairPrice,money_after:world.value.money};
+  trace.financing={money_before:moneyBefore,cash_needed_for_observed_errands:12000,sale_pairs:salePairs,pair_sale_price:pairPrice,money_after:world.value.money};
   await go('M01042');await save('tongs_before');
   if(verifyFailures){const failed=new WorldStore(world.snapshot(),source.mapIds),before=failed.snapshot();
     const attempt=innerWhiteForestRunner(source,failed,{say:async({record})=>{if(record.id===29)throw Error('guild admission interrupted');}});
@@ -230,9 +234,9 @@ export async function guildComplete(source,{world,checkpoint=async()=>{},battle=
   await prepareRecipe(230);
   await go('M03051');await save('tea_synthesis_before');await npc('M03051',15);assert.ok(quantity(176)>0);await save('tea_synthesis_complete');
   await go('M03032');await save('god_drill_before');await npc('M03032',19);assert.ok(bit(419,5));assert.equal(journal().stage,'god-drill');await save('god_drill_complete');
-  await object('M70050',12);await farm('M70010',331);await farm('M71020',399);await prepareRecipe(173);await prepareRecipe(224);
-  await go('M01042');await save('first_weapon_forge_before');await service('M01042',10,[{mode:'forge',category:'weapon',id:253}]);
-  assert.ok(Object.values(world.value.equipment.roles).some(rows=>rows.some(row=>row.id===253)));await save('first_weapon_forge_complete');
+  await object('M71078-1-09',88);if(!quantity(247))await farm('M71020',247);await prepareRecipe(225);
+  await go('M01042');await save('first_weapon_forge_before');await service('M01042',10,[{mode:'forge',category:'weapon',id:256}]);
+  assert.ok(Object.values(world.value.equipment.roles).some(rows=>rows.some(row=>row.id===256)));await save('first_weapon_forge_complete');
   await go('M03032');
   await npc('M03032',19);assert.ok(bit(419,6));await go('M29014');await npc('M29014',20);assert.ok(bit(521,3));await save('wolf_commissioned');
   if(peaceful){
@@ -272,9 +276,11 @@ export async function guildComplete(source,{world,checkpoint=async()=>{},battle=
   await runner.runTrigger({mapId:'M71080',triggerId:2});
   assert.ok(bit(614,2));await save('research_final_complete');
   await go('M03032');await save('god_hammer_before');await npc('M03032',19);assert.ok(bit(419,9));assert.equal(journal().status,'completed');await save('god_hammer_complete');
-  await prepareRecipe(205);await prepareRecipe(236);
-  await go('M01042');await save('god_hammer_forge_before');await service('M01042',10,[{mode:'forge',category:'weapon',id:259}]);
-  assert.ok(Object.values(world.value.equipment.roles).some(rows=>rows.some(row=>row.id===259)));await save('god_hammer_forge_complete');
+  if(!quantity(358))await service('M03050',24,[{mode:'buy',id:358,quantity:1}]);
+  await object('M70050',12);await farm('M70010',331);await prepareRecipe(162);
+  if(!quantity(355)||!quantity(356))await farm('M71020',355,1);
+  await go('M01042');await save('god_hammer_forge_before');await service('M01042',10,[{mode:'forge',category:'weapon',id:263}]);
+  assert.ok(Object.values(world.value.equipment.roles).some(rows=>rows.some(row=>row.id===263)));await save('god_hammer_forge_complete');
   await go('M03032');
   const earned=world.snapshot();await npc('M03032',19);assert.deepEqual(world.value.inventory,earned.inventory);assert.deepEqual(world.value.recipe_unlock_indices,earned.recipe_unlock_indices);
   assert.deepEqual(world.value.flags,earned.flags);await save('guild_complete');

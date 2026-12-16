@@ -88,6 +88,12 @@ test('all guild products are made from exact original material slots without a m
     assert.deepEqual(value.inventory,inventoryBefore,'learning a recipe never grants its product');
     const opts=options(id),service=opts.mode==='forge'?forge:synthesize;
     const row=nativeServiceRows(service,value,catalog,opts).find(row=>row.item_id===id);
+    if(!catalog[id].ingredients.length){
+      assert.equal(row?.enabled,false,`${id} ${catalog[id].name} empty recipe must not be craftable`);
+      assert.equal(applyNativeServiceAction(value,service,catalog,opts).changed,false);
+      assert.equal(nativeOwnedQuantity(value,id),0);
+      continue;
+    }
     assert.equal(row?.enabled,true,`${id} ${catalog[id].name}`);
     const result=applyNativeServiceAction(value,service,catalog,opts);
     assert.equal(result.changed,true);assert.equal(result.item_id,id);assert.equal(value.money,175);
@@ -99,7 +105,7 @@ test('all guild products are made from exact original material slots without a m
 
 test('each crafted guild crystal sockets, links actual values and installs its native immunity',async()=>{
   const applicableSkills=Object.values(statusData.skills).filter(skill=>![1,3,5,6].includes(skill.mode_raw));
-  for(const {record,id}of unlocks.filter(({id})=>catalog[id].type===3&&catalog[id].subtype===1)){
+  for(const {record,id}of unlocks.filter(({id})=>catalog[id].type===3&&catalog[id].subtype===1&&catalog[id].ingredients.length)){
     assert.equal(isSupportedCrystalDefinition(items.definitions[id]),true);
     const value=world();ingredients(value,id);applyNativeStoryMutation(value,record);
     applyNativeServiceAction(value,synthesize,catalog,options(id));
