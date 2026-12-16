@@ -163,6 +163,7 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
       if(state.saveMenu?.key(key,event.repeat)){event.preventDefault();return;}
       if(['event','opening'].includes(state.scenes?.phase)&&actions.dialogueKey(key,event.repeat)){event.preventDefault();return;}
       if(state.worldMapView?.key(key,event.repeat)){event.preventDefault();return;}
+      if(state.minimapView?.key(key,event.repeat)){event.preventDefault();return;}
       if(state.menuContext){const kind=key==='Escape'?'cancel':key===' '?'confirm':key==='Tab'?'ignore':'select';const handle=()=>{if(key==='Escape'){if(!event.repeat&&($('partyMenu').hidden?!state.menuContext.preparation:state.operationMenu.escape()))actions.closePartyMenu();return true;}return state.operationMenu.key(key,event.repeat);};const handled=state.menuFeedback?state.menuFeedback.run(kind,handle,{repeat:event.repeat}):handle();if(handled)event.preventDefault();return;}
       if(state.scenes?.phase.startsWith('battle-')){if(actions.battleKey(key,event.repeat))event.preventDefault();return;}
       if(state.scenes?.phase!=='map')return;
@@ -177,6 +178,11 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
         return;
       }
       if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName))return;
+      if (key === 'm' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        if (!event.repeat) actions.toggleMinimap?.();
+        return;
+      }
       if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','Shift',' '].includes(key)){event.preventDefault();if(key===' '){if(!event.repeat)actions.interact();}else if(key==='Shift'){if(!event.repeat)state.running=!state.running;}else state.keys.add(key);}
     },options);
     window.addEventListener('keyup',event=>{
@@ -198,6 +204,6 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
     pointerTarget.addEventListener('pointerdown',event=>{focusTarget.focus();actions.mapPointerDown?.(event);},options);
     pointerTarget.addEventListener('wheel',event=>{event.preventDefault();if(!state.engine?.paused&&state.scenes.phase==='map')state.view.zoom=Math.min(3,Math.max(.15,state.view.zoom*(event.deltaY<0?1.1:1/1.1)));},{...options,passive:false});
   }
-  function disposeInput(){listeners.abort();fullscreen.dispose();state.questGuideView?.dispose();setFastForward(false);state.keys.clear();}
+  function disposeInput(){listeners.abort();fullscreen.dispose();state.questGuideView?.dispose();state.minimapView?.dispose();setFastForward(false);state.keys.clear();}
   return {wire,wireStartupInput,setHdPreference,setQuestGuidePreference,disposeInput,saveKey,isGameFastForwarding,releaseGameInput};
 }

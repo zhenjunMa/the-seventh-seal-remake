@@ -24,6 +24,7 @@ import {playbackFrame} from '../core/story/story_playback.mjs';
 import {isSecretTestNpc, ensureSecretTestGuideNpc} from '../core/story/mtest_challenge.mjs';
 
 import {createExplorationPresentation} from './presentation_handoff.mjs';
+import {resolveMinimapSnapshot} from '../core/exploration/minimap.mjs';
 
 const actorImageFields = [['sheet','bitmap'], ['intrinsic_sheet','intrinsic_bitmap'], ['shadow_sheet','shadow_bitmap']];
 const returnCacheMs = 15000;
@@ -381,6 +382,9 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
     await Promise.all(images.map(({pose,path,scope,field})=>state.resources.attach(pose,path,scope,field)));
   }
   function commitView(scene,at,reason) {
+    state.minimapView?.close({notify:false});
+    const minimap=resolveMinimapSnapshot({index:state.minimapIndex,location:{...at,map_id:scene.data.id}});
+    if(minimap)state.minimapView?.preload(minimap.image);
     if(scene!==gaitScene&&reason!=='boot'){
       if(scene.data.name)state.mapNameNoticeView?.show(scene.data.name);
       else state.mapNameNoticeView?.close();
@@ -579,6 +583,19 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
     if(state.worldMap?.phase!=='open')return;
     state.worldMap.close();actions.status('已返回当前地图。');focusTarget.focus();
   }
+  function closeMinimap(){
+    state.minimapView?.close({notify:false});
+    focusTarget.focus({preventScroll:true});
+  }
+  function toggleMinimap(){
+    if(!state.minimapView)return;
+    if(state.minimapView.isOpen){closeMinimap();return;}
+    if(state.scenes?.phase!=='map')return;
+    const snapshot=resolveMinimapSnapshot({index:state.minimapIndex,location:state.world.location});
+    if(!snapshot){actions.status('当前场景尚未生成缩略图。');return;}
+    state.keys.clear();
+    state.minimapView.open(snapshot);
+  }
   async function routeExit(exit){
     if(state.scenes.phase!=='map')return;
     const mapId=state.world.location.map_id,gate=storyBindings(mapId).routes.find(row=>row.record_id===exit.record_id)?.requires_flag;
@@ -755,5 +772,5 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
       void scene.loadRemaining().catch(error=>actions.log?.({type:'map-background-load-failed',map_id:scene.data.id,error:error.message}));
     }
   }
-  return {explorationPresentation:presentation,role, sheetAction, buildHud, prepareMap, prepareMapView, ensurePartyMapSprites, stopMapPreload, validateEntry, commitView, changeMap, follow, fit, resize, npcAvailable, updateNearest, mapPointerDown, approachConversation, objectBitmap, transitionFor, renderWorldMap,selectWorldMapDestination,closeWorldMap, routeExit, paint, presentLoadedMap, updateExploration,renderExploration,captureSavePreview};
+  return {explorationPresentation:presentation,role, sheetAction, buildHud, prepareMap, prepareMapView, ensurePartyMapSprites, stopMapPreload, validateEntry, commitView, changeMap, follow, fit, resize, npcAvailable, updateNearest, mapPointerDown, approachConversation, objectBitmap, transitionFor, renderWorldMap,selectWorldMapDestination,closeWorldMap, toggleMinimap, closeMinimap, routeExit, paint, presentLoadedMap, updateExploration,renderExploration,captureSavePreview};
 }

@@ -606,6 +606,12 @@
       ]
     },
     {
+      "path": "export_minimaps.py",
+      "role": "independent-source-export",
+      "build_targets": [],
+      "imported_by": []
+    },
+    {
       "path": "export_media.py",
       "role": "daily-entry",
       "build_targets": [],

@@ -1,0 +1,26 @@
+.scene-minimap {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  background: rgba(6, 10, 15, 0.45);
+  overflow: hidden;
+  outline: none;
+  cursor: pointer;
+}
+
+.scene-minimap-viewport {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 560px;
+  height: 416px;
+  transform: translate(-50%, -50%) scale(var(--minimap-scale, 1));
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.scene-minimap-viewport canvas {
+  width: 560px;
+  height: 416px;
+  display: block;
+}

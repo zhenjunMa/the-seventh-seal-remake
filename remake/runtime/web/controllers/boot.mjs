@@ -24,6 +24,7 @@ import {MapNameNoticeView} from '../map_name_notice_view.mjs';
 import {nativeNpcActionBindings} from '../core/exploration/map_npcs.mjs';
 import {loadMapMovementConfig} from '../core/exploration/map_locomotion.mjs';
 import {WorldMapView} from "../world_map_view.mjs";
+import {SceneMinimapView} from "../scene_minimap_view.mjs";
 import {runtimeContent,runtimeContentDefinition,validateContentRegistration} from "../core/content/content_registry.mjs";
 import {StoryRepository} from "../core/story/story_repository.mjs";
 import {worldMapEntry} from "../core/exploration/map_connections.mjs";
@@ -302,6 +303,8 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
     state.worldMapView=await WorldMapView.create({manifest:await actions.json('data/world_map_ui.json'),
       root:$('worldMapPanel'),image:actions.image,select:actions.selectWorldMapDestination,
       close:actions.closeWorldMap,status:actions.status,cue:name=>state.audio?.playCue(name)});
+    state.minimapIndex=await actions.json('content/minimaps/index.json',{optional:true});
+    state.minimapView=new SceneMinimapView({root:$('sceneMinimap'),onClose:actions.closeMinimap});
     $('boundaries').textContent=state.catalog.boundaries;$('scopeText').textContent=state.catalog.introduction;
     state.itemData=(await actions.initializeRuntimeConfiguration({shared:true},async()=>{
       const {menu,battle,sampleBattle,partySkills,partyRewards,initialMoney}=await rules;

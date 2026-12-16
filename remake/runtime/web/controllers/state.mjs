@@ -71,6 +71,8 @@ export function createRuntimeState($) {
     battleUnavailable: '',
     worldMap: null,
     worldMapView: null,
+    minimapIndex: null,
+    minimapView: null,
     routeEvents: null,
     encounterData: null,
     forestData: null,
