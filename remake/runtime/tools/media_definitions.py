@@ -82,8 +82,9 @@ def alternate_font_manifest(name):
 
 
 class MediaDefinitions:
-    def __init__(self, runtime, generated=None, media_documents=None, fingerprints=None):
+    def __init__(self, runtime, generated=None, media_documents=None, fingerprints=None, ignore_fingerprint=False):
         self.runtime = Path(runtime)
+        self.ignore_fingerprint = ignore_fingerprint
         self.web = self.runtime / 'web'
         self.documents = {}
         self.required = set()
@@ -336,7 +337,7 @@ class MediaDefinitions:
         if original(name) and isinstance(digest, str) and re.fullmatch('[a-f0-9]{64}', digest):
             key = name.replace('\\', '/')
             previous = self.inputs.get(key)
-            if previous and previous != digest:
+            if previous and previous != digest and not self.ignore_fingerprint:
                 raise ValueError('固定定义中的原版指纹冲突：' + key)
             self.inputs[key] = digest
 

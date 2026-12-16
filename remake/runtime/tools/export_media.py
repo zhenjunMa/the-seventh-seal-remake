@@ -42,7 +42,7 @@ class MediaBuilder:
         self.original = self.fingerprints.original
         self.media_formats = media_formats or {}
         self.plan = MediaDefinitions(self.runtime, generated=generated, media_documents=media_documents,
-                                     fingerprints=self.fingerprints)
+                                     fingerprints=self.fingerprints, ignore_fingerprint=ignore_fingerprint)
         self.force = force
         self.images_only = images_only
         self.ignore_fingerprint = ignore_fingerprint
