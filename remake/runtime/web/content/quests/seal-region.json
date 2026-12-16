@@ -10,7 +10,7 @@
       "maps": ["M03050", "ELF-FOREST-P", "ELF-FOREST-Q", "M03032", "M03044", "M03011", "M03061", "M03065", "M03043-4", "M29011", "M29014", "M29015", "REBIRTH-B04", "REBIRTH-S01", "REBIRTH-D02", "REBIRTH-A01"],
       "stages": [
         {"id": "complete", "status": "completed", "text": "已面对隐藏的第七能量，返回守护者身边并取回颠覆的美德。", "when": {"flag": {"index": 215, "bit": 1, "value": true}}},
-        {"id": "trials", "status": "active", "text": "六种元素石版已合而为一。请携带六大能量的证明，前往封印圣殿面对隐藏的第七能量。若仍未完成六类试炼，应读取合成前的存档。", "summary": "携带六大能量证明前往封印圣殿", "when": {"flag": {"index": 227, "bit": 1, "value": true}}},
+        {"id": "trials", "status": "active", "text": "六种元素石版已合而为一。请携带六大能量的证明，前往封印圣殿面对隐藏的第七能量。", "summary": "携带六大能量证明前往封印圣殿", "when": {"flag": {"index": 227, "bit": 1, "value": true}}},
         {"id": "combine-tablets", "status": "active", "text": "已集齐六大能量的证明，可在封印遗迹将六块元素石版合而为一。", "summary": "在封印遗迹合成元素石版", "when": {"all": [{"flag": {"index": 428, "bit": 1, "value": true}}, {"item": 299}, {"item": 300}, {"item": 301}, {"item": 302}, {"item": 303}, {"item": 304}]}},
         {"id": "six-trials", "status": "active", "text": "已集齐六块元素石版，前往封印遗迹完成六类试炼并取得六大能量的证明。", "summary": "前往封印遗迹完成六类元素试炼", "when": {"all": [{"flag": {"index": 428, "bit": 1, "value": true}}, {"item": 9}, {"item": 290}, {"item": 291}, {"item": 292}, {"item": 293}, {"item": 294}]}},
         {"id": "collect-tablets", "status": "active", "text": "已从基尔果雷处得知其余石版的去向，完成持有者的委托以收齐六块元素石版。", "summary": "收集其余元素石版（风、火、日、月）", "when": {"all": [{"flag": {"index": 428, "bit": 1, "value": true}}, {"flag": {"index": 407, "bit": 3, "value": true}}]}},

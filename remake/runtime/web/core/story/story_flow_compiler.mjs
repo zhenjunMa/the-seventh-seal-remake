@@ -13,6 +13,33 @@ const sunPedestalOrder=[
   'JUDGELIGH-A01','JUDGELIGH-C01','JUDGELIGH-C02','JUDGELIGH-B01',
   'JUDGELIGH-D02','JUDGELIGH-B02','JUDGELIGH-D01','JUDGELIGH-A02',
 ];
+const sealTrialProofIds=[299,300,301,302,303,304];
+
+function addSealCombineProofGuard(table,commands,id,end){
+  if(table.id!=='REBIRTH-D02')return;
+  const lastTablet=commands.find(command=>command.record_id===2&&command.op==='test_native_condition');
+  if(!lastTablet)return;
+  const combineEntry=lastTablet.if_true;
+  const prefix=`${id}:seal-proofs`;
+  const blocked=`${prefix}:blocked`;
+  lastTablet.if_true=`${prefix}:0`;
+  for(let i=0;i<sealTrialProofIds.length;i++){
+    commands.push({
+      id:`${prefix}:${i}`,
+      op:'test_native_condition',
+      condition_type:4,
+      condition_index:0,
+      condition_bit:sealTrialProofIds[i],
+      condition_byte_raw_0b:0,
+      if_true:i+1<sealTrialProofIds.length?`${prefix}:${i+1}`:combineEntry,
+      if_false:blocked,
+    });
+  }
+  commands.push(
+    {id:blocked,op:'say',record_id:4,text:'请先完成六大试炼来展示自己的实力！'},
+    {id:`${blocked}:end`,op:'jump',target:end},
+  );
+}
 
 function addSunPedestalClose(table,choices,commands,id,end){
   const step=sunPedestalOrder.indexOf(table.id)+1;
@@ -146,6 +173,7 @@ export function compileTlkFlow(table,{choices}){
   }
   addSunPedestalClose(table,choices,commands,id,end);
   addWindFailureChoice(table,commands,id,end);
+  addSealCombineProofGuard(table,commands,id,end);
   commands.push({id:end,op:'end'});
   return validateStoryFlow({schema:'seventh-seal-story-flow',version:1,id,map_id:table.id,entry:entries[table.records[0].id],entries,commands});
 }
