@@ -243,22 +243,6 @@ export class SceneMinimapView {
       ctx.restore();
     }
 
-    // Current scene name written directly at top of map (no frame/box)
-    if (snapshot.title) {
-      ctx.save();
-      ctx.font = '700 13px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = 'rgba(6, 10, 16, 0.9)';
-      const titleY = Math.max(4, fit.offsetY - 14);
-      ctx.strokeText(snapshot.title, LOGICAL_WIDTH / 2, titleY);
-      ctx.fillStyle = '#f5e2b5';
-      ctx.fillText(snapshot.title, LOGICAL_WIDTH / 2, titleY);
-      ctx.restore();
-    }
-
     // Player bright yellow dot with gentle pulse halo
     const px = fit.offsetX + snapshot.player.x * fit.scale;
     const py = fit.offsetY + snapshot.player.y * fit.scale;
