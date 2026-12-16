@@ -13,6 +13,7 @@ import json
 import math
 from pathlib import Path
 import re
+import struct
 
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -134,6 +135,59 @@ def dedupe_markers(markers, merge_dist=140.0):
     return merged
 
 
+def tlk_choice_targets(record):
+    """Extract choice branch target record IDs from a native TLK record."""
+    targets = []
+    if record.get('kind') != 0 or record.get('style') != 1:
+        return targets
+    raw_hex = record.get('raw_hex')
+    if raw_hex:
+        raw = bytes.fromhex(raw_hex)
+        if len(raw) == 0x66F:
+            for idx in range(3):
+                off = 0x537 + idx * 104
+                target = struct.unpack_from('<I', raw, off + 100)[0]
+                if target > 0:
+                    targets.append(target)
+    elif isinstance(record.get('choices'), list):
+        for c in record['choices']:
+            target = c.get('recordId') or c.get('record_id') or 0
+            if isinstance(target, int) and target > 0:
+                targets.append(target)
+    return targets
+
+
+def story_world_map_triggers(story_map):
+    """Find StoryFlow triggers whose TLK chain opens the world map (mutation_type==9, mutation_index==0)."""
+    results = []
+    recs = {r['id']: r for r in story_map.get('records', [])}
+    for desc in story_map.get('descriptors', []):
+        if desc.get('state_raw') != 2 or not desc.get('cells'):
+            continue
+        visited = set()
+        stack = [desc.get('field_26_raw')]
+        opens_world_map = False
+        while stack:
+            rid = stack.pop()
+            if not rid or rid in visited or rid not in recs:
+                continue
+            visited.add(rid)
+            r = recs[rid]
+            if r.get('mutation_type') == 9 and r.get('mutation_index') == 0:
+                opens_world_map = True
+                break
+            if r.get('kind') != 2:
+                for nxt in (r.get('next'), r.get('if_true'), r.get('if_false')):
+                    if isinstance(nxt, int) and nxt > 0:
+                        stack.append(nxt)
+                for nxt in tlk_choice_targets(r):
+                    stack.append(nxt)
+        if opens_world_map:
+            for cx, cy in cluster_cells(desc['cells']):
+                results.append((desc.get('id'), cx, cy))
+    return results
+
+
 def story_trigger_transfers(mid, story_map, all_maps):
     """Find StoryFlow triggers whose TLK chain contains a kind==2 map transfer."""
     results = []
@@ -167,7 +221,7 @@ def story_trigger_transfers(mid, story_map, all_maps):
     return results
 
 
-def build_all(only_group=None):
+def build_all(only_group=None, index_only=False):
     all_maps = {}
     for p in sorted(glob.glob(str(MAPS_DIR / '*.json'))):
         d = json.loads(Path(p).read_text(encoding='utf-8'))
@@ -176,11 +230,11 @@ def build_all(only_group=None):
     cmr = json.loads(CHAPTER_RESOURCES_PATH.read_text(encoding='utf-8'))
     story = json.loads(CHAPTER_STORY_PATH.read_text(encoding='utf-8'))
     rc = json.loads(RUNTIME_CONTENT_PATH.read_text(encoding='utf-8'))
-    load_bg = load_bg_loader()
+    load_bg = None if index_only else load_bg_loader()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     # Clean old files when doing full rebuild
-    if only_group == 'all':
+    if only_group == 'all' and not index_only:
         for old in OUT_DIR.glob('*.webp'):
             old.unlink()
 
@@ -241,26 +295,27 @@ def build_all(only_group=None):
 
             scale = min(1400 / raw_w, 960 / raw_h, 0.55)
             out_w, out_h = max(1, round(raw_w * scale)), max(1, round(raw_h * scale))
-            # Transparent RGBA canvas so the stitched dungeon floats cleanly with zero border box!
-            canvas = Image.new('RGBA', (out_w, out_h), (0, 0, 0, 0))
-
-            for mid, (px, py) in sorted(raw_pos.items(), key=lambda kv: (kv[1][1], kv[1][0])):
-                bg = load_bg(mid)
-                if bg is None:
-                    continue
-                tw, th = max(1, round(bg.width * scale)), max(1, round(bg.height * scale))
-                tile = bg.resize((tw, th), Image.Resampling.LANCZOS)
-                mask = Image.new('L', (tw, th), 0)
-                dr = ImageDraw.Draw(mask)
-                cx, cy = tw / 2, th / 2
-                hw, hh = ISO_SX * scale * 1.06, ISO_SY * scale * 1.12
-                dr.polygon([(cx, cy - hh), (cx + hw, cy), (cx, cy + hh), (cx - hw, cy)], fill=255)
-                mask = mask.filter(ImageFilter.GaussianBlur(radius=max(1, round(4 * scale))))
-                ox, oy = round((px - min_x) * scale), round((py - min_y) * scale)
-                canvas.paste(tile, (ox, oy), mask)
-
             out_file = f'{region_id}.webp'
-            canvas.save(OUT_DIR / out_file, 'WEBP', quality=82, method=4)
+            if not index_only:
+                # Transparent RGBA canvas so the stitched dungeon floats cleanly with zero border box!
+                canvas = Image.new('RGBA', (out_w, out_h), (0, 0, 0, 0))
+
+                for mid, (px, py) in sorted(raw_pos.items(), key=lambda kv: (kv[1][1], kv[1][0])):
+                    bg = load_bg(mid)
+                    if bg is None:
+                        continue
+                    tw, th = max(1, round(bg.width * scale)), max(1, round(bg.height * scale))
+                    tile = bg.resize((tw, th), Image.Resampling.LANCZOS)
+                    mask = Image.new('L', (tw, th), 0)
+                    dr = ImageDraw.Draw(mask)
+                    cx, cy = tw / 2, th / 2
+                    hw, hh = ISO_SX * scale * 1.06, ISO_SY * scale * 1.12
+                    dr.polygon([(cx, cy - hh), (cx + hw, cy), (cx, cy + hh), (cx - hw, cy)], fill=255)
+                    mask = mask.filter(ImageFilter.GaussianBlur(radius=max(1, round(4 * scale))))
+                    ox, oy = round((px - min_x) * scale), round((py - min_y) * scale)
+                    canvas.paste(tile, (ox, oy), mask)
+
+                canvas.save(OUT_DIR / out_file, 'WEBP', quality=82, method=4)
 
             rooms = {}
             markers = []
@@ -318,10 +373,12 @@ def build_all(only_group=None):
                             })
 
                 story_map = story['maps'].get(mid, {})
+                special_trigger_ids = set()
                 for desc in story_map.get('descriptors', []):
                     spec = REBIRTH_SPECIAL_MARKERS.get((mid, 'trigger', desc.get('id')))
                     cells = desc.get('cells') or []
                     if spec and cells:
+                        special_trigger_ids.add(desc.get('id'))
                         cx = sum(c['x'] + 0.5 for c in cells) / len(cells) * 16
                         cy = sum(c['y'] + 0.5 for c in cells) / len(cells) * 16
                         markers.append({
@@ -331,6 +388,17 @@ def build_all(only_group=None):
                             'x': round(px - min_x + cx, 1),
                             'y': round(py - min_y + cy, 1),
                         })
+
+                for desc_id, cx, cy in story_world_map_triggers(story_map):
+                    if desc_id in special_trigger_ids:
+                        continue
+                    markers.append({
+                        'label': '世界地图',
+                        'kind': 'exit',
+                        'map_id': mid,
+                        'x': round(px - min_x + cx, 1),
+                        'y': round(py - min_y + cy, 1),
+                    })
 
             regions[region_id] = {
                 'id': region_id,
@@ -353,18 +421,22 @@ def build_all(only_group=None):
         for mid, d in sorted(all_maps.items()):
             if mid in stitched_map_ids:
                 continue
-            bg = load_bg(mid)
-            if bg is None:
-                continue
             raw_w = d['movement']['width'] * 16
             raw_h = d['movement']['height'] * 16
             scale = min(1024 / raw_w, 768 / raw_h, 0.75)
             out_w, out_h = max(1, round(raw_w * scale)), max(1, round(raw_h * scale))
-            thumb = bg.resize((out_w, out_h), Image.Resampling.LANCZOS)
 
             region_id = f'map_{mid.lower()}'
             out_file = f'{region_id}.webp'
-            thumb.save(OUT_DIR / out_file, 'WEBP', quality=80, method=4)
+            if index_only:
+                if not (OUT_DIR / out_file).exists():
+                    continue
+            else:
+                bg = load_bg(mid)
+                if bg is None:
+                    continue
+                thumb = bg.resize((out_w, out_h), Image.Resampling.LANCZOS)
+                thumb.save(OUT_DIR / out_file, 'WEBP', quality=80, method=4)
 
             markers = []
             seen_trigger_targets = set()
@@ -416,8 +488,16 @@ def build_all(only_group=None):
                             'y': round(cy, 1),
                         })
 
-            # Conditional StoryFlow map transfers
+            # Conditional StoryFlow map transfers & world-map opening triggers
             story_map = story['maps'].get(mid, {})
+            for _desc_id, cx, cy in story_world_map_triggers(story_map):
+                markers.append({
+                    'label': '世界地图',
+                    'kind': 'exit',
+                    'map_id': mid,
+                    'x': round(cx, 1),
+                    'y': round(cy, 1),
+                })
             for cx, cy, tid in story_trigger_transfers(mid, story_map, all_maps):
                 if tid in seen_trigger_targets:
                     continue
@@ -468,8 +548,9 @@ def build_all(only_group=None):
 def main():
     parser = argparse.ArgumentParser(description='Export pre-generated minimap thumbnails.')
     parser.add_argument('--group', default='all', choices=['all', 'rebirth'])
+    parser.add_argument('--index-only', action='store_true', help='Regenerate index.json without re-encoding WebP thumbnails.')
     args = parser.parse_args()
-    build_all(only_group=args.group)
+    build_all(only_group=args.group, index_only=args.index_only)
 
 
 if __name__ == '__main__':
