@@ -1,0 +1,16 @@
+remake/runtime/tools/export_media.py
+  h_6487f5ff6d1000 45
+remake/runtime/tools/media_definitions.py
+  h_6487f5ff6d1000 85,87,340
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "bcd0dc225caf7375353de0b514d050f5e6476783",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
