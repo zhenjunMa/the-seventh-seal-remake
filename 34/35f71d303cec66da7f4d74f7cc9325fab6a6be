@@ -1,0 +1,16 @@
+remake/runtime/tools/export_minimaps.py
+  h_6487f5ff6d1000 16,138-190,224,233,237,299-318,376,381,392-402,431-439,491,493-500,551,553
+remake/runtime/web/content/minimaps/index.json
+  h_6487f5ff6d1000 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "3435f71d303cec66da7f4d74f7cc9325fab6a6be",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
