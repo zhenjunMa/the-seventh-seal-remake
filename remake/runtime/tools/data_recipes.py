@@ -141,7 +141,10 @@ class DataRecipes:
             for _, reference in self.nodes[definition['clips'][0]][1]:
                 clip = dict(self.nodes[reference[0]][1])
                 source = dict(self.nodes[clip['source'][0]][1])
-                index = source['header_hex'][0]
+                header_ref = source.get('header_hex')
+                if not isinstance(header_ref, list):
+                    continue
+                index = header_ref[0]
                 node = self.nodes[index]
                 if node[0] != 'source' or node[2:5] != [0, 16, 'hex'] or not node[1].casefold().endswith('.wav'):
                     continue

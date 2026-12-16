@@ -33,7 +33,7 @@ function createGroup(category, label, items, emptyText) {
     summary.className = 'quest-guide-summary';
     summary.textContent = item.summary || item.text || '';
 
-    if (category === 'main' && item.id === 'main-story-progression') {
+    if (category === 'main') {
       li.append(summary);
     } else {
       const name = document.createElement('div');

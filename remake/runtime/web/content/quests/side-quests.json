@@ -37,102 +37,6 @@
       ]
     },
     {
-      "id": "ember-forge-material",
-      "name": "锻材店老板的委托",
-      "category": "side",
-      "order": 12,
-      "maps": ["M01051", "M70010"],
-      "stages": [
-        {
-          "id": "complete",
-          "status": "completed",
-          "text": "已将血花镧交还炎城锻材店老板。",
-          "when": {"flag": {"index": 31, "bit": 2, "value": true}}
-        },
-        {
-          "id": "missed",
-          "status": "hidden",
-          "text": "",
-          "when": {"flag": {"index": 10, "bit": 2, "value": true}}
-        },
-        {
-          "id": "return-material",
-          "status": "active",
-          "text": "已寻回血花镧，回炎城锻材店交给老板。",
-          "summary": "将血花镧交还炎城锻材店老板",
-          "when": {"all": [{"flag": {"index": 31, "bit": 1, "value": true}}, {"item": 349}]}
-        },
-        {
-          "id": "find-material",
-          "status": "active",
-          "text": "前往白木森林帮炎城锻材店老板寻回血花镧。",
-          "summary": "前往白木森林寻找血花镧",
-          "when": {"flag": {"index": 31, "bit": 1, "value": true}}
-        },
-        {
-          "id": "available",
-          "status": "available",
-          "text": "前往炎城锻材店找老板。",
-          "summary": "前往炎城锻材店找老板",
-          "when": {"world_map_unlocked": {"area": 0, "index": 0}}
-        },
-        {
-          "id": "unavailable",
-          "status": "hidden",
-          "text": "",
-          "when": {"all": []}
-        }
-      ]
-    },
-    {
-      "id": "ember-lost-armband",
-      "name": "遗失的臂环",
-      "category": "side",
-      "order": 14,
-      "maps": ["M01050"],
-      "stages": [
-        {
-          "id": "complete",
-          "status": "completed",
-          "text": "已将臂环交还炎城锻材店外学徒。",
-          "when": {"flag": {"index": 5, "bit": 3, "value": true}}
-        },
-        {
-          "id": "missed",
-          "status": "hidden",
-          "text": "",
-          "when": {"flag": {"index": 10, "bit": 2, "value": true}}
-        },
-        {
-          "id": "return-armband",
-          "status": "active",
-          "text": "已找回臂环，交给炎城锻材店外学徒。",
-          "summary": "将臂环交还炎城锻材店外学徒",
-          "when": {"all": [{"flag": {"index": 5, "bit": 1, "value": true}}, {"item": 299}]}
-        },
-        {
-          "id": "find-armband",
-          "status": "active",
-          "text": "前往里白木森林寻找学徒遗失的臂环。",
-          "summary": "前往里白木森林寻找遗失的臂环",
-          "when": {"flag": {"index": 5, "bit": 1, "value": true}}
-        },
-        {
-          "id": "available",
-          "status": "available",
-          "text": "前往炎城锻材店外找学徒。",
-          "summary": "前往炎城锻材店外找学徒",
-          "when": {"flag": {"index": 31, "bit": 2, "value": true}}
-        },
-        {
-          "id": "unavailable",
-          "status": "hidden",
-          "text": "",
-          "when": {"all": []}
-        }
-      ]
-    },
-    {
       "id": "ember-hide-and-seek",
       "name": "炎城捉迷藏",
       "category": "side",
@@ -142,14 +46,28 @@
         {
           "id": "complete",
           "status": "completed",
-          "text": "已帮炎城的小女孩完成捉迷藏。",
-          "when": {"flag": {"index": 4, "bit": 9, "value": true}}
+          "text": "已在翠碧湖救出小吉，完成炎城捉迷藏事件。",
+          "when": {"flag": {"index": 4, "bit": 12, "value": true}}
         },
         {
           "id": "missed",
           "status": "hidden",
           "text": "",
           "when": {"flag": {"index": 10, "bit": 2, "value": true}}
+        },
+        {
+          "id": "xiaoji-search",
+          "status": "active",
+          "text": "小吉在捉迷藏时失踪了，在炎城打听后前往翠碧湖寻找小吉。",
+          "summary": "在炎城打听线索并前往翠碧湖寻找小吉",
+          "when": {"flag": {"index": 4, "bit": 11, "value": true}}
+        },
+        {
+          "id": "xiaoji-available",
+          "status": "available",
+          "text": "在炎城街道找小女孩。",
+          "summary": "在炎城街道找小女孩",
+          "when": {"all": [{"flag": {"index": 4, "bit": 4, "value": true}}, {"flag": {"index": 4, "bit": 10, "value": true}}]}
         },
         {
           "id": "round2-report",
@@ -168,9 +86,9 @@
         {
           "id": "round2-available",
           "status": "available",
-          "text": "在炎城街道再找小女孩玩捉迷藏。",
+          "text": "在炎城街道找小女孩再玩捉迷藏。",
           "summary": "在炎城街道找小女孩再玩捉迷藏",
-          "when": {"all": [{"flag": {"index": 4, "bit": 4, "value": true}}, {"flag": {"index": 31, "bit": 2, "value": true}}]}
+          "when": {"all": [{"flag": {"index": 4, "bit": 4, "value": true}}, {"flag": {"index": 31, "bit": 2, "value": true}}, {"not": {"flag": {"index": 4, "bit": 9, "value": true}}}]}
         },
         {
           "id": "round1-available",
@@ -292,6 +210,34 @@
       ]
     },
     {
+      "id": "seal-water-tablet",
+      "name": "基尔果雷的水之石版",
+      "category": "side",
+      "order": 30,
+      "maps": ["M03011"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已从基尔果雷处取得水之石版。",
+          "when": {"any": [{"flag": {"index": 407, "bit": 3, "value": true}}, {"flag": {"index": 227, "bit": 1, "value": true}}, {"item": 291}]}
+        },
+        {
+          "id": "buy-tablet",
+          "status": "active",
+          "text": "回飘城酒吧找基尔果雷买下水之石版。",
+          "summary": "回飘城酒吧找基尔果雷买下水之石版",
+          "when": {"any": [{"flag": {"index": 407, "bit": 1, "value": true}}, {"flag": {"index": 407, "bit": 2, "value": true}}]}
+        },
+        {
+          "id": "unavailable",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    },
+    {
       "id": "seal-rofi-tablet",
       "name": "罗菲的古文石板",
       "category": "side",
@@ -401,6 +347,48 @@
           "text": "前往力城宿屋找索罗医生询问解药。",
           "summary": "前往力城宿屋找索罗医生询问解药",
           "when": {"flag": {"index": 519, "bit": 2, "value": true}}
+        },
+        {
+          "id": "unavailable",
+          "status": "hidden",
+          "text": "",
+          "when": {"all": []}
+        }
+      ]
+    },
+    {
+      "id": "seal-fire-tablet",
+      "name": "力城锻造师的火之石版",
+      "category": "side",
+      "order": 34,
+      "maps": ["M29015", "M29011"],
+      "stages": [
+        {
+          "id": "complete",
+          "status": "completed",
+          "text": "已从力城锻造师处取得火之石版。",
+          "when": {"any": [{"flag": {"index": 522, "bit": 5, "value": true}}, {"flag": {"index": 227, "bit": 1, "value": true}}, {"item": 9}]}
+        },
+        {
+          "id": "confront-smith",
+          "status": "active",
+          "text": "已查明柜台后的秘密，回力城武器店找锻造师取得火之石版。",
+          "summary": "回力城武器店找锻造师取得火之石版",
+          "when": {"flag": {"index": 522, "bit": 3, "value": true}}
+        },
+        {
+          "id": "ask-guard",
+          "status": "active",
+          "text": "前往力城空塔找守卫打听锻造师的争执详情。",
+          "summary": "到力城空塔找守卫打听锻造师的事",
+          "when": {"flag": {"index": 522, "bit": 2, "value": true}}
+        },
+        {
+          "id": "ask-around",
+          "status": "active",
+          "text": "力城锻造师不肯交出石版，在店里附近打听他的线索。",
+          "summary": "在力城武器店附近打听锻造师线索",
+          "when": {"flag": {"index": 522, "bit": 1, "value": true}}
         },
         {
           "id": "unavailable",

@@ -35,13 +35,6 @@
           "status": "active",
           "text": "前往火之谷祭坛。",
           "summary": "前往火之谷祭坛",
-          "when": {"all": [{"flag": {"index": 10, "bit": 5, "value": true}}, {"flag": {"index": 23, "bit": 1, "value": true}}]}
-        },
-        {
-          "id": "finale-return",
-          "status": "active",
-          "text": "前往火之谷王厅与祭坛。",
-          "summary": "前往火之谷王厅与祭坛",
           "when": {"flag": {"index": 10, "bit": 5, "value": true}}
         },
         {
@@ -79,31 +72,45 @@
           "when": {"flag": {"index": 384, "bit": 1, "value": true}}
         },
         {
+          "id": "ember-city-tower-pursuit",
+          "status": "active",
+          "text": "追击并前往炎城空塔。",
+          "summary": "追击并前往炎城空塔",
+          "when": {"flag": {"index": 4, "bit": 25, "value": true}}
+        },
+        {
           "id": "ember-city-pursuit",
           "status": "active",
-          "text": "在炎城街道与白木森林继续追查。",
-          "summary": "在炎城街道与白木森林继续追查",
+          "text": "在炎城内追击。",
+          "summary": "在炎城内追击",
           "when": {"flag": {"index": 384, "bit": 2, "value": true}}
+        },
+        {
+          "id": "melted-jade-lake",
+          "status": "active",
+          "text": "穿越翠碧湖前往炎城。",
+          "summary": "穿越翠碧湖前往炎城",
+          "when": {"flag": {"index": 394, "bit": 1, "value": true}}
         },
         {
           "id": "return-ember-city",
           "status": "active",
-          "text": "从火之谷返回炎城。",
-          "summary": "从火之谷返回炎城",
+          "text": "经白木森林前往翠碧湖追击。",
+          "summary": "经白木森林前往翠碧湖追击",
           "when": {"flag": {"index": 471, "bit": 1, "value": true}}
         },
         {
           "id": "fire-valley-elder",
           "status": "active",
-          "text": "前往火之谷祭坛与长老对话。",
-          "summary": "前往火之谷祭坛与长老对话",
+          "text": "前往火之谷祭坛查看。",
+          "summary": "前往火之谷祭坛查看",
           "when": {"flag": {"index": 10, "bit": 2, "value": true}}
         },
         {
           "id": "franco-rest",
           "status": "active",
-          "text": "返回飘城佛兰珂房间休息。",
-          "summary": "返回飘城佛兰珂房间休息",
+          "text": "返回佛兰珂房间休息。",
+          "summary": "返回佛兰珂房间休息",
           "when": {"flag": {"index": 428, "bit": 3, "value": true}}
         },
         {
@@ -123,15 +130,15 @@
         {
           "id": "franco-palace",
           "status": "active",
-          "text": "前往飘城法王城接取委托。",
-          "summary": "前往飘城法王城接取委托",
+          "text": "前往法王厅见父亲。",
+          "summary": "前往法王厅见父亲",
           "when": {"flag": {"index": 426, "bit": 1, "value": true}}
         },
         {
           "id": "ember-city-detective",
           "status": "active",
-          "text": "回炎城找侦探戴丽尔。",
-          "summary": "回炎城找侦探戴丽尔",
+          "text": "回炎城找侦探。",
+          "summary": "回炎城找侦探",
           "when": {"flag": {"index": 107, "bit": 1, "value": true}}
         },
         {
@@ -158,8 +165,8 @@
         {
           "id": "tabas-second-visit",
           "status": "active",
-          "text": "再访炎城塔巴斯家向塔巴斯打听线索。",
-          "summary": "再访炎城塔巴斯家向塔巴斯打听线索",
+          "text": "回塔巴斯家询问重新封印的方法。",
+          "summary": "回塔巴斯家询问重新封印的方法",
           "when": {"flag": {"index": 26, "bit": 1, "value": true}}
         },
         {
@@ -170,10 +177,52 @@
           "when": {"flag": {"index": 16, "bit": 1, "value": true}}
         },
         {
-          "id": "ember-city-white-forest",
+          "id": "fire-valley-emergency",
           "status": "active",
-          "text": "在炎城打听消息后前往白木森林。",
-          "summary": "在炎城打听消息后前往白木森林",
+          "text": "在火之谷寻找朱特。",
+          "summary": "在火之谷寻找朱特",
+          "when": {"flag": {"index": 5, "bit": 3, "value": true}}
+        },
+        {
+          "id": "ember-return-armband",
+          "status": "active",
+          "text": "将臂环交还炎城锻材店外学徒。",
+          "summary": "将臂环交还炎城锻材店外学徒",
+          "when": {"all": [{"flag": {"index": 5, "bit": 1, "value": true}}, {"item": 299}]}
+        },
+        {
+          "id": "ember-find-armband",
+          "status": "active",
+          "text": "前往里白木森林寻找遗失的臂环。",
+          "summary": "前往里白木森林寻找遗失的臂环",
+          "when": {"flag": {"index": 5, "bit": 1, "value": true}}
+        },
+        {
+          "id": "ember-meet-apprentice",
+          "status": "active",
+          "text": "离开炎城锻材店。",
+          "summary": "离开炎城锻材店",
+          "when": {"flag": {"index": 31, "bit": 2, "value": true}}
+        },
+        {
+          "id": "ember-return-material",
+          "status": "active",
+          "text": "将血花镧交还炎城锻材店老板。",
+          "summary": "将血花镧交还炎城锻材店老板",
+          "when": {"all": [{"flag": {"index": 31, "bit": 1, "value": true}}, {"item": 349}]}
+        },
+        {
+          "id": "ember-find-material",
+          "status": "active",
+          "text": "前往里白木森林寻找血花镧。",
+          "summary": "前往里白木森林寻找血花镧",
+          "when": {"flag": {"index": 31, "bit": 1, "value": true}}
+        },
+        {
+          "id": "ember-city-forge-boss",
+          "status": "active",
+          "text": "前往炎城锻材店找老板。",
+          "summary": "前往炎城锻材店找老板",
           "when": {"all": [{"flag": {"index": 48, "bit": 1, "value": true}}, {"flag": {"index": 51, "bit": 1, "value": true}}, {"world_map_unlocked": {"area": 0, "index": 0}}]}
         },
         {

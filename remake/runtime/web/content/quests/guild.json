@@ -29,7 +29,7 @@
         {"id": "purple-crystal", "status": "active", "text": "到宿屋打听伊斯坦的去向，找到他并将紫龙晶带回给克姆罗斯。", "summary": "寻回紫龙晶并交给克姆罗斯", "when": {"flag": {"index": 386, "bit": 5, "value": true}}},
         {"id": "delivery", "status": "active", "text": "把克姆罗斯交付的铂丝乌金送给防具店里的哈吉贝，再回工会覆命。", "summary": "送铂丝乌金给防具店哈吉贝再覆命", "when": {"flag": {"index": 386, "bit": 4, "value": true}}},
         {"id": "tongs", "status": "active", "text": "已加入工会成为火钳级会员，可找研发工房的多姆合成材料，也可向克姆罗斯申请晋级。尽早听蒂娜讲完洛克的事，再请侦探戴丽尔帮忙，并向运河居民打听下水道入口。", "summary": "向炎城会长克姆罗斯申请晋级", "when": {"flag": {"index": 386, "bit": 2, "value": true}}},
-        {"id": "invited", "status": "active", "text": "锻材店老板已推荐你加入工会，备好1000库伦后找会长克姆罗斯。别错过早期线索：蒂娜讲述洛克的事、侦探戴丽尔的委托，以及运河居民知道的下水道入口。", "summary": "备好1000库伦找克姆罗斯加入工会", "when": {"flag": {"index": 31, "bit": 2, "value": true}}},
+        {"id": "invited", "status": "active", "text": "锻材店老板已推荐你加入工会，备好1000库伦后找会长克姆罗斯。别错过早期线索：蒂娜讲述洛克的事、侦探戴丽尔的委托，以及运河居民知道的下水道入口。", "summary": "前往炎城工会找克姆罗斯加入工会", "when": {"flag": {"index": 31, "bit": 2, "value": true}}},
         {"id": "unavailable", "status": "hidden", "text": "", "when": {"all": []}}
       ]
     }
