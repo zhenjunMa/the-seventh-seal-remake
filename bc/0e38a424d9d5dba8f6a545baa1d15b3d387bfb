@@ -1,0 +1,34 @@
+remake/runtime/tools/export_minimaps.py
+  h_6487f5ff6d1000 1-476
+remake/runtime/tools/tool_index.json
+  h_6487f5ff6d1000 608-613
+remake/runtime/web/content/minimaps/index.json
+  h_6487f5ff6d1000 1
+remake/runtime/web/controllers/boot.mjs
+  h_6487f5ff6d1000 27,306-307
+remake/runtime/web/controllers/input.mjs
+  h_6487f5ff6d1000 166,181-185,207
+remake/runtime/web/controllers/map.mjs
+  h_6487f5ff6d1000 27,385-387,586-598,775
+remake/runtime/web/controllers/state.mjs
+  h_6487f5ff6d1000 74-75
+remake/runtime/web/core/exploration/minimap.mjs
+  h_6487f5ff6d1000 1-102
+remake/runtime/web/index.html
+  h_6487f5ff6d1000 3,97,103
+remake/runtime/web/scene_minimap.css
+  h_6487f5ff6d1000 1-26
+remake/runtime/web/scene_minimap_view.mjs
+  h_6487f5ff6d1000 1-287
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "bc0e38a424d9d5dba8f6a545baa1d15b3d387bfb",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
