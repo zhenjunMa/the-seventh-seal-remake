@@ -1,0 +1,22 @@
+remake/runtime/tests/helpers/guild_world.mjs
+  h_6487f5ff6d1000 157-167,189,192,237-239,279-283
+remake/runtime/tests/test_guild_crafting.mjs
+  h_6487f5ff6d1000 91-96,108
+remake/runtime/tests/test_guild_quests.mjs
+  h_6487f5ff6d1000 26
+remake/runtime/tests/test_native_economy.mjs
+  h_6487f5ff6d1000 71-90
+remake/runtime/web/core/items/native_economy.mjs
+  h_6487f5ff6d1000 65,110,112-113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4528dc1cc68162c125d56254d4218923eef956c2",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
