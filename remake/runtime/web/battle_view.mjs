@@ -9,6 +9,7 @@ import {nativeEntryOffset} from './core/battle/battle_entry.mjs';
 import {battleDefinitions} from './core/battle/battle_definition_cache.mjs';
 import {freezeDefinition,freezeDefinitionMap} from './core/content/immutable_definition.mjs';
 import {hasPartySkillTypeCorrection,addCorrectedPartyPresentations} from './core/party/party_skill_corrections.mjs';
+import {addCorrectedItemPresentations} from './core/items/item_corrections.mjs';
 import {BattleAssetPlan,effectReferences} from './core/battle/battle_asset_plan.mjs';
 import {idlePoseAt} from './core/battle/battle_scheduler.mjs';
 import {BattlePlayback} from './core/battle/battle_playback.mjs';
@@ -479,6 +480,7 @@ export class BattleView {
     if(this.itemMetadataPath){
       itemMeta=await this.jsonLoader(this.itemMetadataPath);
       if(itemMeta?.schema!=='seventh-seal-item-presentation'||itemMeta.version!==1||!Array.isArray(itemMeta.roles)||!Array.isArray(itemMeta.effects))throw new Error('道具表现清单无效');
+      addCorrectedItemPresentations(itemMeta);
       if(roleIds)itemMeta.roles=itemMeta.roles.filter(row=>roleIds.has(row.id));
       for(const row of itemMeta.roles){const role=meta.roles.find(r=>r.id===row.id);
         if(!role||role.frame_width!==row.frame_width||role.frame_height!==row.frame_height||role.actions.some(a=>row.actions.some(b=>a.index===b.index)))throw new Error('道具动作角色或编号冲突');

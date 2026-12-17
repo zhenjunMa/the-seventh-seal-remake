@@ -1,4 +1,5 @@
 import {consumeInventoryItem, restoreActorWithItem} from '../items/items.mjs';
+import {correctItemDefinition} from '../items/item_corrections.mjs';
 import {applyEncounterItemEffect, initialEncounterState} from '../exploration/encounters.mjs';
 import {commandForActor, dispatchItemCharge, setIdleSkill} from './battle_scheduler.mjs';
 import {selectNativeRevivalAnimation} from './battle_reactions.mjs';
@@ -14,7 +15,7 @@ export async function executeItemAction(context, {attacker, target, instanceId, 
   const {state, items, statuses, reactions, schedulerData, rng, now, playTime, getWorld, hooks} = context;
   const scheduler = state.scheduler;
   const consumed = consumeInventoryItem(state.inventory, instanceId, items);
-  const definition = items.definitions[String(consumed.item.id)];
+  const definition = correctItemDefinition(items.definitions[String(consumed.item.id)]);
   let result = {name: definition.name};
   let committed = false;
 

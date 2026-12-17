@@ -1,6 +1,7 @@
 // 4451C0 -> 47A6A0 copies each equipped ITM +2A8 C6 block into 508BB0.
 // Permanent mode0 blocks share ordinary aggregation/ticking. Mode6 never
 // ticks or displays its status sprite; its periodic payload stays dormant.
+import {correctedEquipmentPassive} from './item_corrections.mjs';
 const bytes = hex => typeof hex === 'string' && /^(?:[0-9a-f]{2}){959}$/.test(hex)
   ? Uint8Array.from(hex.match(/../g), h => parseInt(h, 16)) : null;
 const hex = raw => Array.from(raw, b => b.toString(16).padStart(2, '0')).join('');
@@ -58,6 +59,13 @@ export function equipmentPassiveRows(entries, itemData) {
     const definition = itemData?.definitions?.[String(row.item_id)];
     if (!definition) continue; // Legacy initial gear has no active C6 payload.
     const raw = bytes(definition.raw_hex);
+    const corrected = correctedEquipmentPassive(definition);
+    if (corrected) {
+      result.push({item_id:row.item_id, group_index:row.group_index ?? definition.group_index,
+        entry_index:row.entry_index ?? 0, ...corrected,
+        source:structuredClone(definition.source)});
+      continue;
+    }
     if (!raw || raw[0x2a9] === 0) continue;
     if (!definition.equipment_passive && definition.behavior?.kind==='equip'
       && definition.availability?.enabled===true

@@ -36,6 +36,7 @@ import {
   tickNativeStatuses,
 } from './battle_status.mjs';
 import {consumeInventoryItem, usableItems, itemTargetEligible} from '../items/items.mjs';
+import {correctItemDefinition} from '../items/item_corrections.mjs';
 import {
   dispatchDefend,
   resolveNativeEscape,
@@ -851,7 +852,7 @@ export class BattleController {
       ids = [];
     if (instanceId !== null) {
       const item = this.state?.inventory?.find((item) => item.instance_id === instanceId),
-        definition = this.itemData?.definitions[String(item?.id)];
+        definition = correctItemDefinition(this.itemData?.definitions[String(item?.id)]);
       group = Boolean(definition?.battle?.all_targets_raw_156);
       ids = this.itemTargetIds(instanceId);
     } else if (skillId !== null) {
@@ -944,7 +945,7 @@ export class BattleController {
   }
   itemTargetAvailable(actor, instanceId, caster = this.actor(this.state.player_id)) {
     const item = this.state.inventory.find((item) => item.instance_id === instanceId),
-      definition = this.itemData.definitions[String(item?.id)];
+      definition = correctItemDefinition(this.itemData.definitions[String(item?.id)]);
     return Boolean(
       definition?.effect &&
       definition.runtime_enabled !== false &&
@@ -1289,7 +1290,7 @@ export class BattleController {
     const target = this.actor(pending.target_id);
     if (pending.item_instance_id) {
       const item = this.state.inventory.find((row) => row.instance_id === pending.item_instance_id),
-        definition = this.itemData.definitions[String(item?.id)];
+        definition = correctItemDefinition(this.itemData.definitions[String(item?.id)]);
       if (definition?.battle?.all_targets_raw_156) {
         const member = this.state.actors.find((actor) =>
           this.itemTargetAvailable(actor, pending.item_instance_id, attacker),
@@ -1439,7 +1440,7 @@ export class BattleController {
         const target = this.actor(command.target_id),
           caster = this.actor(command.actor_id),
           item = this.state.inventory.find((row) => row.instance_id === command.item_instance_id),
-          definition = this.itemData.definitions[String(item?.id)];
+          definition = correctItemDefinition(this.itemData.definitions[String(item?.id)]);
         const available = definition?.battle?.all_targets_raw_156
           ? this.state.actors.some((actor) =>
               this.itemTargetAvailable(actor, command.item_instance_id, caster),

@@ -5,6 +5,7 @@
  */
 import {runtimeContent} from '../content/content_registry.mjs';
 import {correctedPartyStatusSkills} from '../party/party_skill_corrections.mjs';
+import {correctedItemStatusEffect,correctedItemStatusEffects} from '../items/item_corrections.mjs';
 import {applyNativeRevivalRecoveryBlock} from './battle_revival.mjs';
 import {idiv} from './combat_rules.mjs';
 const ZERO='00'.repeat(0xc6),FLAG_ADDRESS='0x0521f52a';
@@ -73,6 +74,7 @@ export function validateForestStatusData(data,content=runtimeContent){
     const metadata=effectMetadata(data,block.raw[1]);need(metadata?.id_raw===block.raw[1],'Item status source metadata missing');
   }
   const corrected=correctedPartyStatusSkills(data.skills).map(({skill,offset})=>validateSkillBlock(skill,data,offset,[0]).block);
+  const correctedItems=correctedItemStatusEffects(data).map(effect=>rawView(effect.effect_raw_hex));
   // Effect IDs share DGP timing, not the owner's C6 duration/chance/stats.
   // 012:14 and016:14 both use043.dgp with distinct immutable skill blocks.
   const s=effectMetadata(data,43),action=bytes(s?.source?.action_raw_hex,0xac,'status43 resource'),v=new DataView(action.buffer);
@@ -85,7 +87,7 @@ export function validateForestStatusData(data,content=runtimeContent){
   // recursively frozen. A separately cloned fixture is always checked again.
   const sourceTemplates=[...Object.values(data.skills),...Object.values(data.support_skills??{}),...Object.values(data.item_effects??{})]
     .filter(skill=>[0,2].includes(skill.mode_raw)).map(skill=>rawView(skill.effect_raw_hex));
-  templateCache.set(data,[...sourceTemplates,...corrected]);
+  templateCache.set(data,[...sourceTemplates,...corrected,...correctedItems]);
   freezeMetadata(data);validatedData.set(data,content);return data;
 }
 function flags(actor){
@@ -202,7 +204,7 @@ export function applyNativeSkillStatus({actor,skill,data,rng,now,content=runtime
  */
 export function applyNativeItemStatus({actor,item_id,data,rng,content=runtimeContent}){
   validateForestStatusData(data,content);
-  const source=data.item_effects?.[String(item_id)];need(source,'Native item status source missing');
+  const source=data.item_effects?.[String(item_id)]??correctedItemStatusEffect(item_id,data);need(source,'Native item status source missing');
   const block=rawView(source.effect_raw_hex);
   return applyNativeBlock({actor,data,rng,records:slots(actor,data),block,id:block.raw[1],mode:block.raw[0xb],trace:[],remove_on_contact:false,content});
 }

@@ -3,6 +3,7 @@ import {migrateEquipment,withItemQuantity,validateItemInstance} from '../party/e
 import {removeNativeStatus,applyNativeItemStatus,clearNativeStatuses} from '../battle/battle_status.mjs';
 import {applyNativeRevivalEffect} from '../battle/battle_revival.mjs';
 import {configuredEquipmentHex} from './item_registry.mjs';
+import {correctItemDefinition} from './item_corrections.mjs';
 import {initialEncounterState,applyEncounterItemEffect} from '../exploration/encounters.mjs';
 const copy=structuredClone;
 const need=(ok,message)=>{if(!ok)throw new Error(message);};
@@ -22,7 +23,7 @@ export function validateItemData(data) {
 }
 
 export function usableItems(inventory,data,scope='battle') {
-  return inventory.filter(row=>{const def=data.definitions[String(row.id)];return row.quantity>0&&def?.effect&&def.runtime_enabled!==false&&def[`use_in_${scope}`]!==false;});
+  return inventory.filter(row=>{const def=correctItemDefinition(data.definitions[String(row.id)]);return row.quantity>0&&def?.effect&&def.runtime_enabled!==false&&def[`use_in_${scope}`]!==false;});
 }
 export function canEquipItem(definition,roleId,slotId) {
   const mask=definition?.allowed_role_mask_raw_13e;
@@ -36,12 +37,13 @@ export function consumeInventoryItem(inventory,instanceId,data) {
   return {inventory:next,item:copy(item)};
 }
 export function itemTargetEligible(actor,definition,caster=null){
-  const sameSide=definition?.battle?.same_side_raw_157!==0,side=caster?.side??'player';
+  const effective=correctItemDefinition(definition),sameSide=effective?.battle?.same_side_raw_157!==0,side=caster?.side??'player';
   return Boolean(actor&&(sameSide?actor.side===side:actor.side!==side)&&!actor.immune_raw&&!actor.escaped
-    &&(definition?.behavior?.kind==='revival-item'?actor.state_raw>=4&&actor.state_raw<=7:actor.state_raw>=0&&actor.state_raw<4));
+    &&(effective?.behavior?.kind==='revival-item'?actor.state_raw>=4&&actor.state_raw<=7:actor.state_raw>=0&&actor.state_raw<4));
 }
 export function restoreActorWithItem(actor,item,data,{scope='battle',statusData,content,caster,rng,selectAnimation}={}) {
-  const def=data.definitions[String(item.id)];validateItemInstance(item,def);
+  const sourceDef=data.definitions[String(item.id)];validateItemInstance(item,sourceDef);
+  const def=correctItemDefinition(sourceDef);
   need(def.effect,'此物品不能作为药品使用');
   need(['field','battle'].includes(scope)&&def.runtime_enabled!==false&&def[`use_in_${scope}`]!==false,'此物品在当前场合被配置禁用');
   need(scope==='battle'||actor?.side==='player','药品目标不属于队伍');
