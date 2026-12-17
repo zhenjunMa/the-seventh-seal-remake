@@ -1,0 +1,18 @@
+remake/runtime/web/controllers/map.mjs
+  h_6487f5ff6d1000 5,683-687,690-698
+remake/runtime/web/core/exploration/encounters.mjs
+  h_6487f5ff6d1000 103-118
+remake/runtime/web/core/exploration/map_npcs.mjs
+  h_6487f5ff6d1000 44-46,171,224,226-250,322-339,346,352-353,355-362,364,369,371,380,382,390-391,393,396-397,408-411,420-422,425,427,434,456,465
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "98aa07495f34c971929b4ec946d233b01f0f16d7",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
