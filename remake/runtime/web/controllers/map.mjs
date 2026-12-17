@@ -2,7 +2,7 @@ import {inlineMenuText} from '../menu_dom.mjs';
 // map adapters. Persistent state belongs to the shared runtime context.
 import {MovementMap,locomotion,mapActorPosition} from "../core/exploration/movement.mjs";
 import {planRouteExit} from "../core/exploration/route.mjs";
-import {initialEncounterState, previewMovement} from "../core/exploration/encounters.mjs";
+import {initialEncounterState, previewMovement, previewContactEncounter} from "../core/exploration/encounters.mjs";
 import {createPartyActors} from "../core/party/party_attributes.mjs";
 import {drawGameScene} from "../map_scene_view.mjs";
 import {mapSpriteCoversPoint} from "../map_sprite.mjs";
@@ -680,10 +680,22 @@ export function createMapController({state, actions, $, canvas, focusTarget=canv
   }
   function updateExploration(now,deltaMs,{draw=true}={}){
     const delta=Math.min(deltaMs/1000,.08);
-    state.scenes?.current?.npcRuntime?.update(now,{player:state.world.location,visible:npcAvailable,
-      paused:!['map','event'].includes(state.scenes.phase)||Boolean(state.openingView?.active)});
+    const allowHostileContact=state.scenes?.phase==='map'&&!state.openingView?.active
+      &&!state.battleUnavailable&&Boolean(state.encounterData);
+    const npcEvent=state.scenes?.current?.npcRuntime?.update(now,{player:state.world.location,visible:npcAvailable,
+      paused:!['map','event'].includes(state.scenes.phase)||Boolean(state.openingView?.active),
+      allowHostileContact});
     state.scenes?.current?.objectRuntime?.update(now,{world:state.sceneEntryDraft??state.world.value,
       paused:!['map','event'].includes(state.scenes.phase)});
+    if(npcEvent?.contact&&state.scenes?.phase==='map'&&state.encounterData&&!state.battleUnavailable){
+      const baseState=state.world.value.encounters??initialEncounterState(state.world.value.party);
+      const preview=previewContactEncounter(baseState,{map_id:state.world.location.map_id,phase:'map'},state.encounterData);
+      if(preview.encounter){
+        actions.guarded(()=>actions.startBattle(preview.encounter,preview.state))();
+        if(draw&&state.scenes.phase==='map')drawMap();
+        return;
+      }
+    }
     if(state.scenes?.phase==='map'){
       reconcileResources();
       const dx=Number(state.keys.has('ArrowRight')||state.keys.has('d'))-Number(state.keys.has('ArrowLeft')||state.keys.has('a'));

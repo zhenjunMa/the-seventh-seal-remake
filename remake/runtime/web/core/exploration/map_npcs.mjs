@@ -41,7 +41,9 @@ export function decodeNpcBehavior(record) {
   return {slot:record.slot_zero_based,type:raw[0x2c],locked:raw[0x2e]!==0,fixed:raw[0xf5]!==0,
     turnMask:raw[0xf6],bindings:Array.from(raw.slice(0x46,0x5a),x=>x===255?-1:x),raw_hex:record.raw_hex,
     speedBias:int(0x4b5),routeCount:int(0x14b),randomRouteStart:raw[0x14a]!==0,
-    wait:raw[0xdf],waitLatch:raw[0xe0]!==0};
+    wait:raw[0xdf],waitLatch:raw[0xe0]!==0,
+    detectRange:int(0x3ab),chaseRange:int(0x3af),
+    contactRange:Math.max(2,int(0x3b3)),contactMinRange:Math.max(0,int(0x3b7))};
 }
 
 function npcRoute(source, geometry) {
@@ -166,7 +168,7 @@ export class MapNpcRuntime {
       if(!initialAction)throw new Error(`人物缺少源初始化动作：${npc.id} / ${npc.resource_id}`);
       const a={npc,source,role,idleIndex,home:{x:npc.x,y:npc.y},goal:{x:npc.x,y:npc.y},path:[],step:null,
         route:npcRoute(source,geometry),
-        wait:source.wait,waitLatch:source.waitLatch,logicalFrame:initialAction.uses_sequence?Math.max(0,initialAction.sequence_raw.indexOf(npc.stage_frame??0)):npc.stage_frame??0,action:initialAction.index,interval:80,
+        wait:source.wait,waitLatch:source.waitLatch,chasing:false,logicalFrame:initialAction.uses_sequence?Math.max(0,initialAction.sequence_raw.indexOf(npc.stage_frame??0)):npc.stage_frame??0,action:initialAction.index,interval:80,
         elapsed:0,animationCountdown:0,contactBlocked:false,
         visual:{x:npc.x,y:npc.y,direction:npc.direction},gait:new DistanceGait()};
       if (a.route.length) this.initializeRoute(a);
@@ -219,8 +221,33 @@ export class MapNpcRuntime {
     // 46B690 sets action cadence; 46CED0 scales it for movement/cell size.
     a.interval=mapMotionProfile(action,{native_coordinate_shift:this.coordinateShift},'',a.source.speedBias).tickMs;
     a.logicalFrame=(a.logicalFrame+1)%this.logicalCount(action);a.animationCountdown=2;}
-  canWander(a){return a.source.slot>=10&&!a.source.fixed&&!a.source.locked&&a.source.type<=1
+  canWander(a){return a.source.slot>=10&&!a.source.fixed&&!a.source.locked&&(a.source.type<=1||a.source.type===8)
     &&Boolean(this.action(a,1));}
+  inHostileContact(a,player){
+    if(a.source.type!==8||a.source.detectRange<=0||!player||a.npc.hidden||this.held.has(a.npc.id))return false;
+    const ax=Math.floor(a.npc.x/this.cellSize),ay=Math.floor(a.npc.y/this.cellSize);
+    const px=Math.floor(player.x/this.cellSize),py=Math.floor(player.y/this.cellSize);
+    const d=distance(ax,ay,px,py);
+    return d<=a.source.contactRange;
+  }
+  triggerHostileContact(a){
+    // Native 4865E0 hides the type=8 actor (+97=1) before invoking 445390.
+    a.npc.hidden=true;
+    a.path=[];a.step=null;a.chasing=false;a.wait=0;a.elapsed=0;a.contactBlocked=false;
+    a.goal={x:a.npc.x,y:a.npc.y};
+    return {contact:a.npc};
+  }
+  planChase(a,player){
+    const start={x:Math.floor(a.npc.x/this.cellSize),y:Math.floor(a.npc.y/this.cellSize)};
+    const target={x:Math.floor(player.x/this.cellSize),y:Math.floor(player.y/this.cellSize)};
+    a.goal={x:target.x*this.cellSize,y:target.y*this.cellSize};
+    a.path=npcPath(this.scene.movement,start,target,{
+      flying:false,
+      occupied:(x,y)=>!a.npc.passThroughActors&&this.occupied(x,y,a,player),
+      fallbackScore:(x,y)=>distance(x,y,target.x,target.y)
+    });
+    if(!a.path.length)this.idle(a);
+  }
   occupied(x,y,except,player){
     if(player&&Math.floor(player.x/this.cellSize)===x&&Math.floor(player.y/this.cellSize)===y)return true;
     for(const a of this.actors.values()){
@@ -292,34 +319,56 @@ export class MapNpcRuntime {
     });
     if(!a.path.length)this.idle(a);
   }
-  tick(a,player){
-    if(this.held.has(a.npc.id)){this.idle(a);return;}
-    if(!this.canWander(a)){this.idle(a);return;}
+  tick(a,player,{allowHostileContact=false}={}){
+    if(this.held.has(a.npc.id)){this.idle(a);return null;}
+    if(!this.canWander(a)){this.idle(a);return null;}
+    if(a.source.type===8){
+      if(allowHostileContact&&player&&a.source.detectRange>0){
+        if(this.inHostileContact(a,player))return this.triggerHostileContact(a);
+        const ax=Math.floor(a.npc.x/this.cellSize),ay=Math.floor(a.npc.y/this.cellSize);
+        const px=Math.floor(player.x/this.cellSize),py=Math.floor(player.y/this.cellSize);
+        const d=distance(ax,ay,px,py);
+        if(!a.chasing&&d<=a.source.detectRange){
+          a.chasing=true;a.wait=0;a.waitLatch=false;a.path=[];
+        }else if(a.chasing&&a.source.chaseRange>0&&d>=a.source.chaseRange){
+          a.chasing=false;a.path=[];a.goal={x:a.npc.x,y:a.npc.y};
+        }
+      }else if(a.chasing){
+        a.chasing=false;a.path=[];
+      }
+    }
     if(a.wait>0){
       a.wait--;
       const action=a.role.actions.find(row=>row.index===a.routeWaitAction);
       if(action&&a.action!==action.index){a.action=action.index;a.logicalFrame=0;}
       this.idle(a,action);
       if(!a.wait)a.routeWaitAction=undefined;
-      return;
+      return null;
     }
     if(a.step){
       a.npc.x+=a.step.dx;a.npc.y+=a.step.dy;a.step.left--;
       if(--a.animationCountdown===0)this.animateWalk(a);
       if(!a.step.left){a.npc.x=a.step.x;a.npc.y=a.step.y;a.step=null;}
-      return;
+      if(allowHostileContact&&this.inHostileContact(a,player))return this.triggerHostileContact(a);
+      return null;
     }
-    if(!a.path.length){
-      if(a.route.length){this.planRoute(a,player);return;}
+    if(a.chasing&&allowHostileContact&&player){
+      const px=Math.floor(player.x/this.cellSize)*this.cellSize,py=Math.floor(player.y/this.cellSize)*this.cellSize;
+      if(!a.path.length||a.goal.x!==px||a.goal.y!==py){
+        this.planChase(a,player);
+        return null;
+      }
+    }else if(!a.path.length){
+      if(a.route.length){this.planRoute(a,player);return null;}
       this.chooseGoal(a);
-      if(a.wait){this.idle(a);return;}
+      if(a.wait){this.idle(a);return null;}
       const start={x:Math.floor(a.npc.x/this.cellSize),y:Math.floor(a.npc.y/this.cellSize)};
       const target={x:Math.floor(a.goal.x/this.cellSize),y:Math.floor(a.goal.y/this.cellSize)};
       a.path=npcPath(this.scene.movement,start,target,{flying:a.source.type===1,
         occupied:(x,y)=>!a.npc.passThroughActors&&this.occupied(x,y,a,player)});
-      if(!a.path.length){a.goal={x:a.npc.x,y:a.npc.y};this.idle(a);return;}
+      if(!a.path.length){a.goal={x:a.npc.x,y:a.npc.y};this.idle(a);return null;}
       // 494DD0 builds/reverses the path on one tick, starts moving next tick.
-      return;
+      return null;
     }
     const cell=a.path.shift();
     if(!a.npc.passThroughActors&&this.occupied(cell.x,cell.y,a,player)){
@@ -328,9 +377,9 @@ export class MapNpcRuntime {
       const target={x:Math.floor(a.goal.x/this.cellSize),y:Math.floor(a.goal.y/this.cellSize)};
       const rows=this.scene.movement.rows.map((row,y)=>Array.from(row,(value,x)=>
         this.occupied(x,y,a,player)&&!(x===start.x&&y===start.y)?'1':value).join(''));
-      a.path=npcPath({...this.scene.movement,rows},start,target,a.route.length
+      a.path=npcPath({...this.scene.movement,rows},start,target,a.route.length||a.chasing
         ?{fallbackScore:(x,y)=>distance(x,y,target.x,target.y)}:undefined);
-      this.idle(a);return;
+      this.idle(a);return null;
     }
     const dx=Math.sign(cell.x-Math.floor(a.npc.x/this.cellSize)),dy=Math.sign(cell.y-Math.floor(a.npc.y/this.cellSize));
     a.npc.direction=direction(dx,dy);
@@ -338,11 +387,14 @@ export class MapNpcRuntime {
       x:a.npc.x+dx*this.cellSize,y:a.npc.y+dy*this.cellSize};
     a.npc.x+=a.step.dx;a.npc.y+=a.step.dy;this.animateWalk(a);
     if(!a.step.left)a.step=null;
+    if(allowHostileContact&&this.inHostileContact(a,player))return this.triggerHostileContact(a);
+    return null;
   }
-  update(now,{player=null,visible=npc=>!npc.hidden,paused=false}={}){
+  update(now,{player=null,visible=npc=>!npc.hidden,paused=false,allowHostileContact=false}={}){
     this.visible=visible;
     const delta=this.lastTime===null?0:Math.max(0,now-this.lastTime);this.lastTime=now;
-    if(paused||delta>250){for(const a of this.actors.values())a.elapsed=0;return;}
+    if(paused||delta>250){for(const a of this.actors.values())a.elapsed=0;return null;}
+    let contactEvent=null;
     for(const a of this.actors.values()){
       // +98 is separate from +97. Hidden route actors still consume these visits.
       if(!a.npc.hidden&&a.npc.route_hidden_ticks>0){
@@ -353,6 +405,10 @@ export class MapNpcRuntime {
         continue;
       }
       if(!visible(a.npc)){a.elapsed=0;continue;}
+      if(!contactEvent&&allowHostileContact&&this.inHostileContact(a,player)){
+        contactEvent=this.triggerHostileContact(a);
+        continue;
+      }
       // A body waiting at contact must not accumulate a route backlog. Keep
       // its current goal/step and retry the continuous path every display frame.
       a.elapsed=a.contactBlocked?0:a.elapsed+delta;
@@ -361,18 +417,21 @@ export class MapNpcRuntime {
       // contain multiple 10ms visits without changing source step sizes.
       let visits=0;
       while(a.elapsed>=a.interval&&visits++<32){
-        a.elapsed-=a.interval;this.tick(a,player);
+        a.elapsed-=a.interval;
+        const event=this.tick(a,player,{allowHostileContact:allowHostileContact&&!contactEvent});
+        if(event&&!contactEvent)contactEvent=event;
         if(a.npc.hidden||a.npc.route_hidden_ticks>0)break;
       }
-      this.project(a,delta,player);
+      if(!a.npc.hidden)this.project(a,delta,player);
     }
+    return contactEvent;
   }
   hold(id){
     const a=this.actors.get(id);if(!a)return ()=>{};
     const direction=a.visual.direction;
     this.held.add(id);
     Object.assign(a.npc,{x:a.visual.x,y:a.visual.y,direction});
-    a.path=[];a.step=null;a.goal={x:a.npc.x,y:a.npc.y};a.elapsed=0;a.contactBlocked=false;
+    a.path=[];a.step=null;a.chasing=false;a.goal={x:a.npc.x,y:a.npc.y};a.elapsed=0;a.contactBlocked=false;
     this.setAction(a,0);this.project(a);
     return ()=>{
       this.held.delete(id);a.elapsed=0;
@@ -394,7 +453,7 @@ export class MapNpcRuntime {
     this.rng=createNativeRng(other.rng.state);
     for(const [id,a] of this.actors){const previous=other.actors.get(id);if(!previous)continue;
       for(const key of ['home','goal','path','step'])a[key]=structuredClone(previous[key]);
-      for(const key of ['wait','waitLatch','logicalFrame','action','interval','elapsed','animationCountdown','contactBlocked','routeWaitAction','routeTravelAction'])a[key]=previous[key];
+      for(const key of ['wait','waitLatch','chasing','logicalFrame','action','interval','elapsed','animationCountdown','contactBlocked','routeWaitAction','routeTravelAction'])a[key]=previous[key];
       for(const key of ['x','y','direction','hidden','route_next','route_hidden_ticks'])a.npc[key]=previous.npc[key];
       a.visual={...previous.visual};Object.assign(a.gait,previous.gait);this.project(a);
     }
@@ -403,7 +462,7 @@ export class MapNpcRuntime {
     for(const a of this.actors.values()){
       const actor=actors.get(a.source.slot);if(!actor)continue;
       a.npc.x=actor.x;a.npc.y=actor.y;a.npc.direction=actor.direction;a.npc.hidden=!actor.visible;
-      a.goal={x:actor.x,y:actor.y};a.path=[];a.step=null;a.elapsed=0;a.contactBlocked=false;
+      a.goal={x:actor.x,y:actor.y};a.path=[];a.step=null;a.chasing=false;a.elapsed=0;a.contactBlocked=false;
       a.action=actor.action;
       const action=a.role.actions.find(action=>action.index===a.action);
       a.logicalFrame=action?.uses_sequence?Math.max(0,action.sequence_raw.indexOf(actor.frame)):actor.frame;

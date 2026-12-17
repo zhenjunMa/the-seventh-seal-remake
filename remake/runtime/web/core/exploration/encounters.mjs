@@ -100,3 +100,19 @@ export function previewMovement(state,{party,leader_id,map_id,dx,dy,distance=Mat
   if(!rngOverride)next.rng_state=rng.state;
   return {state:next,encounter,steps:accepted};
 }
+// Native 4865E0 -> 445390 triggers a battle from the active map's STG pool
+// on hostile type=8 actor contact, even when step frequency is 0.
+export function previewContactEncounter(state,{map_id,phase='map'},data,rngOverride=null,content=runtimeContent){
+  const next=clone(state);
+  if(phase!=='map')return {state:next,encounter:null};
+  const map=data?.maps?.[map_id];
+  const poolMapId=next.global_pool_map_id===undefined?(map?.members.length?map_id:null):next.global_pool_map_id;
+  const pool=poolMapId===null?null:data?.maps?.[poolMapId];
+  if(!pool?.members?.length)return {state:next,encounter:null};
+  const rng=rngOverride??createNativeRng(next.rng_state);
+  const encounter=generateGroup(pool,data,rng,poolMapId);
+  encounter.map_id=map_id;encounter.pool_source_map_id=poolMapId;encounter.trigger_kind='actor_contact';
+  if(poolMapId!==map_id&&map?.source)encounter.source=[...clone(map.source),...encounter.source];
+  if(!rngOverride)next.rng_state=rng.state;
+  return {state:next,encounter};
+}
