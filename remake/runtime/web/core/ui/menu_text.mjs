@@ -7,7 +7,7 @@ export async function createMenuTextRenderer(manifest, options = {}) {
   const scale=hdImagesEnabled()?2:1;
   const atlas=manifest.atlases[scale-1],base=manifest.atlases[0];
   const image=makeImage(),tinted=new Map();
-  image.src=atlas.image;
+  image.src=atlas.sha256?`${atlas.image}?v=${atlas.sha256.slice(0,12)}`:atlas.image;
   if(image.decode)await image.decode();
   else await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;});
   if(image.width!==atlas.width||image.height!==atlas.height)throw new Error('Noto 字库图集尺寸无效');
