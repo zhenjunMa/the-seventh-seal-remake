@@ -144,22 +144,22 @@
         {
           "id": "white-forest-seal-sword",
           "status": "active",
-          "text": "带法雷斯剑前往白木森林深处。",
-          "summary": "带法雷斯剑前往白木森林深处",
+          "text": "带法雷斯剑前往里白木森林深处。",
+          "summary": "带法雷斯剑前往里白木森林深处",
           "when": {"all": [{"flag": {"index": 26, "bit": 2, "value": true}}, {"item": 298}]}
         },
         {
           "id": "white-forest-forge-sword",
           "status": "active",
-          "text": "回炎城锻材店合成法雷斯剑。",
-          "summary": "回炎城锻材店合成法雷斯剑",
+          "text": "回炎城锻造合成工会合成法雷斯剑。",
+          "summary": "回炎城锻造合成工会合成法雷斯剑",
           "when": {"all": [{"flag": {"index": 26, "bit": 2, "value": true}}, {"item": 295}, {"item": 296}, {"item": 297}]}
         },
         {
           "id": "white-forest-artifacts",
           "status": "active",
-          "text": "前往白木森林深处收集三件神器。",
-          "summary": "前往白木森林深处收集三件神器",
+          "text": "前往里白木森林深处收集三件神器。",
+          "summary": "前往里白木森林深处收集三件神器",
           "when": {"flag": {"index": 26, "bit": 2, "value": true}}
         },
         {

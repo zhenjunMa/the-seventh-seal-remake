@@ -18,8 +18,8 @@
         {
           "id": "return-to-valley",
           "status": "active",
-          "text": "圣山发生巨变，立即返回火之谷。东大陆海岸的水智者仍在等候。",
-          "summary": "经东大陆海岸水智者返回火之谷",
+          "text": "圣山发生巨变，立即经飘城乘飞船回炎城，返回火之谷。",
+          "summary": "经飘城乘飞船回炎城，返回火之谷",
           "when": {"flag": {"index": 12, "bit": 1, "value": true}}
         },
         {
