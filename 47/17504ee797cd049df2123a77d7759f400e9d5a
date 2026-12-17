@@ -1,0 +1,16 @@
+remake/runtime/web/content/quests/main-story.json
+  h_6487f5ff6d1000 147-148,154-155,161-162
+remake/runtime/web/content/quests/wind-region.json
+  h_6487f5ff6d1000 21-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4717504ee797cd049df2123a77d7759f400e9d5a",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
