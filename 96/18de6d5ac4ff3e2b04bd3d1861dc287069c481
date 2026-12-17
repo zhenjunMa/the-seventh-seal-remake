@@ -1,0 +1,28 @@
+remake/runtime/tests/test_item_corrections.mjs
+  h_6487f5ff6d1000 1-245
+remake/runtime/web/battle_view.mjs
+  h_6487f5ff6d1000 12,483
+remake/runtime/web/core/battle/battle_controller.mjs
+  h_6487f5ff6d1000 39,855,948,1293,1443
+remake/runtime/web/core/battle/battle_status.mjs
+  h_6487f5ff6d1000 8,77,90,207
+remake/runtime/web/core/battle/item_action.mjs
+  h_6487f5ff6d1000 2,18
+remake/runtime/web/core/items/item_corrections.mjs
+  h_6487f5ff6d1000 1-131
+remake/runtime/web/core/items/item_passives.mjs
+  h_6487f5ff6d1000 4,62-68
+remake/runtime/web/core/items/items.mjs
+  h_6487f5ff6d1000 6,26,40,42,45-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "9618de6d5ac4ff3e2b04bd3d1861dc287069c481",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
