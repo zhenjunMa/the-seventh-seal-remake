@@ -100,7 +100,12 @@ test('Command input selects actors before confirmation, including rotation and t
   const initial=view.snapshot;view.snapshot=null;view.stage='waiting';
   view.update(initial);assert.equal(view.stage,'actors');assert.equal(view.focusedActor,'001');
   view.key(' ');assert.equal(view.stage,'wheel');assert.equal(view.activeSlot,0);
-  view.key(' ',true);assert.equal(view.stage,'wheel','Holding confirmation must not activate the wheel command');
+  const activated=[];view.activateWheel=slot=>activated.push(slot);
+  view.key(' ',true);assert.deepEqual(activated,[0],'Holding space continues confirming commands as in the original');
+  view.key('Escape',true);assert.equal(view.stage,'wheel','Holding Escape must still be ignored');
+  let returned=0;view.onReturn=()=>returned++;view.stage='result';
+  view.key(' ',true);assert.equal(returned,0,'Holding space must not auto-return from the result stage');
+  view.stage='wheel';
   view.update({...view.snapshot});assert.equal(view.stage,'wheel','Ordinary snapshots retain confirmed wheel focus');
   view.stage='skills';view.update({...view.snapshot});assert.equal(view.stage,'skills');
   view.stage='target';const draft={kind:'skill',skillId:'example'};view.draft=draft;view.targetId='002';
