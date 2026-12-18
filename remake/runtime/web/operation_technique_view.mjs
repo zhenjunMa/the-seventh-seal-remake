@@ -142,20 +142,51 @@ export class OperationTechniqueView{
     }
   }
   paintRoster(){
+    this.rosterButtons??=new Map();
+    const activeIds=new Set();
     for(const [index,status]of this.rows.entries()){
-      const button=this.button('actor-'+status.id,status.name,20,50+index*86,480,83,{
-        click:()=>this.chooseActor(status.id),focus:()=>this.onActor?.(status.id,false),
-      });
-      button.dataset.roleId=status.id;button.className='roster-actor';
+      activeIds.add(status.id);
+      let button=this.rosterButtons.get(status.id);
       const panel=this.manifest.actor_panels?.[status.id];
-      if(panel){
-        const portrait=this.image(panel.normal,0,0,button),onFocus=button.onfocus;
-        button.onfocus=()=>{setImageSource(portrait,panel.unfocused);onFocus();};
-        button.onblur=()=>setImageSource(portrait,panel.normal);
+      if(!button){
+        button=this.button('actor-'+status.id,status.name,20,50+index*86,480,83,{
+          click:()=>this.chooseActor(status.id),focus:()=>this.onActor?.(status.id,false),
+        });
+        button.dataset.roleId=status.id;button.className='roster-actor';
+        if(panel){
+          const portrait=this.image(panel.normal,0,0,button),onFocus=button.onfocus;
+          button._portrait=portrait;
+          button.onfocus=()=>{menuImage(portrait,panel.unfocused);onFocus();};
+          button.onblur=()=>menuImage(portrait,panel.normal);
+        }
+        const dl=document.createElement('dl');dl.className='actor-summary-values';button.append(dl);
+        button._summaryList=dl;button._summaryFields=new Map();
+        this.rosterButtons.set(status.id,button);
+      }else{
+        menuStyle(button,{top:(50+index*86)+'px'});
+        button.setAttribute('aria-label',status.name);
+        if(panel&&button._portrait)menuImage(button._portrait,document.activeElement===button?panel.unfocused:panel.normal);
+        this.element.append(button);
       }
-      const dl=document.createElement('dl');dl.className='actor-summary-values';button.append(dl);
-      for(const [label,value,className]of operationSummaryFields(status)){const row=document.createElement('div'),number=document.createElement('dd');row.className='summary-'+className;number.setAttribute('aria-label',label+' '+value);if(this.textRenderer){const canvas=document.createElement('canvas');const result=this.textRenderer.paint(canvas,value,{fontSize:className==='level'?26:18});position(canvas,result.offsetX,result.offsetY);number.append(canvas);}else number.textContent=value;row.append(number);dl.append(row);}
+      for(const [label,value,className]of operationSummaryFields(status)){
+        let number=button._summaryFields.get(className);
+        if(!number){const row=document.createElement('div');number=document.createElement('dd');row.className='summary-'+className;row.append(number);button._summaryList.append(row);button._summaryFields.set(className,number);}
+        number.setAttribute('aria-label',label+' '+value);
+        if(this.textRenderer){
+          const textValue=String(value);
+          if(number._paintedValue!==textValue||number._paintedRenderer!==this.textRenderer){
+            const canvas=number._canvas??=document.createElement('canvas');
+            const result=this.textRenderer.paint(canvas,value,{fontSize:className==='level'?26:18});
+            position(canvas,result.offsetX,result.offsetY);
+            if(canvas.parentNode!==number)number.replaceChildren(canvas);
+            number._paintedValue=textValue;number._paintedRenderer=this.textRenderer;
+          }
+        }else{
+          number._paintedValue=null;number._paintedRenderer=null;number.textContent=value;
+        }
+      }
     }
+    for(const [id]of this.rosterButtons)if(!activeIds.has(id))this.rosterButtons.delete(id);
   }
   paintCompositionBoard(){
     const o=this.supplement.origins.composition_board,menu=this.menus.get('game002e');this.image(menu.images[0].image,o.x,o.y);

@@ -10,7 +10,7 @@ import {OperationFormationView} from './operation_formation_view.mjs';
 export class OperationMenuView{
   get mode(){return this._mode;}
   set mode(value){this._mode=value;if(this.root)this.root.dataset.focusLayer=value;}
-  constructor({manifest,root,textRenderer,techniquesSupplement,onPage,onActor,onItemSelect,onItemConfirm,onItemTarget,onSlot,onItemFilter,onSystemSetting,onSystemExit,onTechniqueActor,onTechniqueSlot,onTechniqueCast,onTechniqueTest,onTechniqueMessage,onTechniqueNameConfirm,onTechniqueCreate,onTechniqueRename,onTechniqueDelete,onEquipmentSelect,onEquipmentConfirm,onEquipmentUnequip,onFormationExchange,onWeaponSocket,onWeaponSelect,onWeaponConfirm,onWeaponUnequip,onWeaponActorChange}){
+  constructor({manifest,root,textRenderer,techniquesSupplement,onPage,onActor,onItemSelect,onItemConfirm,onItemTarget,onSlot,onItemFilter,onSystemSetting,onSystemExit,onTechniqueSection,onTechniqueActor,onTechniqueSlot,onTechniqueCast,onTechniqueTest,onTechniqueMessage,onTechniqueNameConfirm,onTechniqueCreate,onTechniqueRename,onTechniqueDelete,onEquipmentSelect,onEquipmentConfirm,onEquipmentUnequip,onFormationExchange,onWeaponSocket,onWeaponSelect,onWeaponConfirm,onWeaponUnequip,onWeaponActorChange}){
     if(manifest?.version!==1||!Array.isArray(manifest.menus))throw new Error('操作界面素材版本无效');
     this.manifest=manifest;this.menus=new Map(manifest.menus.map(menu=>[menu.id,menu]));this.root=root;this.frame=root.querySelector('#operationFrame');this.onPage=onPage;this.onActor=onActor;this.onItemSelect=onItemSelect;this.onItemConfirm=onItemConfirm;this.onItemTarget=onItemTarget;this.onSlot=onSlot;this.rosterButtons=new Map();this.itemButtons=new Map();this.slotButtons=new Map();this.mode='main';this.mainIndex=0;
     const nodes=new Map();this.node=id=>{if(!nodes.has(id))nodes.set(id,root.querySelector('#'+id));return nodes.get(id);};setImageSource(this.node('menuBackground'),this.menus.get('game001').images[0].image);this.frame.tabIndex=-1;
@@ -20,7 +20,7 @@ export class OperationMenuView{
     this.messageObserver.observe(this.node('menuMessage'),{childList:true});
     this.equipmentView=new OperationEquipmentView({manifest,root,textRenderer,onSlot,onSelect:onEquipmentSelect,onConfirm:onEquipmentConfirm,onUnequip:onEquipmentUnequip,onInfo:message=>{this.info(message);},onFocus:()=>{this.mode='content';}});
     this.weaponView=new OperationWeaponView({manifest,root,textRenderer,onSocket:onWeaponSocket,onSelect:onWeaponSelect,onConfirm:onWeaponConfirm,onUnequip:onWeaponUnequip,onActorChange:onWeaponActorChange,onInfo:message=>{this.info(message);},onFocus:()=>{this.mode='content';}});
-    this.techniques=new OperationTechniqueView({root:this.frame,manifest,supplement:techniquesSupplement,textRenderer,onActor:onTechniqueActor,onFieldSkill:onTechniqueCast,onSetSlot:onTechniqueSlot,onCreateCombination:onTechniqueCreate,onRenameCombination:onTechniqueRename,onDeleteCombination:onTechniqueDelete,onTest:onTechniqueTest,onNameConfirm:onTechniqueNameConfirm,onMessage:onTechniqueMessage,onInfo:message=>{const node=this.node('menuMessage');node.classList.remove('error');this.info(message);},onFocus:mode=>{this.mode=mode;this.mainCommitted=true;this.subCommitted=mode==='content';this.highlight();}});
+    this.techniques=new OperationTechniqueView({root:this.frame,manifest,supplement:techniquesSupplement,textRenderer,onSection:onTechniqueSection,onActor:onTechniqueActor,onFieldSkill:onTechniqueCast,onSetSlot:onTechniqueSlot,onCreateCombination:onTechniqueCreate,onRenameCombination:onTechniqueRename,onDeleteCombination:onTechniqueDelete,onTest:onTechniqueTest,onNameConfirm:onTechniqueNameConfirm,onMessage:onTechniqueMessage,onInfo:message=>{const node=this.node('menuMessage');node.classList.remove('error');this.info(message);},onFocus:mode=>{this.mode=mode;this.mainCommitted=true;this.subCommitted=mode==='content';this.highlight();}});
     this.system=new OperationSystemView({manifest,root:this.node('menuSystemSection'),navigation:this.node('menuSystemNavigation'),onSetting:onSystemSetting,onExit:onSystemExit});
     for(const [index,{button}]of this.system.tabs.entries()){const focus=button.onfocus,click=button.onclick;button.onfocus=()=>{this.mode='sub';focus();this.highlight(button);};button.onclick=()=>{if(index===0)this.subCommitted=true;click();};}
     for(const button of [...this.system.rows,...this.system.bars,...this.system.mutes.map(row=>row.button),...this.system.cursorButtons.map(row=>row.button)]){const focus=button.onfocus;button.onfocus=()=>{this.mode='content';focus();this.highlight(button);};}
@@ -184,13 +184,16 @@ export class OperationMenuView{
     this.node('menuRoster').hidden=page!=='roster';this.node('menuActorBar').hidden=['roster','weapon','formation'].includes(page);this.node('menuActorSummary').hidden=['roster','weapon','formation'].includes(page);
     if(!['status','equipment'].includes(page))this.node('menuStandingActor').hidden=true;
     this.node('menuEquipmentPicker').hidden=true;this.node('menuItemTargets').hidden=true;
-    const bindings=this.manifest.page_bindings,group=status?bindings.characters:page==='items'?bindings.items:page==='skills'?bindings.techniques:null;
-    const head=group?.header_origin??{x:9,y:4};
-    this.source('menuPageHeader',group?.header??'game005_1',head.x,head.y);
-    const body=page==='status'?group.state_origin:page==='equipment'?group.equipment_origin:page==='weapon'?{x:10,y:50}:page==='formation'?group.formation_origin:page==='items'?group[itemCategory+'_origin']:page==='skills'?group.use_origin:null;
-    this.source('menuPageBody',page==='status'?group.state:page==='equipment'?group.equipment:page==='weapon'?'game001c':page==='formation'?group.formation:page==='items'?group[itemCategory]:page==='skills'?group.use:page==='system'?'game005_2':null,page==='system'?5:body?.x??0,page==='system'?50:body?.y??0);
-    if(page==='items'){const pic=this.menus.get(group[itemCategory]).widgets.find(row=>row.name.toLowerCase()==='pic').rect;this.cardRect=pic;Object.assign(this.node('menuItemSection').style,{left:body.x+'px',top:body.y+'px'});}
-    if(page==='skills'){this.node('menuSkillsSection').hidden=true;this.node('menuPageHeader').hidden=true;this.node('menuPageBody').hidden=true;this.node('menuActorBar').hidden=true;this.node('menuActorSummary').hidden=true;this.node('menuStandingActor').hidden=true;}
+    if(page==='skills'){
+      this.node('menuSkillsSection').hidden=true;this.node('menuPageHeader').hidden=true;this.node('menuPageBody').hidden=true;this.node('menuActorBar').hidden=true;this.node('menuActorSummary').hidden=true;this.node('menuStandingActor').hidden=true;
+    }else{
+      const bindings=this.manifest.page_bindings,group=status?bindings.characters:page==='items'?bindings.items:null;
+      const head=group?.header_origin??{x:9,y:4};
+      this.source('menuPageHeader',group?.header??'game005_1',head.x,head.y);
+      const body=page==='status'?group.state_origin:page==='equipment'?group.equipment_origin:page==='weapon'?{x:10,y:50}:page==='formation'?group.formation_origin:page==='items'?group[itemCategory+'_origin']:null;
+      this.source('menuPageBody',page==='status'?group.state:page==='equipment'?group.equipment:page==='weapon'?'game001c':page==='formation'?group.formation:page==='items'?group[itemCategory]:page==='system'?'game005_2':null,page==='system'?5:body?.x??0,page==='system'?50:body?.y??0);
+      if(page==='items'){const pic=this.menus.get(group[itemCategory]).widgets.find(row=>row.name.toLowerCase()==='pic').rect;this.cardRect=pic;Object.assign(this.node('menuItemSection').style,{left:body.x+'px',top:body.y+'px'});}
+    }
     this.highlight(this.focused);
   }
   number(node,value,fontSize=18,foreground='#ffffff',shadow='#222222',options={}){

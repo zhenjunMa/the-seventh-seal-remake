@@ -256,6 +256,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
     state.menuSettings=createMenuSettings({storage:localStorage});
     const menuTransaction=fn=>state.menuFeedback?state.menuFeedback.transaction(fn):fn();
     state.operationMenu=new OperationMenuView({manifest:operationManifest,textRenderer,techniquesSupplement:await actions.json('data/operation_techniques.json'),root:$('partyMenu'),onPage:actions.showOperationPage,
+      onTechniqueSection:section=>{if(section==='test'&&state.menuContext&&!state.menuContext.combat)void actions.warmBattleEntry?.({testing:true});},
       onTechniqueActor:(roleId,confirmed)=>{if(!state.menuContext)return;$('menuActor').value=roleId;if(confirmed)actions.refreshPartyMenu();},
       onTechniqueSlot:request=>menuTransaction(()=>actions.setTechniqueSlot(request)),onTechniqueCast:request=>menuTransaction(()=>actions.useFieldTechnique(request)),
       onTechniqueTest:request=>menuTransaction(()=>actions.startTechniqueTest(request)),

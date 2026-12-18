@@ -31,12 +31,31 @@ export function effectiveBattleSkillRoles(commands,world){
 }
 /** Read-only source facade for menus, bindings and displayed proficiency. */
 export function effectiveSkillSource(commands,world){
-  const out=structuredClone(commands),roles=new Map(allPartyRoles(world).map(role=>{if(role.skill_progress)validateBattleSkillProgress(role.skill_progress);return [role.id,role];}));
-  Object.assign(out.skills,supplementalPartyCommands(commands,runtimeContent));
-  for(const [id,role]of Object.entries(out.roles??{}))if(roles.has(id)){
-    role.skills=role.skills.map(skill=>correctPartySkill(applySavedSkillProgress(skill,roles.get(id))));role.learned_indices=role.skills.filter(s=>s.learned_raw).map(s=>s.original_skill_index);
+  const partyRoles=new Map();
+  for(const actor of allPartyRoles(world)){
+    const progress=actor.skill_progress&&validateBattleSkillProgress(actor.skill_progress);
+    const changed=new Set([...(progress?.learned_indices??[]),...(progress?.records??[]).map(row=>row.index)]);
+    partyRoles.set(actor.id,{actor,changed});
   }
-  for(const table of [out.skills,out.field_skills])for(const [id,skill]of Object.entries(table??{}))if(roles.has(skill.actor_id))table[id]=correctPartySkill(applySavedSkillProgress(skill,roles.get(skill.actor_id)));
+  const apply=(skill,entry)=>correctPartySkill(entry.changed.has(skill.original_skill_index??skill.index)?applySavedSkillProgress(skill,entry.actor):skill);
+  const out={...commands};
+  if(commands.roles){
+    const roles={...commands.roles};
+    for(const [id,role]of Object.entries(roles)){
+      const entry=partyRoles.get(id);if(!entry)continue;
+      const skills=role.skills.map(skill=>apply(skill,entry));
+      roles[id]={...role,skills,learned_indices:skills.filter(s=>s.learned_raw).map(s=>s.original_skill_index)};
+    }
+    out.roles=roles;
+  }
+  if(commands.skills)out.skills={...commands.skills,...supplementalPartyCommands(commands,runtimeContent)};
+  if(commands.field_skills)out.field_skills={...commands.field_skills};
+  for(const table of [out.skills,out.field_skills])if(table){
+    for(const [id,skill]of Object.entries(table)){
+      const entry=partyRoles.get(skill.actor_id);if(!entry)continue;
+      const next=apply(skill,entry);if(next!==skill)table[id]=next;
+    }
+  }
   return out;
 }
 /** A field cast changes one role's saved skill progress. Keep the remaining
