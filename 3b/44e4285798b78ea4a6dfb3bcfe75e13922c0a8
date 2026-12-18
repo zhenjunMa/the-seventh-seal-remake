@@ -1,0 +1,32 @@
+remake/runtime/web/battle_menu_view.mjs
+  h_6487f5ff6d1000 44,76,140-154,248,250,302-303,512
+remake/runtime/web/battle_view.mjs
+  h_6487f5ff6d1000 283,419-430,455,662,665,669,677-693,698,707,717-725,727-730,791-797,799
+remake/runtime/web/controllers/battle.mjs
+  h_6487f5ff6d1000 23-24,30-31,134,146-152,158-159,163,178-232,275-276,283,288,291-293,297,302,304,327,340,342,344-345,368-372,730
+remake/runtime/web/controllers/battle_enemy_warm.mjs
+  h_6487f5ff6d1000 4,9,11,14-21,25-26,32-33,45-46,72,107-109
+remake/runtime/web/core/battle/battle_controller.mjs
+  h_6487f5ff6d1000 966,973,1543-1553,1556
+remake/runtime/web/core/battle/battle_resources.mjs
+  h_6487f5ff6d1000 102,163-166
+remake/runtime/web/core/resources/audio.mjs
+  h_6487f5ff6d1000 107,109,116-119,210-297,302-303,342-411,537-538
+remake/runtime/web/phaser/rendering/battle_surface.mjs
+  h_6487f5ff6d1000 126-156,158-159,165-166,169,178,180
+remake/runtime/web/phaser/rendering/texture_cache.mjs
+  h_6487f5ff6d1000 3-5,40,42,54-68,170-171,173-180,206
+变更日志.txt
+  h_6487f5ff6d1000 58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "3b44e4285798b78ea4a6dfb3bcfe75e13922c0a8",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
