@@ -33,6 +33,7 @@ import {SaveMenuView} from "../save_menu_view.mjs";
 import {imageDescriptor,loadImageCatalog} from '../core/resources/image_catalog.mjs';
 import {configureHdImages,hdImagesPreference} from '../core/resources/hd_images.mjs';
 import {QuestGuideView} from '../quest_guide_view.mjs';
+import {saveWindowedModePreference} from '../core/ui/window_mode.mjs';
 
 function loadConfiguration(catalog,manifests,signal){
   return new Promise((resolve,reject)=>{
@@ -67,6 +68,12 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
   async function boot(startEngine,signal){
     actions.busy('boot');
     configureHdImages(hdImagesPreference());
+    if(globalThis.seventhSealDesktop?.getWindowedMode){
+      globalThis.seventhSealDesktop.getWindowedMode().then(windowed=>{
+        saveWindowedModePreference(Boolean(windowed));
+        state.startupView?.helpView?.refreshSettings();
+      }).catch(()=>{});
+    }
     state.questGuideView=new QuestGuideView({root:$('questGuide'),screen:$('screen')});
     state.saveStorage=createSaveStorage();
     const startupMedia=await actions.json('data/startup_media.json');
@@ -88,6 +95,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
       loadHelpText:async()=>loadStartupHelpText(actions.json,await fontReady),
       onChangeHd:enabled=>actions.guarded(()=>actions.setHdPreference(enabled))(),
       onChangeQuestGuide:enabled=>actions.guarded(()=>actions.setQuestGuidePreference(enabled))(),
+      onChangeWindowedMode:enabled=>actions.guarded(()=>actions.setWindowedModePreference(enabled))(),
       getSaveLocation:()=>state.saveLocation??null,
       onChooseSaveLocation:actions.guarded(()=>actions.chooseSaveLocation()),
       onResetSaveLocation:actions.guarded(()=>actions.resetSaveLocation()),

@@ -63,10 +63,17 @@ export function questGuideSections(journal = []) {
   return {main, side};
 }
 
-export function resolveQuestGuideLayout({fullscreen = false, leftGutter = 0, screenWidth = 640, screenHeight = 480, viewportHeight = screenHeight} = {}) {
+export function resolveQuestGuideLayout({
+  fullscreen = false,
+  release = false,
+  leftGutter = 0,
+  screenWidth = 640,
+  screenHeight = 480,
+  viewportHeight = screenHeight,
+} = {}) {
   const gutter = Math.max(0, Math.floor(leftGutter));
-  if (fullscreen && gutter >= MIN_LETTERBOX_GUTTER) {
-    const width = Math.min(gutter - 16, 360);
+  if (fullscreen || release) {
+    const width = Math.min(Math.max(gutter - 16, 240), 360);
     return {
       mode: 'letterbox',
       width,

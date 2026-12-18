@@ -1,6 +1,6 @@
 const {app, BrowserWindow, Menu, dialog, ipcMain, screen} = require('electron');
 const {spawn} = require('node:child_process');
-const {mkdirSync} = require('node:fs');
+const {mkdirSync, readFileSync, writeFileSync} = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const {windowTitle, titleBarHeight} = require('./package.json');
@@ -15,10 +15,28 @@ const profile = path.resolve(app.commandLine.getSwitchValue('user-data-dir') ||
   path.join(app.getPath('appData'), 'SeventhSeal'));
 mkdirSync(profile, {recursive: true});
 app.setPath('userData', profile);
+const windowModeConfig = path.join(profile, 'window_mode.json');
 
 let server;
 let gameWindow;
 let quitting = false;
+let windowedMode = true;
+
+function readWindowedMode() {
+  try {
+    const data = JSON.parse(readFileSync(windowModeConfig, 'utf8'));
+    if (typeof data?.windowed === 'boolean') return data.windowed;
+  } catch {}
+  return true;
+}
+
+function writeWindowedMode(windowed) {
+  try {
+    writeFileSync(windowModeConfig, JSON.stringify({windowed: Boolean(windowed)}) + '\n', 'utf8');
+  } catch (error) {
+    console.error(error);
+  }
+}
 
 function fail(error) {
   console.error(error);
@@ -92,6 +110,7 @@ async function start() {
   } else {
     Menu.setApplicationMenu(null);
   }
+  windowedMode = readWindowedMode();
   await startServer();
   const {width, height} = screen.getPrimaryDisplay().workAreaSize;
   gameWindow = new BrowserWindow({
@@ -119,6 +138,9 @@ async function start() {
   };
   gameWindow.on('enter-full-screen', () => updateFullscreen(true));
   gameWindow.on('leave-full-screen', () => updateFullscreen(false));
+  contents.on('did-finish-load', () => {
+    if (gameWindow && !gameWindow.isDestroyed()) updateFullscreen(gameWindow.isFullScreen());
+  });
   contents.setWindowOpenHandler(() => ({action: 'deny'}));
   contents.on('will-navigate', (event, url) => {
     if (new URL(url).origin !== origin) event.preventDefault();
@@ -131,6 +153,9 @@ async function start() {
   gameWindow.once('closed', () => { gameWindow = undefined; });
   await gameWindow.loadURL(origin);
   gameWindow?.show();
+  if (!windowedMode && gameWindow && !gameWindow.isDestroyed()) {
+    gameWindow.setFullScreen(true);
+  }
   focusGameWindow();
 }
 
@@ -138,6 +163,17 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', focusGameWindow);
+  ipcMain.handle('get-windowed-mode', () => windowedMode);
+  ipcMain.handle('set-windowed-mode', (_event, enabled) => {
+    windowedMode = Boolean(enabled);
+    writeWindowedMode(windowedMode);
+    if (gameWindow && !gameWindow.isDestroyed()) {
+      const wantFullscreen = !windowedMode;
+      if (gameWindow.isFullScreen() !== wantFullscreen) gameWindow.setFullScreen(wantFullscreen);
+      focusGameWindow();
+    }
+    return windowedMode;
+  });
   ipcMain.handle('pick-save-dir', async (_event, currentPath) => {
     const defaultPath = typeof currentPath === 'string' && currentPath.trim()
       ? currentPath.trim()

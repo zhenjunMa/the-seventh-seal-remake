@@ -131,6 +131,7 @@ export class QuestGuideView {
     if (!screenRect.width || !screenRect.height) return;
 
     const browserScreenFullscreen = this.document?.fullscreenElement === this.screen;
+    const release = docEl?.getAttribute('data-release') === '1';
     const fullscreen = Boolean(
       docEl?.hasAttribute('data-native-fullscreen') ||
       browserScreenFullscreen ||
@@ -143,6 +144,7 @@ export class QuestGuideView {
 
     const layout = resolveQuestGuideLayout({
       fullscreen,
+      release,
       leftGutter,
       screenWidth: browserScreenFullscreen ? gameWidth : screenRect.width,
       screenHeight: screenRect.height,

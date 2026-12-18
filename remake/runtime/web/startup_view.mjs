@@ -79,13 +79,13 @@ export class StartupView {
     this.ctx??=drawingContext(this.canvas);
     if(this.sequence.stage==='menu')this.changeStage(this.sequence.snapshot());
   }
-  constructor({manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,onChangeHd,onChangeQuestGuide,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation,isBusy=()=>false,status,log}) {
+  constructor({manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,onChangeHd,onChangeQuestGuide,onChangeWindowedMode,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation,isBusy=()=>false,status,log}) {
     Object.assign(this,{manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onStage,refreshSaves,loadHelpResources,isBusy,status,log});
     this.readSaves=getSaves??(()=>{const summary=getSave?.();return summary?[{slot:'manual',label:'普通存档',summary}]:[];});
     this.root=$('startMenu');this.canvas=$('startupCanvas');this.ctx=manifest?drawingContext(this.canvas):null;
     this.video=$('startupVideo');this.pressVideo=$('startupPressVideo');
     this.bonusVideo=$('startupBonusVideo');
-    this.helpView=new StartupHelpView({$,loadText:loadHelpText,onChangeHd,onChangeQuestGuide,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation});
+    this.helpView=new StartupHelpView({$,loadText:loadHelpText,onChangeHd,onChangeQuestGuide,onChangeWindowedMode,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation});
     this.extraCategories=extras.filter(({key})=>key==='music'||media.extras?.[key]?.length);
     this.images=new Map();this.pending=false;
     this.sequence=new StartupSequence(snapshot=>this.changeStage(snapshot));

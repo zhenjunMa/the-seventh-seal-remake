@@ -29,6 +29,7 @@
 
 .quest-guide[data-mode="letterbox"] {
   position: fixed;
+  top: calc(var(--titlebar-reserved-height, 0px) + var(--game-available-height, 100vh) / 2);
 }
 
 #screen:has(> .scene-loading:not([hidden])) > .quest-guide {

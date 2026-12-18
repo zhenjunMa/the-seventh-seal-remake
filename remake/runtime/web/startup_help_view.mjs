@@ -1,6 +1,7 @@
 import {drawImageRegion} from './core/resources/image_regions.mjs';
 import {hdImagesEnabled,hdImagesPreference} from './core/resources/hd_images.mjs';
 import {questGuidePreference} from './core/ui/quest_guide.mjs';
+import {windowedModePreference} from './core/ui/window_mode.mjs';
 import {dialoguePages,DialoguePlayback} from './core/ui/dialogue.mjs';
 
 export const helpSections=['重制说明','游戏操作','游戏设置'];
@@ -164,7 +165,7 @@ function formatShortSavePath(fullPath){
 }
 
 export class StartupHelpView {
-  constructor({$,loadText,onChangeHd,onChangeQuestGuide,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation}){
+  constructor({$,loadText,onChangeHd,onChangeQuestGuide,onChangeWindowedMode,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation}){
     this.root=$('startupHelp');
     this.root.style.height=`${boardHeight}px`;
     this.pages=[$('startupRemake'),$('startupControls'),$('startupSettings')];
@@ -175,11 +176,15 @@ export class StartupHelpView {
     this.questGuideButton=$('startupHelpQuestGuide');
     this.questGuideMark=$('startupHelpQuestGuideMark');
     this.questGuideState=$('startupHelpQuestGuideState');
+    this.windowedButton=$('startupHelpWindowed');
+    this.windowedMark=$('startupHelpWindowedMark');
+    this.windowedState=$('startupHelpWindowedState');
     this.saveDirButton=$('startupHelpSaveDir');
     this.saveDirValue=$('startupHelpSaveDirValue');
     this.notes=new RemakeNotesPager(this.pages[0]);this.visiblePage=null;
     this.settingsActive=false;this.settingIndex=0;
     this.loadText=loadText;this.onChangeHd=onChangeHd;this.onChangeQuestGuide=onChangeQuestGuide;
+    this.onChangeWindowedMode=onChangeWindowedMode;
     this.getSaveLocation=getSaveLocation;
     this.onChooseSaveLocation=onChooseSaveLocation;
     this.onResetSaveLocation=onResetSaveLocation;
@@ -189,6 +194,7 @@ export class StartupHelpView {
         this.enterSettings(index);
         if(index===0)this.onChangeHd(!hdImagesPreference());
         else if(index===1)this.onChangeQuestGuide?.(!questGuidePreference());
+        else if(index===2)this.onChangeWindowedMode?.(!windowedModePreference());
         else this.onChooseSaveLocation?.();
       };
       row.onpointerenter=()=>{
@@ -232,6 +238,7 @@ export class StartupHelpView {
   activeSettingButton(){
     if(this.settingIndex===0)return this.hdButton;
     if(this.settingIndex===1)return this.questGuideButton;
+    if(this.settingIndex===2)return this.windowedButton;
     return this.saveDirButton;
   }
   syncSettingsSelection(moveFocus=false){
@@ -294,6 +301,12 @@ export class StartupHelpView {
       if(key===' '){this.onChangeQuestGuide?.(!questGuidePreference());return 'confirm';}
       return false;
     }
+    if(this.settingIndex===2){
+      if(key==='ArrowLeft'){this.onChangeWindowedMode?.(false);return 'move';}
+      if(key==='ArrowRight'){this.onChangeWindowedMode?.(true);return 'move';}
+      if(key===' '){this.onChangeWindowedMode?.(!windowedModePreference());return 'confirm';}
+      return false;
+    }
     if(key===' '){
       this.onChooseSaveLocation?.();
       return 'confirm';
@@ -325,6 +338,7 @@ export class StartupHelpView {
     if(!this.resources||this.pages[settingsIndex].hidden)return;
     this.paintSwitch(this.hdButton,this.hdMark,this.hdState,hdImagesPreference());
     if(this.questGuideButton)this.paintSwitch(this.questGuideButton,this.questGuideMark,this.questGuideState,questGuidePreference());
+    if(this.windowedButton)this.paintSwitch(this.windowedButton,this.windowedMark,this.windowedState,windowedModePreference());
     const location=this.getSaveLocation?.();
     const isDefault=!location||location.is_default;
     if(isDefault){

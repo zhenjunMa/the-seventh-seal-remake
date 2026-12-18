@@ -9,6 +9,7 @@ import {createPartySkillSample,PARTY_SKILL_SAMPLE_ROSTERS} from "../core/party/p
 import {createFullscreenController} from "./fullscreen.mjs";
 import {hdImagesEnabled,hdImagesPreference,saveHdImagesPreference} from '../core/resources/hd_images.mjs';
 import {saveQuestGuidePreference} from '../core/ui/quest_guide.mjs';
+import {saveWindowedModePreference} from '../core/ui/window_mode.mjs';
 
 export function createInputController({state, actions, $, canvas, focusTarget=canvas}) {
   const listeners=new AbortController(),options={signal:listeners.signal};
@@ -80,6 +81,19 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
     state.startupView?.helpView?.refreshSettings();
     actions.syncQuestGuide?.({force:true});
     actions.status(`任务指引已${enabled?'开启':'关闭'}。`);
+  }
+  async function setWindowedModePreference(enabled){
+    const windowed=Boolean(enabled);
+    saveWindowedModePreference(windowed);
+    state.startupView?.helpView?.refreshSettings();
+    if(globalThis.seventhSealDesktop?.setWindowedMode){
+      await globalThis.seventhSealDesktop.setWindowedMode(windowed);
+    }else if(!windowed&&!document.fullscreenElement){
+      await fullscreen.toggle();
+    }else if(windowed&&document.fullscreenElement){
+      await document.exitFullscreen();
+    }
+    actions.status(windowed?'已切换为窗口化运行。':'已切换为全屏模式运行。');
   }
   function wire(){
     $('partyMenuOpen').onclick=()=>actions.openPartyMenu();
@@ -205,5 +219,5 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
     pointerTarget.addEventListener('wheel',event=>{event.preventDefault();if(!state.engine?.paused&&state.scenes.phase==='map')state.view.zoom=Math.min(3,Math.max(.15,state.view.zoom*(event.deltaY<0?1.1:1/1.1)));},{...options,passive:false});
   }
   function disposeInput(){listeners.abort();fullscreen.dispose();state.questGuideView?.dispose();state.minimapView?.dispose();setFastForward(false);state.keys.clear();}
-  return {wire,wireStartupInput,setHdPreference,setQuestGuidePreference,disposeInput,saveKey,isGameFastForwarding,releaseGameInput};
+  return {wire,wireStartupInput,setHdPreference,setQuestGuidePreference,setWindowedModePreference,disposeInput,saveKey,isGameFastForwarding,releaseGameInput};
 }
