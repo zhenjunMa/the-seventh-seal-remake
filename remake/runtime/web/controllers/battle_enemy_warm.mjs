@@ -1,23 +1,36 @@
 const MiB=1024*1024;
 export const scriptedEnemyBudget=960*MiB;
 export const fieldEnemyBudget=256*MiB;
+export const partyWheelBudget=512*MiB;
 const bytes=page=>page.width*page.height*4;
 
 // Keeps atlas pages in the shared pool while the owning fight or encounter
 // area is active. One bitmap and one GPU texture serve every borrower.
-export function createEnemyWarm({pool,label,budget,upload,batchSize,reserveEntry=false,onReady,onError}){
+export function createEnemyWarm({pool,label,budget,upload,batchSize,reserveEntry=false,reserveHeadroom=fieldEnemyBudget,onReady,onError}){
   const scope=pool.createScope(label),controller=new AbortController(),signal=controller.signal;
-  const retained=new Map(),paths=new Set(),loading=new Set();
+  const retained=new Map(),paths=new Set(),loading=new Set(),bitmapSet=new Set();
   let retainedBytes=0;
+
+  function syncBitmaps(){
+    bitmapSet.clear();
+    for(const index of retained.keys()){
+      const bmp=pool.pages.get(index)?.bitmap;
+      if(bmp)bitmapSet.add(bmp);
+    }
+  }
 
   function remove(index){
     retainedBytes-=retained.get(index);
     retained.delete(index);
+    const bmp=pool.pages.get(index)?.bitmap;
+    if(bmp)bitmapSet.delete(bmp);
   }
 
   function hold(index,size){
     if(retained.has(index))remove(index);
     retained.set(index,size);retainedBytes+=size;
+    const bmp=pool.pages.get(index)?.bitmap;
+    if(bmp)bitmapSet.add(bmp);
   }
 
   return {
@@ -29,8 +42,8 @@ export function createEnemyWarm({pool,label,budget,upload,batchSize,reserveEntry
         signal.throwIfAborted();
         const basePages=new Map();
         for(const path of base)for(const page of descriptors.get(path))basePages.set(...page);
-        const limit=Math.min(budget,pool.budgetBytes-fieldEnemyBudget-
-          [...basePages.values()].reduce((sum,page)=>sum+bytes(page),0));
+        const limit=Math.min(budget,Math.max(0,pool.budgetBytes-reserveHeadroom-
+          [...basePages.values()].reduce((sum,page)=>sum+bytes(page),0)));
         const cost=(id,size)=>reserveEntry&&basePages.has(id)?0:size;
         const charged=()=>[...retained].reduce((sum,[id,size])=>sum+cost(id,size),0);
         for(const path of descriptors.keys())paths.add(path);
@@ -56,7 +69,7 @@ export function createEnemyWarm({pool,label,budget,upload,batchSize,reserveEntry
             const images=new Map();
             try{
               await Promise.all(batch.map(async([id,page])=>{
-                try{images.set(id,await pool.page(id,page));}
+                try{const bmp=await pool.page(id,page);images.set(id,bmp);if(retained.has(id))bitmapSet.add(bmp);}
                 catch(error){
                   if(signal.aborted)return;
                   if(retained.has(id))remove(id);
@@ -91,7 +104,8 @@ export function createEnemyWarm({pool,label,budget,upload,batchSize,reserveEntry
       }
       scope.hold(retained.keys());
     },
-    bitmaps(){return new Set([...retained.keys()].map(index=>pool.pages.get(index)?.bitmap).filter(Boolean));},
-    release(){controller.abort();scope.release({evict:true});},
+    bitmaps(){syncBitmaps();return new Set(bitmapSet);},
+    hasBitmap(bitmap){return Boolean(bitmap&&bitmapSet.has(bitmap));},
+    release(){controller.abort();bitmapSet.clear();scope.release({evict:true});},
   };
 }

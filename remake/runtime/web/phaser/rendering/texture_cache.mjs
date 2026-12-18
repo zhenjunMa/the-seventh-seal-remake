@@ -1,5 +1,8 @@
 import {bitmapResident,onBitmapEvicted} from '../../core/resources/bitmap_residency.mjs';
 import {imageRegions,isHdBitmap,markHdBitmap} from '../../core/resources/image_regions.mjs';
+import {hdImagesEnabled} from '../../core/resources/hd_images.mjs';
+const DEFAULT_ATLAS_BUDGET_SD=640*1024*1024;
+const DEFAULT_ATLAS_BUDGET_HD=1152*1024*1024;
 let serial=0;
 const cutKey=(left,top,width,height)=>`${left},${top},${width},${height}`;
 
@@ -34,9 +37,9 @@ function clampTexture(gl,texture){
 // ImageResources and BattleResources keep ownership of decoded pixels and hashes.
 // This cache only owns Phaser textures / frames referencing those same pixels.
 export class TextureCache {
-  constructor(scene,{idleFrames=120,budgetBytes=64*1024*1024,atlasBudgetBytes=384*1024*1024,maxFrames=512}={}){
+  constructor(scene,{idleFrames=120,budgetBytes=64*1024*1024,atlasBudgetBytes=null,maxFrames=512}={}){
     Object.assign(this,{scene,idleFrames,budgetBytes,atlasBudgetBytes,maxFrames});this.sources=new WeakMap();this.entries=new Set();this.frame=0;
-    this.byTexture=new WeakMap();
+    this.byTexture=new WeakMap();this.pins=new Map();this.warmRetainer=null;
     const gl=scene.game?.renderer?.gl;this.maxSize=Math.min(4096,gl?gl.getParameter(gl.MAX_TEXTURE_SIZE):2048);
     this.cuts=new WeakMap();this.cutOwners=new WeakMap();
     this.unsubscribe=onBitmapEvicted((source,retain)=>{
@@ -47,6 +50,21 @@ export class TextureCache {
       else this.remove(entry);
     });
     this.stats={created:0,removed:0,frames_created:0,uploads:0,uploaded_bytes:0};
+  }
+  effectiveAtlasBudget(){
+    if(this.atlasBudgetBytes!==null&&this.atlasBudgetBytes!==undefined)return this.atlasBudgetBytes;
+    return hdImagesEnabled()?DEFAULT_ATLAS_BUDGET_HD:DEFAULT_ATLAS_BUDGET_SD;
+  }
+  pin(sources){
+    const set=sources instanceof Set?new Set(sources):new Set(sources??[]);
+    if(!set.size)return ()=>{};
+    const token=Symbol('texture-pin');
+    this.pins.set(token,set);
+    return ()=>{this.pins.delete(token);};
+  }
+  isPinned(source){
+    for(const set of this.pins.values())if(set.has(source))return true;
+    return false;
   }
   begin(){this.frame++;}
   texture(source){
@@ -149,13 +167,17 @@ export class TextureCache {
     for(const entry of unmanaged)if(entry.used<this.frame&&(this.frame-entry.used>this.idleFrames||bytes>this.budgetBytes||entry.source.width===0)){
       this.remove(entry);bytes-=entry.bytes;
     }
-    if(Number.isFinite(this.atlasBudgetBytes)){
-      managed.sort((a,b)=>a.used-b.used);
+    const atlasBudget=this.effectiveAtlasBudget();
+    if(Number.isFinite(atlasBudget)){
       let atlasBytes=managed.reduce((sum,entry)=>sum+entry.bytes,0);
-      for(const entry of managed){
-        if(atlasBytes<=this.atlasBudgetBytes)break;
-        if(entry.used>=this.frame)continue;
-        this.remove(entry);atlasBytes-=entry.bytes;
+      if(atlasBytes>atlasBudget){
+        const rank=entry=>this.warmRetainer?Number(this.warmRetainer(entry.source)||0):0;
+        managed.sort((a,b)=>rank(a)-rank(b)||a.used-b.used);
+        for(const entry of managed){
+          if(atlasBytes<=atlasBudget)break;
+          if(entry.used>=this.frame||this.isPinned(entry.source))continue;
+          this.remove(entry);atlasBytes-=entry.bytes;
+        }
       }
     }
     for(const entry of this.entries)if(entry.frames.size>this.maxFrames)for(const [name,used]of entry.frames){
@@ -181,5 +203,5 @@ export class TextureCache {
       this.remove(entry);total-=entry.bytes;
     }
   }
-  destroy(){this.unsubscribe();this.trimTo(0);}
+  destroy(){this.pins.clear();this.warmRetainer=null;this.unsubscribe();this.trimTo(0);}
 }

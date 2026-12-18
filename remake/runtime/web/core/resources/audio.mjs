@@ -104,14 +104,19 @@ export function createAudioController(manifest, options = {}) {
   const clipsByName = new Map(Object.entries(manifest.clips).map(([id, clip]) => [id.toLowerCase(), clip]));
   const getClip = id => typeof id === 'string' && (Object.hasOwn(manifest.clips, id)
     ? manifest.clips[id] : clipsByName.get(id.toLowerCase()));
+  const customMedia = typeof options.createMedia === 'function';
   const createMedia = options.createMedia ?? (path => new Audio(path));
+  const WebAudioContext = !customMedia ? (options.createAudioContext ? () => options.createAudioContext() : (globalThis.AudioContext ?? globalThis.webkitAudioContext) ? () => new (globalThis.AudioContext ?? globalThis.webkitAudioContext)() : null) : null;
   const getBattleEffectRate = options.getBattleEffectRate ?? (() => 1);
   const storage = options.storage ?? null, storageKey = options.storageKey ?? defaultStorageKey;
   const channels = readAudioChannels(options);
   const channelVolume = name => mixAudioVolume(channels, name);
   const channelMuted = name => channels.master.muted || channels[name].muted;
   let unlocked = false, disposed = false, storyMusicSuppressed=false;
-  let positionalContext = null;
+  let positionalContext = null, effectContext = null;
+  const MAX_BUFFER_BYTES = 64 * 1024 * 1024;
+  const decodedBuffers = new Map(), pendingBuffers = new Map(), queuedWarmClips = new Set();
+  let decodedBufferBytes = 0, warmingBuffers = false;
   const musicVolume=()=>storyMusicSuppressed?0:channelVolume('music');
   let scene = {mapId:null, battle:false, stageId:null, worldMap:false}, desired = null, music = null, cleanupUnlock = null;
   let nextId = 0;
@@ -202,10 +207,100 @@ export function createAudioController(manifest, options = {}) {
     if(desired!==clipId){stopEffects();clearAmbience();seen.clear();}
     desired=clipId;syncMusic();return snapshot();
   }
+  function ensureEffectContext() {
+    if (!WebAudioContext || disposed) return null;
+    if (!effectContext) {
+      try { effectContext = WebAudioContext(); } catch { return null; }
+    }
+    if (effectContext?.state === 'suspended') effectContext.resume().catch(() => {});
+    return effectContext;
+  }
+  function pruneBuffers() {
+    for (const [id, entry] of decodedBuffers) {
+      if (decodedBufferBytes <= MAX_BUFFER_BYTES) break;
+      decodedBuffers.delete(id);
+      decodedBufferBytes -= entry.bytes;
+    }
+  }
+  function loadBuffer(clipId, path) {
+    const cached = decodedBuffers.get(clipId);
+    if (cached) {
+      decodedBuffers.delete(clipId);
+      decodedBuffers.set(clipId, cached);
+      return Promise.resolve(cached.buffer);
+    }
+    if (pendingBuffers.has(clipId)) return pendingBuffers.get(clipId);
+    const ctx = ensureEffectContext();
+    if (!ctx || typeof fetch !== 'function') return Promise.resolve(null);
+    const promise = fetch(path, {cache: 'force-cache'})
+      .then(response => {
+        if (!response.ok) throw new Error('音效加载失败');
+        return response.arrayBuffer();
+      })
+      .then(bytes => ctx.decodeAudioData(bytes))
+      .then(buffer => {
+        if (disposed) return null;
+        const bytes = buffer.length * buffer.numberOfChannels * 4;
+        if (!decodedBuffers.has(clipId)) {
+          decodedBuffers.set(clipId, {buffer, bytes});
+          decodedBufferBytes += bytes;
+          pruneBuffers();
+        }
+        return buffer;
+      })
+      .catch(() => null)
+      .finally(() => { pendingBuffers.delete(clipId); });
+    pendingBuffers.set(clipId, promise);
+    return promise;
+  }
+  function drainWarmQueue() {
+    if (warmingBuffers || disposed || !unlocked || !WebAudioContext || !queuedWarmClips.size) return;
+    warmingBuffers = true;
+    const worker = async () => {
+      while (!disposed && queuedWarmClips.size) {
+        const id = queuedWarmClips.values().next().value;
+        queuedWarmClips.delete(id);
+        if (decodedBuffers.has(id)) continue;
+        const clip = getClip(id);
+        if (clip) await loadBuffer(id, clip.path);
+      }
+    };
+    void Promise.all([worker(), worker()]).finally(() => { warmingBuffers = false; });
+  }
+  function warmBattleClips({roleIds = [], skills = [], effectIds = []} = {}) {
+    if (!WebAudioContext || disposed) return;
+    for (const cueName of ['menuOpen', 'menuSelect', 'menuConfirm', 'menuCancel', 'menuError']) {
+      const clip = manifest.cues?.[cueName]?.clip;
+      if (clip) queuedWarmClips.add(clip);
+    }
+    for (const roleId of roleIds) {
+      for (const cue of Object.values(manifest.frame_sounds?.[roleId] ?? {})) {
+        if (cue?.clip) queuedWarmClips.add(cue.clip);
+      }
+    }
+    for (const skill of skills) {
+      for (const action of skill?.actions ?? []) {
+        const raw = action?.raw_hex;
+        if (typeof raw !== 'string' || raw.length !== 352) continue;
+        const b = Uint8Array.from(raw.match(/../g), part => parseInt(part, 16));
+        if (b[0] !== 0) continue;
+        const token = new TextDecoder().decode(b.slice(0x7a, 0x8e)).split('\0')[0];
+        const clip = token ? manifest.action_tokens?.[token] : null;
+        if (clip) queuedWarmClips.add(clip);
+      }
+    }
+    for (const effectId of effectIds) {
+      const clip = manifest.effect_sounds?.[effectId]?.clip;
+      if (clip) queuedWarmClips.add(clip);
+    }
+    drainWarmQueue();
+  }
   function unlock() {
     if (disposed) return false;
     stats.unlock_attempts++; unlocked = true; syncMusic();
     if(positionalContext?.state==='suspended')positionalContext.resume().catch(error=>errorRecord(error,'positioned-effect',null));
+    if(effectContext?.state==='suspended')effectContext.resume().catch(()=>{});
+    drainWarmQueue();
     return true;
   }
   function attachUnlock(target = globalThis.document) {
@@ -244,7 +339,76 @@ export function createAudioController(manifest, options = {}) {
     if(entry.gain!==gain){entry.gain=gain;entry.media.volume=channelVolume('effects')*gain;}
     if(entry.panner&&entry.panner.pan.value!==pan)entry.panner.pan.value=pan;
   }
-  function startVoice(voices,key,clipId,path,{levels,position,loop,event,onError,battleEffect=false}) {
+  function startBufferedVoice(voices, key, clipId, path, {levels, position, loop, event, onError, battleEffect = false}) {
+    const ctx = ensureEffectContext();
+    if (!ctx) return false;
+    const gainNode = ctx.createGain();
+    let panner = null;
+    if (position && typeof ctx.createStereoPanner === 'function') {
+      panner = ctx.createStereoPanner();
+      panner.pan.value = levels.pan;
+      gainNode.connect(panner);
+      panner.connect(ctx.destination);
+    } else {
+      gainNode.connect(ctx.destination);
+    }
+    let source = null, paused = false, volume = channelVolume('effects') * levels.gain, muted = channelMuted('effects');
+    let playbackRate = battleEffect ? getBattleEffectRate() : 1;
+    const syncGain = () => { gainNode.gain.value = muted ? 0 : volume; };
+    syncGain();
+    const media = {
+      get paused() { return paused; },
+      get volume() { return volume; },
+      set volume(v) { volume = v; syncGain(); },
+      get muted() { return muted; },
+      set muted(v) { muted = Boolean(v); syncGain(); },
+      get playbackRate() { return playbackRate; },
+      set playbackRate(v) { playbackRate = v; if (source) source.playbackRate.value = v; },
+      pause() {
+        paused = true;
+        if (source) { try { source.onended = null; source.stop(); } catch {} source = null; }
+      },
+    };
+    const entry = {clip: clipId, media, panner, battleEffect, gain: levels.gain, started: false, clean: () => {
+      try { gainNode.disconnect(); panner?.disconnect(); } catch {}
+    }};
+    const current = () => !disposed && voices.get(key) === entry;
+    const finish = () => { if (current()) { entry.clean(); voices.delete(key); media.pause(); } };
+    voices.set(key, entry); stats.effect_play_attempts++;
+    const launch = buffer => {
+      if (!current() || paused) return;
+      if (!buffer) {
+        entry.clean(); voices.delete(key);
+        startHtmlVoice(voices, key, clipId, path, {levels, position, loop, event, onError, battleEffect});
+        return;
+      }
+      try {
+        source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = Boolean(loop);
+        source.playbackRate.value = playbackRate;
+        source.connect(gainNode);
+        source.onended = finish;
+        source.start(0);
+        entry.started = true; if (event) event.started = true; stats.effects_started++;
+      } catch (error) {
+        errorRecord(error, event ? 'effect' : 'map-ambience', clipId); finish(); onError?.();
+      }
+    };
+    const cached = decodedBuffers.get(clipId);
+    if (cached) {
+      decodedBuffers.delete(clipId); decodedBuffers.set(clipId, cached);
+      launch(cached.buffer);
+    } else {
+      loadBuffer(clipId, path).then(launch);
+    }
+    return true;
+  }
+  function startVoice(voices,key,clipId,path,opts) {
+    if (WebAudioContext && voices === effects && startBufferedVoice(voices, key, clipId, path, opts)) return;
+    startHtmlVoice(voices, key, clipId, path, opts);
+  }
+  function startHtmlVoice(voices,key,clipId,path,{levels,position,loop,event,onError,battleEffect=false}) {
     const media = createMedia(path);
     let cleanSpatial=()=>{},panner=null;
     const Context = globalThis.AudioContext??globalThis.webkitAudioContext;
@@ -370,7 +534,7 @@ export function createAudioController(manifest, options = {}) {
         muted:entry.media.muted,pan:entry.panner?.pan.value??0})), cue_events:cueEvents, effect_events:effectEvents, stats});
   }
   function suspend() { desired = null; clearMusic(); stopEffects(); clearAmbience(); seen.clear(); return snapshot(); }
-  function dispose() { if (disposed) return; disposed = true; cleanupUnlock?.(); cleanupUnlock = null; clearMusic(); stopEffects(); clearAmbience(); seen.clear();positionalContext?.close(); }
-  return {setScene, setMusic, getClip, unlock, attachUnlock, updateMapAmbience, playCue, playClip, playAction, playEffect, playItemEffect, setMuted, setVolume,
+  function dispose() { if (disposed) return; disposed = true; cleanupUnlock?.(); cleanupUnlock = null; clearMusic(); stopEffects(); clearAmbience(); seen.clear(); queuedWarmClips.clear(); decodedBuffers.clear(); pendingBuffers.clear(); decodedBufferBytes = 0; positionalContext?.close(); effectContext?.close(); }
+  return {setScene, setMusic, getClip, unlock, attachUnlock, warmBattleClips, updateMapAmbience, playCue, playClip, playAction, playEffect, playItemEffect, setMuted, setVolume,
     setChannelMuted, setChannelVolume,setStoryMusicSuppressed, syncBattleEffectRate, stopEffects, stopClip, suspend, snapshot, dispose};
 }

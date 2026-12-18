@@ -280,7 +280,7 @@ export class BattleView {
     this.ready = false;
     this.destroyed = false;
     this.generation = 0;
-    this.resourceScopes=new Set();this.queuedPrefetches=new Map();this.compiledSequences=new WeakMap();this.preparedAssets=new WeakMap();this.retiredLeases=[];
+    this.resourceScopes=new Set();this.queuedPrefetches=new Map();this.compiledSequences=new WeakMap();this.compiledPlanCache=new Map();this.preparedAssets=new WeakMap();this.retiredLeases=[];
   }
 
   get run(){return this.playbackRuntime.run;}
@@ -416,6 +416,18 @@ export class BattleView {
     return {base:plan.base,commands};
   }
 
+  async partyWheelWarmPaths(partyActors,skills,commands=[]){
+    const ids=[...new Set(partyActors.map(actor=>actor.resource_id??actor.id))];
+    const {meta,itemMeta,lifecycleMeta,assetDescriptors,lifecyclePairs}=await this.loadDefinition(ids);
+    const plan=new BattleAssetPlan({meta,itemMeta,lifecycleMeta,descriptors:assetDescriptors,pairs:lifecyclePairs,actors:partyActors,skills,inventory:[]});
+    const resolved=[];
+    for(const command of commands){
+      try{resolved.push({paths:[...plan.skill(command.actor_id,command.skill_id)]});}
+      catch{}
+    }
+    return {base:plan.base,commands:resolved};
+  }
+
   async prepare({actors=null,skills=null,inventory=null,staged=false,definitionRoles=null,prefetchedResources,onProgress=()=>{}}={}) {
     if(this.destroyed)throw new Error('战斗表现已销毁');
     if(this.run||this.detachedRuns.length)throw new Error('行动播放期间不能重新准备战斗');
@@ -440,7 +452,7 @@ export class BattleView {
       }
       this.assetDescriptors=[...descriptors.values()];
       this.groundFootprints=new Map();this.lifecycleBounds=new Map();
-      this.timelines.clear();this.compiledSequences=new WeakMap();
+      this.timelines.clear();this.compiledSequences=new WeakMap();this.compiledPlanCache.clear();
       this._configurePlayback();
       this.playbackRuntime.configureLifecycle(this.lifecycleMeta,{
         appearanceBounds:(roleId,pose,actorId)=>this._appearanceBounds(roleId,pose,actorId),
@@ -647,14 +659,14 @@ export class BattleView {
     previous?.release();this.images=new Map(this.entryLease.images);this.entryImageCount=this.entryLease.images.size;
   }
 
-  async _loadAssets(assets,label,{onProgress=()=>{},isCurrent=()=>true,signal,prefetchedResources,concurrency}={}){
+  async _loadAssets(assets,label,{onProgress=()=>{},onPageReady=null,isCurrent=()=>true,signal,prefetchedResources,concurrency}={}){
     signal?.throwIfAborted();
     const scope=this.resourcePool?.createScope(label);let closed=false;
-    const lease={images:null,release:()=>{if(closed)return;closed=true;scope?.release();this.resourceScopes.delete(lease);}};
+    const lease={images:null,unpin:null,get closed(){return closed;},release:()=>{if(closed)return;closed=true;lease.unpin?.();lease.unpin=null;scope?.release();this.resourceScopes.delete(lease);}};
     this.resourceScopes.add(lease);
     signal?.addEventListener('abort',lease.release,{once:true});
     try{
-      lease.images=scope?await scope.prepare(assets,{...prefetchedResources,onProgress,isCurrent,concurrency}):await this._prepareImages(assets,null,onProgress,()=>!closed&&isCurrent());
+      lease.images=scope?await scope.prepare(assets,{...prefetchedResources,onProgress,onPageReady,isCurrent,concurrency}):await this._prepareImages(assets,null,onProgress,()=>!closed&&isCurrent());
       if(closed||!isCurrent())throw abortError();
       for(const [path,image]of lease.images)this.images.set(path,image);
       return lease;
@@ -662,11 +674,28 @@ export class BattleView {
     finally{signal?.removeEventListener('abort',lease.release);}
   }
 
+  _compilePlan(roleId,plan){
+    const cacheable=!plan.initial_pose&&Array.isArray(plan.records)&&plan.records.length>0;
+    const key=cacheable?JSON.stringify([roleId,plan.kind,plan.handler??null,plan.skill_indices??null,
+      plan.mid_combo_playback_speed??1,Boolean(plan.allow_no_contacts),plan.records.length,
+      plan.records[0]?.raw_hex?.slice(0,16)??'',plan.records.at(-1)?.raw_hex?.slice(0,16)??'']):null;
+    if(key&&this.compiledPlanCache.has(key)){
+      const cached=this.compiledPlanCache.get(key);
+      this.compiledPlanCache.delete(key);this.compiledPlanCache.set(key,cached);
+      return cached;
+    }
+    const compiled=compileNativeSequence(this.meta,roleId,plan,[this.layers,...this.alternateLayers.values()]);
+    if(key){
+      if(this.compiledPlanCache.size>=64)this.compiledPlanCache.delete(this.compiledPlanCache.keys().next().value);
+      this.compiledPlanCache.set(key,compiled);
+    }
+    return compiled;
+  }
   actionAssets(result){
     if(!this.assetPlan)return [];
     if(this.preparedAssets.has(result))return this.preparedAssets.get(result);
     let compiled=null;
-    if(result.plan){compiled=this.compiledSequences.get(result)??compileNativeSequence(this.meta,this.assetPlan.actors.get(result.actor_id),result.plan,[this.layers,...this.alternateLayers.values()]);this.compiledSequences.set(result,compiled);}
+    if(result.plan){compiled=this.compiledSequences.get(result)??this._compilePlan(this.assetPlan.actors.get(result.actor_id),result.plan);this.compiledSequences.set(result,compiled);}
     const assets=this.assetPlan.assets(this.assetPlan.action(result,compiled));this.preparedAssets.set(result,assets);return assets;
   }
   actionResourcesReady(result){
@@ -675,7 +704,7 @@ export class BattleView {
     if(!this.areResourcesUploaded)return Boolean(this.resourcePool?.has(assets));
     const images=new Map();
     for(const {path} of assets){
-      const image=this.images.get(path)??this.preloadedEnemyImage?.(path);
+      const image=this.images.get(path)??this.preloadedPartyImage?.(path)??this.preloadedEnemyImage?.(path);
       if(!image)return false;
       images.set(path,image);
     }
@@ -685,9 +714,20 @@ export class BattleView {
     if(!this.assetPlan)return null;
     const key=commandResourceKey(result), queued=this.queuedPrefetches.get(key), focused=this.commandPrefetch;
     const signal=this.resourceController?.signal;
-    const lease=await this._loadAssets(this.actionAssets(result),'battle-action',{signal});
+    const reusable=(queued?.lease&&!queued.lease.closed)?queued:(focused?.key===key&&focused.lease&&!focused.lease.closed)?focused:null;
+    let lease=null;
+    if(reusable){
+      lease=reusable.lease;
+      reusable.lease=null;
+      for(const [path,image]of lease.images)this.images.set(path,image);
+    }else{
+      lease=await this._loadAssets(this.actionAssets(result),'battle-action',{signal});
+    }
     try{
-      await this.onResourcesPrepared?.(lease.images,signal,{urgent:true});
+      lease.unpin??=this.pinResources?.(lease.images);
+      if(!this.areResourcesUploaded?.(lease.images)){
+        await this.onResourcesPrepared?.(lease.images,signal,{urgent:true});
+      }
       signal?.throwIfAborted();
       if(queued&&this.queuedPrefetches.get(key)===queued){
         this.queuedPrefetches.delete(key);
@@ -748,8 +788,15 @@ export class BattleView {
       await Promise.resolve();
       signal.throwIfAborted();
       const paths=command.item_id!==undefined?plan.item(command.actor_id,command.item_id):plan.skill(command.actor_id,command.skill_id);
-      const lease=await this._loadAssets(plan.assets(paths),'battle-lookahead',{signal,concurrency:2});
+      const streamed=new Set();
+      const onPageReady=this.onPageReady?bitmap=>{
+        if(signal.aborted||streamed.has(bitmap))return;
+        streamed.add(bitmap);
+        void this.onPageReady(bitmap,signal,{maxPerFrame:1}).catch(()=>{});
+      }:null;
+      const lease=await this._loadAssets(plan.assets(paths),'battle-lookahead',{signal,concurrency:2,onPageReady});
       if(signal.aborted){lease.release();return;}
+      lease.unpin=this.pinResources?.(lease.images);
       prefetch.lease=lease;
       await this.onResourcesPrepared?.(lease.images,signal,{maxPerFrame:1});
     }catch(error){

@@ -963,14 +963,14 @@ export class BattleController {
       .filter((actor) => this.itemTargetAvailable(actor, instanceId))
       .map((actor) => actor.id);
   }
-  queueCommand(command) {
+  queueCommand(command, {publish = true} = {}) {
     const s = this.state.scheduler;
     if (s.pending) (s.queued_commands ??= []).push(command);
     else s.pending = command;
     s.command_stage = 'closed';
     this.refreshCommandState();
     this.log({type: 'battle-command-queued', battle_id: this.state.id, ...copy(command), scheduler: copy(s)});
-    this.publish();
+    if (publish) this.publish();
   }
   removeCommand(command) {
     const s = this.state.scheduler,
@@ -1540,15 +1540,20 @@ export class BattleController {
       const support = this.reactionTargetAvailability(skill, target);
       requireValue(support.available, support.reason);
     }
-    this.queueCommand({
-      actor_id: player.id,
-      skill_id: skill.id,
-      target_id: target.id,
-      ...(itemCommand ? {item_instance_id: itemCommand.instance_id} : {}),
-    });
-    if (!this.running) {
+    const immediate = !this.running;
+    this.queueCommand(
+      {
+        actor_id: player.id,
+        skill_id: skill.id,
+        target_id: target.id,
+        ...(itemCommand ? {item_instance_id: itemCommand.instance_id} : {}),
+      },
+      {publish: !immediate},
+    );
+    if (immediate) {
       const task = this.scheduleReady();
       if (task) await task;
+      else this.publish();
     }
     return this.presentationSnapshot();
   }

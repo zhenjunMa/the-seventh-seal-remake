@@ -41,7 +41,7 @@ export class BattleMenuView{
     Object.assign(this,{deferResult,prepareResources,onResourcesPrepared,prefetchCommand,onResourceError});
     this.resourceScope=battleResources.createScope('battle-hud');
     Object.assign(this,{root,manifest,battle,getSettings,getBindings,getCursorHeight,playCue,onReturn,onStage,textRenderer,autoReturnOnDefeat});
-    this.doc=root.ownerDocument;this.images=new Map();this.players=new Map();this.targets=new Map();this.memory=memory??new Map();this.textCache=new Map();this.ballCache=new Map();this.fontOptions=new WeakMap();this.stage='waiting';this.focusIndex=0;this.listIndex=0;this.listOffset=0;this.draft=null;this.message='';this.epoch=0;this.cueSequence=0;
+    this.doc=root.ownerDocument;this.images=new Map();this.players=new Map();this.targets=new Map();this.memory=memory??new Map();this.textCache=new Map();this.ballCache=new Map();this.fontOptions=new WeakMap();this.stage='waiting';this.focusIndex=0;this.listIndex=0;this.listOffset=0;this.draft=null;this.message='';this.epoch=0;this.cueSequence=0;this.prefetchTimer=null;
     this.menus=new Map(manifest.menus.map(m=>[m.id,m]));
     this.frame=this.doc.createElement('div');this.frame.className='battle-interface-frame';this.frame.tabIndex=-1;this.root.replaceChildren(this.frame);
     const context=canvas=>gpu?drawingContext(canvas,{embedded:true}):canvas.getContext('2d');
@@ -73,7 +73,7 @@ export class BattleMenuView{
     this.listButtons=Array.from({length:6},(_,i)=>{
       const b=this.button('battle-list-hit',()=>this.selectEntry(this.listOffset+i));
       b.onfocus=()=>{
-        this.listIndex=this.listOffset+i;this.remember();this.syncInfo();
+        this.listIndex=this.listOffset+i;this.remember();this.syncInfo();this.scheduleListPrefetch();
       };
       this.frame.append(b);return b;
     });
@@ -137,7 +137,21 @@ export class BattleMenuView{
     }
     this.setInfo(message);
   }
-  setStage(stage){if(this.stage===stage)return;this.stage=stage;this.root.dataset.focusLayer=stage;this.syncInfo();this.onStage(stage);}
+  clearPrefetchTimer(){if(this.prefetchTimer!==null){clearTimeout(this.prefetchTimer);this.prefetchTimer=null;}}
+  scheduleListPrefetch(){
+    this.clearPrefetchTimer();
+    if(!['skills','items'].includes(this.stage)||!this.available())return;
+    const entry=this.entries?.[this.listIndex];
+    if(!entry?.available)return;
+    const stage=this.stage,actorId=this.snapshot?.player_id,skillId=entry.skill?.id,itemId=entry.item?.id;
+    this.prefetchTimer=setTimeout(()=>{
+      this.prefetchTimer=null;
+      if(this.disposed||this.stage!==stage||!this.available()||this.snapshot?.player_id!==actorId)return;
+      if(stage==='skills'&&skillId&&this.battle.canChoose(skillId))this.prefetchCommand({actor_id:actorId,skill_id:skillId});
+      else if(stage==='items'&&itemId!==undefined)this.prefetchCommand({actor_id:actorId,item_id:itemId});
+    },120);
+  }
+  setStage(stage){if(this.stage===stage)return;this.clearPrefetchTimer();this.stage=stage;this.root.dataset.focusLayer=stage;this.syncInfo();this.onStage(stage);}
   ready(){return this.battle.readyPlayerIds?.()??(this.snapshot?.phase==='command'?[this.snapshot.player_id]:[]);}
   available(id=this.snapshot?.player_id){return this.battle?.canCommand?.(id)??this.snapshot?.phase==='command';}
   skills(){const id=this.snapshot.player_id,order=this.snapshot.source.player_command_order?.[id]??[];return Object.values(this.battle.skills).filter(s=>s.actor_id===id).sort((a,b)=>(order.indexOf(a.id)<0?999:order.indexOf(a.id))-(order.indexOf(b.id)<0?999:order.indexOf(b.id)));}
@@ -231,7 +245,9 @@ export class BattleMenuView{
     const button=this.listButtons[this.listIndex-this.listOffset];
     if(this.entries?.length){
       button?.focus({preventScroll:true});
+      this.scheduleListPrefetch();
     }else{
+      this.clearPrefetchTimer();
       this.categoryButtons[this.stage][this.listCategory()].focus({preventScroll:true});
     }
   }
@@ -283,8 +299,8 @@ export class BattleMenuView{
     this.next.setAttribute('aria-disabled',String(this.listOffset+6>=(this.entries?.length??0)));
   }
   moveList(amount){if(!this.entries?.length)return;const before=this.listIndex;this.listIndex=Math.max(0,Math.min(this.entries.length-1,this.listIndex+amount));if(before===this.listIndex)return;this.listOffset=Math.max(0,Math.min(this.listOffset,this.listIndex));if(this.listIndex>=this.listOffset+6)this.listOffset=this.listIndex-5;this.syncList();this.remember();this.focusListEntry();this.cue('menuSelect');}
-  selectEntry(index){const entry=this.entries?.[index];if(!entry?.available||!this.available()){this.reject(this.stage==='skills'&&this.battle.skillUnavailableReason?.(entry?.id)||'此项当前无法使用。');return;}this.listIndex=index;this.remember();if(this.stage==='skills')this.chooseSkill(entry.skill,'skills');else{this.prefetchCommand({actor_id:this.snapshot.player_id,item_id:entry.item.id});this.draft={kind:'item',instanceId:entry.id,actorId:this.snapshot.player_id,name:entry.name};this.openTarget('items');}}
-  chooseSkill(skill,from){this.prefetchCommand({actor_id:this.snapshot.player_id,skill_id:skill.id});this.draft={kind:'skill',skillId:skill.id,actorId:this.snapshot.player_id,name:skill.name};this.openTarget(from);}
+  selectEntry(index){const entry=this.entries?.[index];if(!entry?.available||!this.available()){this.reject(this.stage==='skills'&&this.battle.skillUnavailableReason?.(entry?.id)||'此项当前无法使用。');return;}this.clearPrefetchTimer();this.listIndex=index;this.remember();if(this.stage==='skills')this.chooseSkill(entry.skill,'skills');else{this.prefetchCommand({actor_id:this.snapshot.player_id,item_id:entry.item.id});this.draft={kind:'item',instanceId:entry.id,actorId:this.snapshot.player_id,name:entry.name};this.openTarget('items');}}
+  chooseSkill(skill,from){this.clearPrefetchTimer();this.prefetchCommand({actor_id:this.snapshot.player_id,skill_id:skill.id});this.draft={kind:'skill',skillId:skill.id,actorId:this.snapshot.player_id,name:skill.name};this.openTarget(from);}
   targetActors(){if(this.draft?.kind==='item'&&this.battle.itemTargetIds){const ids=this.battle.itemTargetIds(this.draft.instanceId);return this.snapshot.actors.filter(a=>ids.includes(a.id));}if(this.draft?.kind==='skill'&&this.battle.targetIdsForSkill){const ids=this.battle.targetIdsForSkill(this.draft.skillId);return this.snapshot.actors.filter(a=>ids.includes(a.id));}const side=this.draft?.kind==='item'?'player':'enemy';return this.snapshot.actors.filter(a=>a.side===side&&a.hp.current>0&&!a.escaped&&a.state_raw!==11);}
   targetPreview(){
     const preview=this.battle?.commandTargetPreview?.({skillId:this.draft?.skillId,instanceId:this.draft?.instanceId,targetId:this.targetId});
@@ -493,5 +509,5 @@ export class BattleMenuView{
       if(entry.quantity!==undefined)this.text(entry.quantity,x+140,rowY,{fontSize:11,align:'right'});
     });
   }
-  dispose(){this.resourceScope.release();this.disposed=true;this.epoch++;this.draft=null;this.resultView?.dispose();this.resizeObserver.disconnect();this.root.replaceChildren();this.images.clear();this.textCache.clear();this.ballCache.clear();}
+  dispose(){this.clearPrefetchTimer();this.resourceScope.release();this.disposed=true;this.epoch++;this.draft=null;this.resultView?.dispose();this.resizeObserver.disconnect();this.root.replaceChildren();this.images.clear();this.textCache.clear();this.ballCache.clear();}
 }

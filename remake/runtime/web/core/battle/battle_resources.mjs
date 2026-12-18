@@ -99,7 +99,7 @@ export class BattleResources {
     this.pending.set(index,promise);
     try{return await promise;}finally{if(this.pending.get(index)===promise){this.pending.delete(index);this.requests.delete(index);}this.prune();}
   }
-  async preparePaths(paths,{scope='battle',onProgress=()=>{},isCurrent=()=>true,upgradeStatic=true,staticImages,preparedImages,concurrency=4}={}){
+  async preparePaths(paths,{scope='battle',onProgress=()=>{},onPageReady=null,isCurrent=()=>true,upgradeStatic=true,staticImages,preparedImages,concurrency=4}={}){
     const data=await this.catalog(),required=new Set(),leased=new Set(),entries=new Map(),reused=new Set();
     need(isCurrent(),'资源准备已取消');
     for(const path of new Set(paths)){
@@ -160,7 +160,10 @@ export class BattleResources {
           while(next<pages.length){
             need(current(),'资源准备已取消');
             const index=pages[next++];
-            try{await this.page(index,animationPages.get(index));}
+            try{
+              const bitmap=await this.page(index,animationPages.get(index));
+              if(bitmap&&onPageReady&&current())onPageReady(bitmap);
+            }
             catch(error){if(!optional||!current())throw error;this.failedAnimationPages.add(index);}
             onProgress({completed:++completed,total});
           }
