@@ -1,0 +1,20 @@
+remake/runtime/web/controllers/boot.mjs
+  h_6487f5ff6d1000 259
+remake/runtime/web/core/battle/battle_skill_access.mjs
+  h_6487f5ff6d1000 34-57
+remake/runtime/web/operation_menu_view.mjs
+  h_6487f5ff6d1000 13,23,187-196
+remake/runtime/web/operation_technique_view.mjs
+  h_6487f5ff6d1000 145-146,148-149,151-186,189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "a7cc32f05896d2af0cd66f41fbcb7a31449f6f18",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
