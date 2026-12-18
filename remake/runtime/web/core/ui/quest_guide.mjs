@@ -18,25 +18,59 @@ export function questGuideVisibleInPhase(phase, {hasScene = false, originPhase =
   return true;
 }
 
+const SEAL_SUBQUEST_IDS = new Set([
+  'seal-rofi-tablet',
+  'seal-wind-harp',
+  'seal-sido-antidote',
+  'seal-fire-tablet',
+]);
+
 export function questGuideSections(journal = []) {
   const active = journal
     .filter(row => row && (row.status === 'active' || row.status === 'available'))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  return {
-    main: active.filter(row => row.category === 'main'),
-    side: active.filter(row => row.category !== 'main'),
-  };
+  const main = active.filter(row => row.category === 'main');
+  const rawSide = active.filter(row => row.category !== 'main');
+  const sealSubs = rawSide.filter(row => SEAL_SUBQUEST_IDS.has(row.id));
+  const side = [];
+  let attachedSealSubs = false;
+  for (const row of rawSide) {
+    if (SEAL_SUBQUEST_IDS.has(row.id)) continue;
+    if (row.id === 'seal-region' && sealSubs.length) {
+      attachedSealSubs = true;
+      side.push({
+        ...row,
+        hideSummary: row.stage === 'collect-tablets',
+        subItems: sealSubs,
+      });
+    } else {
+      side.push(row);
+    }
+  }
+  if (!attachedSealSubs && sealSubs.length) {
+    side.push({
+      id: 'seal-region',
+      name: '封印遗迹',
+      category: 'side',
+      order: 20,
+      stage: 'collect-tablets',
+      status: 'active',
+      hideSummary: true,
+      subItems: sealSubs,
+    });
+    side.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  }
+  return {main, side};
 }
 
 export function resolveQuestGuideLayout({fullscreen = false, leftGutter = 0, screenWidth = 640, screenHeight = 480, viewportHeight = screenHeight} = {}) {
   const gutter = Math.max(0, Math.floor(leftGutter));
   if (fullscreen && gutter >= MIN_LETTERBOX_GUTTER) {
     const width = Math.min(gutter - 16, 360);
-    const left = Math.max(8, Math.floor((gutter - width) / 2));
     return {
       mode: 'letterbox',
       width,
-      left,
+      left: 14,
       maxHeight: Math.max(220, Math.floor(viewportHeight * 0.84)),
     };
   }

@@ -41,7 +41,7 @@
       "name": "炎城捉迷藏",
       "category": "side",
       "order": 16,
-      "maps": ["M01040", "M71013"],
+      "maps": ["M01040", "M01060", "M71013"],
       "stages": [
         {
           "id": "complete",
@@ -58,43 +58,50 @@
         {
           "id": "xiaoji-search",
           "status": "active",
-          "text": "小吉在捉迷藏时失踪了，在炎城打听后前往翠碧湖寻找小吉。",
-          "summary": "在炎城打听线索并前往翠碧湖寻找小吉",
+          "text": "小吉在捉迷藏时失踪了，在热匠工坊街与运炎河右岸向居民打听线索，触发前往翠碧湖救出小吉。",
+          "summary": "到运炎河右岸打听小吉下落",
           "when": {"flag": {"index": 4, "bit": 11, "value": true}}
-        },
-        {
-          "id": "xiaoji-available",
-          "status": "available",
-          "text": "在炎城街道找小女孩。",
-          "summary": "在炎城街道找小女孩",
-          "when": {"all": [{"flag": {"index": 4, "bit": 4, "value": true}}, {"flag": {"index": 4, "bit": 10, "value": true}}]}
         },
         {
           "id": "round2-report",
           "status": "active",
-          "text": "已找到全部躲藏的孩子，回炎城街道向小女孩回报。",
-          "summary": "回炎城街道向小女孩回报",
-          "when": {"all": [{"flag": {"index": 4, "bit": 5, "value": true}}, {"flag": {"index": 4, "bit": 6, "value": true}}, {"flag": {"index": 4, "bit": 7, "value": true}}, {"flag": {"index": 4, "bit": 8, "value": true}}]}
+          "text": "已找到全部躲藏的孩子，回热匠工坊街向小女孩回报。",
+          "summary": "回热匠工坊街向小女孩回报",
+          "when": {"all": [{"flag": {"index": 4, "bit": 5, "value": true}}, {"flag": {"index": 4, "bit": 6, "value": true}}, {"flag": {"index": 4, "bit": 7, "value": true}}, {"flag": {"index": 4, "bit": 8, "value": true}}, {"not": {"flag": {"index": 4, "bit": 9, "value": true}}}]}
         },
         {
           "id": "round2-search",
           "status": "active",
-          "text": "在炎城周围找出再次躲藏的三个孩子。",
-          "summary": "在炎城周围找出躲藏的三个孩子",
-          "when": {"flag": {"index": 4, "bit": 5, "value": true}}
+          "text": "在热匠工坊街找出再次躲藏的三个孩子。",
+          "summary": "热匠工坊街再找躲藏的三个孩子",
+          "when": {"all": [{"flag": {"index": 4, "bit": 5, "value": true}}, {"not": {"flag": {"index": 4, "bit": 9, "value": true}}}]}
+        },
+        {
+          "id": "xiaoji-available",
+          "status": "available",
+          "text": "前往热匠工坊街找小女孩。",
+          "summary": "热匠工坊街找小女孩",
+          "when": {"all": [{"flag": {"index": 4, "bit": 4, "value": true}}, {"flag": {"index": 4, "bit": 10, "value": true}}]}
         },
         {
           "id": "round2-available",
           "status": "available",
-          "text": "在炎城街道找小女孩再玩捉迷藏。",
-          "summary": "在炎城街道找小女孩再玩捉迷藏",
+          "text": "在热匠工坊街找小女孩再玩捉迷藏。",
+          "summary": "热匠工坊街找小女孩再玩捉迷藏",
           "when": {"all": [{"flag": {"index": 4, "bit": 4, "value": true}}, {"flag": {"index": 31, "bit": 2, "value": true}}, {"not": {"flag": {"index": 4, "bit": 9, "value": true}}}]}
+        },
+        {
+          "id": "round1-report",
+          "status": "active",
+          "text": "已找到全部躲藏的孩子，回热匠工坊街向小女孩回报。",
+          "summary": "回热匠工坊街向小女孩回报",
+          "when": {"all": [{"flag": {"index": 4, "bit": 1, "value": true}}, {"flag": {"index": 4, "bit": 2, "value": true}}, {"flag": {"index": 4, "bit": 3, "value": true}}, {"not": {"flag": {"index": 4, "bit": 4, "value": true}}}]}
         },
         {
           "id": "round1-available",
           "status": "available",
-          "text": "在炎城街道找小女孩玩捉迷藏。",
-          "summary": "在炎城街道找小女孩玩捉迷藏",
+          "text": "在热匠工坊街帮小女孩找出躲藏的三个孩子。",
+          "summary": "热匠工坊街帮小女孩找三个孩子",
           "when": {"all": [{"world_map_unlocked": {"area": 0, "index": 0}}, {"not": {"flag": {"index": 4, "bit": 4, "value": true}}}]}
         },
         {
@@ -210,34 +217,6 @@
       ]
     },
     {
-      "id": "seal-water-tablet",
-      "name": "基尔果雷的水之石版",
-      "category": "side",
-      "order": 30,
-      "maps": ["M03011"],
-      "stages": [
-        {
-          "id": "complete",
-          "status": "completed",
-          "text": "已从基尔果雷处取得水之石版。",
-          "when": {"any": [{"flag": {"index": 407, "bit": 3, "value": true}}, {"flag": {"index": 227, "bit": 1, "value": true}}, {"item": 291}]}
-        },
-        {
-          "id": "buy-tablet",
-          "status": "active",
-          "text": "回飘城酒吧找基尔果雷买下水之石版。",
-          "summary": "回飘城酒吧找基尔果雷买下水之石版",
-          "when": {"any": [{"flag": {"index": 407, "bit": 1, "value": true}}, {"flag": {"index": 407, "bit": 2, "value": true}}]}
-        },
-        {
-          "id": "unavailable",
-          "status": "hidden",
-          "text": "",
-          "when": {"all": []}
-        }
-      ]
-    },
-    {
       "id": "seal-rofi-tablet",
       "name": "罗菲的古文石板",
       "category": "side",
@@ -253,16 +232,23 @@
         {
           "id": "report",
           "status": "active",
-          "text": "已查明古文含义，回飘城图书馆找罗菲回报。",
-          "summary": "回飘城图书馆找罗菲回报古文含义",
+          "text": "已查明古文含义，回飘城图书馆B4F找罗菲换取日之石版。",
+          "summary": "图书馆B4F找罗菲领日石版",
           "when": {"flag": {"index": 434, "bit": 3, "value": true}}
         },
         {
           "id": "research",
           "status": "active",
-          "text": "带石板拓印纸查明古文含义后再找罗菲。",
-          "summary": "带石板拓印纸查明古文后回找罗菲",
+          "text": "带石板拓印纸到图书馆底层找古文祭司解读。",
+          "summary": "图书馆底层找祭司解古文",
           "when": {"flag": {"index": 434, "bit": 2, "value": true}}
+        },
+        {
+          "id": "available",
+          "status": "available",
+          "text": "前往飘城图书馆B4F找罗菲打听日之石版。",
+          "summary": "飘城图书馆B4F找罗菲",
+          "when": {"all": [{"flag": {"index": 428, "bit": 1, "value": true}}, {"flag": {"index": 407, "bit": 3, "value": true}}]}
         },
         {
           "id": "unavailable",
@@ -288,23 +274,37 @@
         {
           "id": "deliver-harp",
           "status": "active",
-          "text": "已取得小流风竖琴，带回飘城交给风之石版持有者。",
-          "summary": "将小流风竖琴交给飘城石版持有者",
+          "text": "已取得小流风竖琴，带回飘城贵族家换取风之石版。",
+          "summary": "交小流风竖琴给飘城贵族",
           "when": {"all": [{"flag": {"index": 446, "bit": 2, "value": true}}, {"item": 390}]}
         },
         {
           "id": "deliver-crystal",
           "status": "active",
-          "text": "已取得琉璃水晶，回飘城交给音乐家换取小流风竖琴。",
-          "summary": "将琉璃水晶交给飘城音乐家",
+          "text": "已取得琉璃水晶，回飘城民家交给罗严塔尔换取小流风竖琴。",
+          "summary": "交琉璃水晶给罗严塔尔",
           "when": {"all": [{"flag": {"index": 446, "bit": 1, "value": true}}, {"item": 177}]}
         },
         {
           "id": "find-crystal",
           "status": "active",
-          "text": "寻找琉璃水晶交给飘城音乐家。",
-          "summary": "寻找琉璃水晶交给飘城音乐家",
+          "text": "寻找琉璃水晶交给飘城民家罗严塔尔换取小流风竖琴。",
+          "summary": "寻琉璃水晶换小流风竖琴",
           "when": {"flag": {"index": 446, "bit": 1, "value": true}}
+        },
+        {
+          "id": "ask-musician",
+          "status": "active",
+          "text": "前往飘城民家找罗严塔尔打听小流风竖琴。",
+          "summary": "飘城民家找罗严塔尔问竖琴",
+          "when": {"flag": {"index": 432, "bit": 1, "value": true}}
+        },
+        {
+          "id": "available",
+          "status": "available",
+          "text": "前往飘城贵族家打听风之石版。",
+          "summary": "飘城贵族家打听风石版",
+          "when": {"all": [{"flag": {"index": 428, "bit": 1, "value": true}}, {"flag": {"index": 407, "bit": 3, "value": true}}]}
         },
         {
           "id": "unavailable",
@@ -325,28 +325,35 @@
           "id": "complete",
           "status": "completed",
           "text": "已将恍神解药交给席多。",
-          "when": {"any": [{"flag": {"index": 519, "bit": 3, "value": true}}, {"flag": {"index": 227, "bit": 1, "value": true}}]}
+          "when": {"any": [{"flag": {"index": 519, "bit": 3, "value": true}}, {"flag": {"index": 227, "bit": 1, "value": true}}, {"item": 294}]}
         },
         {
           "id": "deliver-antidote",
           "status": "active",
           "text": "已取得恍神解药，回力城空塔交给席多。",
-          "summary": "将恍神解药交给力城空塔的席多",
+          "summary": "交恍神解药给空塔席多",
           "when": {"all": [{"flag": {"index": 519, "bit": 2, "value": true}}, {"item": 401}]}
         },
         {
           "id": "collect-herbs",
           "status": "active",
           "text": "备齐药材与费用回力城宿屋找索罗医生配制解药。",
-          "summary": "备齐药材回力城宿屋找索罗医生配药",
+          "summary": "备药材找索罗配恍神解药",
           "when": {"all": [{"flag": {"index": 519, "bit": 2, "value": true}}, {"flag": {"index": 521, "bit": 1, "value": true}}]}
         },
         {
           "id": "ask-doctor",
           "status": "active",
           "text": "前往力城宿屋找索罗医生询问解药。",
-          "summary": "前往力城宿屋找索罗医生询问解药",
+          "summary": "力城宿屋找索罗问解药",
           "when": {"flag": {"index": 519, "bit": 2, "value": true}}
+        },
+        {
+          "id": "available",
+          "status": "available",
+          "text": "前往力城空塔找老者席多打听月之石版。",
+          "summary": "力城空塔找老者席多",
+          "when": {"all": [{"flag": {"index": 428, "bit": 1, "value": true}}, {"flag": {"index": 407, "bit": 3, "value": true}}]}
         },
         {
           "id": "unavailable",
@@ -373,22 +380,29 @@
           "id": "confront-smith",
           "status": "active",
           "text": "已查明柜台后的秘密，回力城武器店找锻造师取得火之石版。",
-          "summary": "回力城武器店找锻造师取得火之石版",
+          "summary": "回力城武器店取火石版",
           "when": {"flag": {"index": 522, "bit": 3, "value": true}}
         },
         {
           "id": "ask-guard",
           "status": "active",
           "text": "前往力城空塔找守卫打听锻造师的争执详情。",
-          "summary": "到力城空塔找守卫打听锻造师的事",
+          "summary": "力城空塔找守卫打听",
           "when": {"flag": {"index": 522, "bit": 2, "value": true}}
         },
         {
           "id": "ask-around",
           "status": "active",
           "text": "力城锻造师不肯交出石版，在店里附近打听他的线索。",
-          "summary": "在力城武器店附近打听锻造师线索",
+          "summary": "力城武器店附近打听线索",
           "when": {"flag": {"index": 522, "bit": 1, "value": true}}
+        },
+        {
+          "id": "available",
+          "status": "available",
+          "text": "前往力城武器店找锻造师打听火之石版。",
+          "summary": "力城武器店找锻造师",
+          "when": {"all": [{"flag": {"index": 428, "bit": 1, "value": true}}, {"flag": {"index": 407, "bit": 3, "value": true}}]}
         },
         {
           "id": "unavailable",

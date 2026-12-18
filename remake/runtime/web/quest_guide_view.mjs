@@ -29,17 +29,38 @@ function createGroup(category, label, items, emptyText) {
     li.dataset.questId = item.id;
     li.dataset.status = item.status;
 
-    const summary = document.createElement('p');
-    summary.className = 'quest-guide-summary';
-    summary.textContent = item.summary || item.text || '';
+    const subItems = Array.isArray(item.subItems) ? item.subItems : [];
+    const summaryText = item.summary || item.text || '';
 
     if (category === 'main') {
+      const summary = document.createElement('p');
+      summary.className = 'quest-guide-summary';
+      summary.textContent = summaryText;
       li.append(summary);
     } else {
       const name = document.createElement('div');
       name.className = 'quest-guide-name';
       name.textContent = item.name;
-      li.append(name, summary);
+      li.append(name);
+      if (!item.hideSummary && summaryText) {
+        const summary = document.createElement('p');
+        summary.className = 'quest-guide-summary';
+        summary.textContent = summaryText;
+        li.append(summary);
+      }
+      if (subItems.length) {
+        const subList = document.createElement('ul');
+        subList.className = 'quest-guide-sublist';
+        for (const sub of subItems) {
+          const subLi = document.createElement('li');
+          subLi.className = 'quest-guide-subitem';
+          subLi.dataset.questId = sub.id;
+          subLi.dataset.status = sub.status;
+          subLi.textContent = `· ${sub.summary || sub.text || ''}`;
+          subList.append(subLi);
+        }
+        li.append(subList);
+      }
     }
     list.append(li);
   }
@@ -88,14 +109,19 @@ export class QuestGuideView {
     const {main, side} = questGuideSections(journal);
     const nextSignature = JSON.stringify({
       main: main.map(item => [item.id, item.stage, item.status, item.summary]),
-      side: side.map(item => [item.id, item.stage, item.status, item.summary]),
+      side: side.map(item => [
+        item.id,
+        item.stage,
+        item.status,
+        item.hideSummary ? '' : item.summary,
+        (item.subItems ?? []).map(sub => [sub.id, sub.stage, sub.status, sub.summary]),
+      ]),
     });
     if (nextSignature === this.signature) return;
     this.signature = nextSignature;
-    this.body.replaceChildren(
-      createGroup('main', '主线', main, '当前无待办主线'),
-      createGroup('side', '支线', side, '当前无待办支线'),
-    );
+    const groups = [createGroup('main', '主线', main, '当前无待办主线')];
+    if (side.length) groups.push(createGroup('side', '支线', side));
+    this.body.replaceChildren(...groups);
   }
 
   updateLayout() {
