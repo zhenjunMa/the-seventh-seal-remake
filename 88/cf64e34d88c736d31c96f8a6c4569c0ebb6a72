@@ -1,0 +1,24 @@
+remake/runtime/web/content/quests/guild.json
+  h_6487f5ff6d1000 15,18,20,22,24,29,32
+remake/runtime/web/content/quests/seal-region.json
+  h_6487f5ff6d1000 13-22
+remake/runtime/web/content/quests/side-quests.json
+  h_6487f5ff6d1000 44,61-62,68-70,75-84,89-90,93-99,103-104,235-236,242-243,246-252,277-278,284-285,291-292,295-308,328,334,341,348,351-357,383,390,397,400-406
+remake/runtime/web/core/ui/quest_guide.mjs
+  h_6487f5ff6d1000 21-27,32-63,73
+remake/runtime/web/quest_guide.css
+  h_6487f5ff6d1000 6,19,42,56,88,92,96,101,104-121,126-127,129
+remake/runtime/web/quest_guide_view.mjs
+  h_6487f5ff6d1000 32-33,36-38,44-63,112-118,122-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "88cf64e34d88c736d31c96f8a6c4569c0ebb6a72",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
