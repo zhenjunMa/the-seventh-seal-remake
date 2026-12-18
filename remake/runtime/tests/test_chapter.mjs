@@ -354,3 +354,30 @@ test('Rest choices reject altered native target bytes rather than silently choos
   record.raw_hex = b.toString('hex');
   assert.throws(() => chapterRestChoices(record), /原始选择不兼容/);
 });
+
+test('M01060 exit preserves chase lock on inner white forest and restores it on late-game return', async () => {
+  const worldMapData = read('../web/data/world_map.json');
+  const worldMapState = () => ({areas: worldMapData.areas.map(area => ({id: area.id, selected_index: area.selected_index, statuses: [...area.statuses]}))});
+  const world = new WorldStore(seed(), ['M17029', 'M01060', 'M17030-1', 'M70060']);
+  world.transact(draft => {draft.location = {map_id: 'M01060', x: 464, y: 1328, direction: 0};});
+  const event = runner(world, {worldMapState});
+  // Early game before boarding ship (flag[384].bit1 unset): inner white forest (dest=3) stays unvisited (1).
+  const early = await event.runTlk({mapId: 'M01060', recordId: 56});
+  assert.deepEqual(early.world_map_requested, {area: 0});
+  assert.equal(world.value.world_map.areas[0].statuses[3], 1);
+  // Chase phase: M17030-1 locks inner white forest (dest=3 -> 2), and before returning from east continent M01060 keeps it locked.
+  world.transact(draft => {
+    draft.flags[384] |= 1;
+    draft.world_map.areas[0].statuses[3] = 2;
+  });
+  const chase = await event.runTlk({mapId: 'M01060', recordId: 56});
+  assert.equal(chase.world_map_requested, null);
+  assert.equal(world.value.world_map.areas[0].statuses[3], 2);
+  // Late-game return after Wind Island (flag[12].bit1 set): M01060 rec=94 opens west continent and re-unlocks dest=3.
+  world.transact(draft => {draft.flags[12] |= 1;});
+  const late = await event.runTlk({mapId: 'M01060', recordId: 56});
+  assert.deepEqual(late.world_map_requested, {area: 0});
+  const west = world.value.world_map.areas[0];
+  assert.equal(west.selected_index, 0);
+  for (const dest of [0, 2, 3, 4, 6]) assert.equal(west.statuses[dest], 0, `west destination ${dest} should be open`);
+});

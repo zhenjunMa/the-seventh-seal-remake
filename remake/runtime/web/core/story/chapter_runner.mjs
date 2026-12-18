@@ -813,6 +813,21 @@ export class ChapterRunner {
         {mode: record.mutation_index, area: record.region_byte_raw, destination: record.mutation_bit},
         {initialState: this.worldMapState},
       );
+      // 追击期 M17030-1 / M70060 会临时关闭西大陆的里白木森林（area=0, dest=3），
+      // 后期从运炎河右岸出城（M01060 rec=94）重新开放西大陆大地图时原脚本漏了恢复该节点。
+      if (
+        table.id === 'M01060' &&
+        record.id === 94 &&
+        record.mutation_index === 0 &&
+        record.region_byte_raw === 0 &&
+        record.mutation_bit === 0
+      ) {
+        applyWorldMapCommandToDraft(
+          draft,
+          {mode: 1, area: 0, destination: 3},
+          {initialState: this.worldMapState},
+        );
+      }
       if (request) context.worldMapRequested = request;
       return;
     }
