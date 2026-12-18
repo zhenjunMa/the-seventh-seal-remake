@@ -2,6 +2,7 @@
 
 import argparse
 from hashlib import sha256
+from html.parser import HTMLParser
 from io import BytesIO
 import json
 from pathlib import Path
@@ -20,19 +21,235 @@ FONT_SHA256 = '2a2eae2628df83556c54018c41e20fa532c1b862c5256ae8b3f23feb918d12ca'
 SIZE = 20
 ATLAS_WIDTH = 2048
 INK = re.compile(r'[\u00a1-\u04ff\u2000-\u32ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]')
+# 纯 DOM 外围面板（如任务指引）使用 CSS 系统字体栈，不经过 Noto 位图字库渲染。
+NON_NOTO_MODULES = {
+    WEB / 'quest_guide_view.mjs',
+    WEB / 'core/ui/quest_guide.mjs',
+}
+HTML_NOTO_IDS = {'startupReleaseNotice'}
+REGEX_PREV_KEYWORDS = {
+    'return', 'case', 'throw', 'typeof', 'void', 'delete', 'in', 'of', 'instanceof', 'new', 'yield', 'await', 'else',
+}
+
+
+class _HtmlNotoTextExtractor(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+        self.chunks = []
+
+    def handle_starttag(self, tag, attrs):
+        if self.depth > 0:
+            self.depth += 1
+            return
+        attr_map = dict(attrs)
+        if 'data-help-ink' in attr_map or attr_map.get('id') in HTML_NOTO_IDS:
+            self.depth = 1
+
+    def handle_endtag(self, tag):
+        if self.depth > 0:
+            self.depth -= 1
+
+    def handle_data(self, data):
+        if self.depth > 0:
+            self.chunks.append(data)
+
+
+def extract_html_noto_text(source):
+    parser = _HtmlNotoTextExtractor()
+    parser.feed(source)
+    return ''.join(parser.chunks)
+
+
+def strip_js_comments(source):
+    """Strip // and /* */ comments from JS source while preserving strings, templates, and regexes."""
+    out = []
+    i = 0
+    n = len(source)
+    # Stack tracks nested template literal `${...}` brace depths.
+    template_brace_depths = []
+    last_sig = ''
+    last_word = ''
+
+    def can_start_regex():
+        if not last_sig:
+            return True
+        if last_sig in '([{:;,=!&|?+-*%^~<>':
+            return True
+        return last_word in REGEX_PREV_KEYWORDS
+
+    while i < n:
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < n else ''
+
+        # Inside a template literal resuming after `}`
+        if ch == '}' and template_brace_depths:
+            template_brace_depths[-1] -= 1
+            if template_brace_depths[-1] == 0:
+                template_brace_depths.pop()
+                out.append('}')
+                i += 1
+                while i < n:
+                    tc = source[i]
+                    if tc == '\\' and i + 1 < n:
+                        out.append(source[i:i + 2])
+                        i += 2
+                    elif tc == '`':
+                        out.append(tc)
+                        i += 1
+                        last_sig = '`'
+                        last_word = ''
+                        break
+                    elif tc == '$' and i + 1 < n and source[i + 1] == '{':
+                        out.append('${')
+                        template_brace_depths.append(1)
+                        i += 2
+                        last_sig = '{'
+                        last_word = ''
+                        break
+                    else:
+                        out.append(tc)
+                        i += 1
+                continue
+
+        if ch == '{' and template_brace_depths:
+            template_brace_depths[-1] += 1
+
+        # Line comment
+        if ch == '/' and nxt == '/':
+            i += 2
+            while i < n and source[i] != '\n':
+                i += 1
+            continue
+
+        # Block comment
+        if ch == '/' and nxt == '*':
+            i += 2
+            while i < n - 1 and not (source[i] == '*' and source[i + 1] == '/'):
+                i += 1
+            i = min(i + 2, n)
+            out.append(' ')
+            continue
+
+        # Single / double quoted string
+        if ch in ("'", '"'):
+            quote = ch
+            out.append(ch)
+            i += 1
+            while i < n:
+                sc = source[i]
+                if sc == '\\' and i + 1 < n:
+                    out.append(source[i:i + 2])
+                    i += 2
+                elif sc == quote:
+                    out.append(sc)
+                    i += 1
+                    break
+                else:
+                    out.append(sc)
+                    i += 1
+            last_sig = quote
+            last_word = ''
+            continue
+
+        # Template literal
+        if ch == '`':
+            out.append(ch)
+            i += 1
+            while i < n:
+                tc = source[i]
+                if tc == '\\' and i + 1 < n:
+                    out.append(source[i:i + 2])
+                    i += 2
+                elif tc == '`':
+                    out.append(tc)
+                    i += 1
+                    last_sig = '`'
+                    last_word = ''
+                    break
+                elif tc == '$' and i + 1 < n and source[i + 1] == '{':
+                    out.append('${')
+                    template_brace_depths.append(1)
+                    i += 2
+                    last_sig = '{'
+                    last_word = ''
+                    break
+                else:
+                    out.append(tc)
+                    i += 1
+            continue
+
+        # Regex literal
+        if ch == '/' and can_start_regex():
+            out.append(ch)
+            i += 1
+            in_class = False
+            while i < n:
+                rc = source[i]
+                if rc == '\\' and i + 1 < n:
+                    out.append(source[i:i + 2])
+                    i += 2
+                elif rc == '[':
+                    in_class = True
+                    out.append(rc)
+                    i += 1
+                elif rc == ']':
+                    in_class = False
+                    out.append(rc)
+                    i += 1
+                elif rc == '/' and not in_class:
+                    out.append(rc)
+                    i += 1
+                    break
+                elif rc == '\n':
+                    out.append(rc)
+                    i += 1
+                    break
+                else:
+                    out.append(rc)
+                    i += 1
+            last_sig = '/'
+            last_word = ''
+            continue
+
+        out.append(ch)
+        if ch.isalnum() or ch in ('_', '$'):
+            if last_sig == 'word':
+                last_word += ch
+            else:
+                last_sig = 'word'
+                last_word = ch
+        elif not ch.isspace():
+            last_sig = ch
+            last_word = ''
+        i += 1
+
+    return ''.join(out)
 
 
 def required_glyphs():
     characters = set(string.printable[:95]) | {'　', '—', '…', '┼'}
-    paths = [WEB / 'index.html', *WEB.glob('*.mjs'), *(WEB / 'controllers').glob('*.mjs'),
-             *(WEB / 'core').rglob('*.mjs'), *(WEB / 'content').rglob('*.json')]
-    paths += list((WEB / 'data/story').rglob('*.json'))
-    paths += list((WEB / 'data/maps').glob('*.json'))
-    paths += [WEB / 'data' / f'{name}.json' for name in (
+    index_html = WEB / 'index.html'
+    if index_html.is_file():
+        characters.update(INK.findall(extract_html_noto_text(index_html.read_text(encoding='utf-8'))))
+
+    js_paths = [
+        *WEB.glob('*.mjs'),
+        *(WEB / 'controllers').glob('*.mjs'),
+        *(WEB / 'core').rglob('*.mjs'),
+    ]
+    for path in js_paths:
+        if path.is_file() and path not in NON_NOTO_MODULES:
+            characters.update(INK.findall(strip_js_comments(path.read_text(encoding='utf-8'))))
+
+    json_paths = [*(WEB / 'content').rglob('*.json')]
+    json_paths += list((WEB / 'data/story').rglob('*.json'))
+    json_paths += list((WEB / 'data/maps').glob('*.json'))
+    json_paths += [WEB / 'data' / f'{name}.json' for name in (
         'items', 'party_skills', 'runtime_content', 'world_map', 'forest_rewards', 'forest_combat',
         'operation_menu', 'operation_techniques', 'battle_ui', 'opening_program', 'dialogue_ui',
     )]
-    for path in paths:
+    for path in json_paths:
         if path.is_file():
             characters.update(INK.findall(path.read_text(encoding='utf-8')))
     skills = WEB / 'data/party_skills.json'
