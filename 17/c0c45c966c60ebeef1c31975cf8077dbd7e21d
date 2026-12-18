@@ -1,0 +1,14 @@
+remake/runtime/tools/export_game_font.py
+  h_6487f5ff6d1000 5,24-227,232-248,252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "17c0c45c966c60ebeef1c31975cf8077dbd7e21d",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
