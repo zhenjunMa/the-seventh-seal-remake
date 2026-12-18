@@ -1,0 +1,16 @@
+remake/runtime/tests/test_chapter.mjs
+  h_6487f5ff6d1000 357-383
+remake/runtime/web/core/story/chapter_runner.mjs
+  h_6487f5ff6d1000 816-830
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "a15a2635dd15239290709bba6606f96610d5c29f",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
