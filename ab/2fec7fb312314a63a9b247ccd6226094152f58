@@ -1,0 +1,16 @@
+remake/runtime/tests/test_battle_menu_navigation.mjs
+  h_6487f5ff6d1000 103-108
+remake/runtime/web/battle_menu_view.mjs
+  h_6487f5ff6d1000 352,363
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "ab2fec7fb312314a63a9b247ccd6226094152f58",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
