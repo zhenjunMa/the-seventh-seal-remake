@@ -1,0 +1,14 @@
+变更日志.txt
+  h_6487f5ff6d1000 40,49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "8125c6712b6ab5e68a85f9989f4879c58b4ba9f0",
+  "prompts": {},
+  "humans": {
+    "h_6487f5ff6d1000": {
+      "author": "Marco <lingfenglangshao@gmail.com>"
+    }
+  }
+}
