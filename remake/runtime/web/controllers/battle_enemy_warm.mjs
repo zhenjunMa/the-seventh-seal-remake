@@ -1,6 +1,6 @@
 const MiB=1024*1024;
-export const scriptedEnemyBudget=960*MiB;
-export const fieldEnemyBudget=256*MiB;
+export const scriptedEnemyBudget=1024*MiB;
+export const fieldEnemyBudget=384*MiB;
 export const partyWheelBudget=512*MiB;
 const bytes=page=>page.width*page.height*4;
 

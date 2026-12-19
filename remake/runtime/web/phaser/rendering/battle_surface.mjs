@@ -129,6 +129,9 @@ export class BattleSurface {
   setWarmRetainer(retainer){
     this.textures.warmRetainer=retainer??null;
   }
+  setAtlasBudgetOverride(bytes){
+    this.textures.setAtlasBudgetOverride(bytes);
+  }
   async prepareBitmap(source,{signal,clock,textureBudget=Infinity,maxPerFrame=1,urgent=false,urgentMaxPerFrame=3,urgentBudgetMs=6}={}){
     signal?.throwIfAborted();
     if(!source||source.width>this.textures.maxSize||source.height>this.textures.maxSize||this.textures.sources.has(source))return false;

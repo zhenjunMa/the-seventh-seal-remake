@@ -28,10 +28,12 @@ export function createBattleController({host, sessions = createBattleSessions()}
   const current = () => sessions.current;
   const captureTransition = kind => host.presentation.capture(kind);
   let sharedView,sharedWarm,lookahead,skillTestRules,scriptedBattleWarm,fieldEnemyWarm,partyWheelWarm;
+  const GIANT_BOSS_IDS=new Set(['033','034']);
+  const defaultResourceBudget=battleResources.budgetBytes;
   const warmTextureBudget=()=>(hdImagesEnabled()?768:384)*1024*1024;
   const warmPageBudget=192*1024*1024;
   const warmHudBudget=warmPageBudget/4;
-  const scriptedEntryBudget=battleResources.budgetBytes-fieldEnemyBudget-warmHudBudget;
+  const scriptedEntryBudget=()=>battleResources.budgetBytes-warmHudBudget;
   const rulesForTest=()=>skillTestRules??=actions.json('data/skill_test.json').catch(error=>{skillTestRules=null;throw error;});
   function disposeMenu(menu){
     if(menu?.root===$('battleHud')&&current().battleMenu!==menu){
@@ -143,9 +145,14 @@ export function createBattleController({host, sessions = createBattleSessions()}
     lookahead?.controller?.abort();lookahead?.scope?.release();lookahead=null;
     sharedWarm?.signal.abort();sharedWarm?.scope.release();sharedWarm=null;
   }
+  function applyGiantBossBudget(enabled){
+    const expand=Boolean(enabled&&hdImagesEnabled());
+    battleResources.budgetBytes=expand?2560*1024*1024:defaultResourceBudget;
+    host.engine?.battle?.surface?.setAtlasBudgetOverride?.(expand?2048*1024*1024:null);
+  }
   function syncWarmRetainer(){
     host.engine?.battle?.surface?.setWarmRetainer?.(bitmap=>{
-      if(partyWheelWarm?.warm.hasBitmap(bitmap))return 2;
+      if(scriptedBattleWarm?.enemy?.hasBitmap?.(bitmap)||partyWheelWarm?.warm.hasBitmap(bitmap))return 2;
       if(fieldEnemyWarm?.warm.hasBitmap(bitmap))return 1;
       return 0;
     });
@@ -154,14 +161,18 @@ export function createBattleController({host, sessions = createBattleSessions()}
     const previous=lookahead?.stage?{key:lookahead.key,stage:lookahead.stage,roles:lookahead.roles}:null;
     releaseBattleWarm();
     if(keepLookahead&&previous)lookahead={...previous,ready:Promise.resolve()};
+    if(!scriptedBattleWarm)applyGiantBossBudget(false);
     battleResources.prune();
     host.engine?.battle?.surface?.clearFrame?.(warmTextureBudget(),bitmap=>
       Boolean(partyWheelWarm?.warm.hasBitmap(bitmap)||fieldEnemyWarm?.warm.hasBitmap(bitmap)));
   }
   function startEnemyWarm(label,partyIds,enemyIds,budget,priority,{after,signal}={}){
     const field=label==='field-enemy';
-    const upload=field?(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{textureBudget:warmTextureBudget()}):prepareEntryImages;
+    const upload=field
+      ?(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{textureBudget:warmTextureBudget()})
+      :(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{maxPerFrame:2});
     const warm=createEnemyWarm({pool:battleResources,label,budget,upload,batchSize:field?1:3,reserveEntry:label==='scripted-enemy',
+      reserveHeadroom:field?fieldEnemyBudget:0,
       onReady:stats=>actions.log({type:'battle-enemy-prefetch-ready',owner:label,...stats}),
       onError:error=>actions.log({type:'battle-resource-prefetch-failed',owner:label,error:error.message})});
     const input=Promise.resolve(after).then(()=>{
@@ -246,13 +257,18 @@ export function createBattleController({host, sessions = createBattleSessions()}
     const hud=battleResources.createScope('scripted-battle-hud');
     const owner=scriptedBattleWarm={key,roster,signal,resources,startedAt:prefetch?performance.now():null,entryReady:false};
     owner.release=()=>{
-      if(scriptedBattleWarm===owner)scriptedBattleWarm=null;
+      if(scriptedBattleWarm===owner){
+        scriptedBattleWarm=null;
+        applyGiantBossBudget(false);
+      }
       signal?.removeEventListener('abort',owner.release);
       controller.abort();
       entry.release();hud.release();owner.enemy?.release();
+      syncWarmRetainer();
     };
     signal?.addEventListener('abort',owner.release,{once:true});
     const enemyIds=[...new Set(group.members.map(member=>member.id))];
+    applyGiantBossBudget(enemyIds.some(id=>GIANT_BOSS_IDS.has(id)));
     const priority=group.map_id==='M01050'&&group.source?.record_id===103
       ?['031A1_skill_23','031B2_skill_30','031B2_skill_24','031A1_skill_24','031B2_skill_23']:[];
     const ready=prefetch?(async()=>{
@@ -268,7 +284,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
         return images;
       };
       const [entryImages,hudImages]=await Promise.all([
-        prepare(view.entryPaths([...partyIds,...enemyIds],stagePath),entry,scriptedEntryBudget),
+        prepare(view.entryPaths([...partyIds,...enemyIds],stagePath),entry,scriptedEntryBudget()),
         prepare(battleResources.manifest('data/battle_ui.json').then(battleHudPaths),hud,warmHudBudget),
         battleResources.manifest('data/battle_result.json'),
       ]);
@@ -280,6 +296,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
       if(!workSignal.aborted)actions.log({type:'battle-resource-prefetch-failed',owner:'scripted-entry',error:error.message});
     }):null;
     owner.enemy=startEnemyWarm('scripted-enemy',partyIds,enemyIds,scriptedEnemyBudget,priority,{after:ready,signal:workSignal});
+    syncWarmRetainer();
     void warmPartyWheel();
     return owner;
   }
@@ -300,7 +317,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
         fieldEnemyWarm.poolId=poolId;
       }else{
         fieldEnemyWarm?.warm.release();fieldEnemyWarm=null;
-        fieldEnemyWarm={key,poolId,world:host.world,warm:startEnemyWarm('field-enemy',roles,enemies.slice(0,4),fieldEnemyBudget)};
+        fieldEnemyWarm={key,poolId,world:host.world,warm:startEnemyWarm('field-enemy',roles,enemies.slice(0,6),fieldEnemyBudget)};
         syncWarmRetainer();
       }
     }
@@ -350,6 +367,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
       const definitionRoles=!prefetchedResources&&lookahead?.stage===stagePath&&actualRoles.every(id=>lookahead.roles?.includes(id))
         ?lookahead.roles:actualRoles;
       await view.prepare({actors,skills,inventory,staged:true,onProgress,definitionRoles,prefetchedResources});
+      if(view.meta?.roles?.some(role=>role.frame_width>=1000))applyGiantBossBudget(true);
       // The first draw uploads the pages it uses. Offscreen poses and effects
       // stay decoded until needed, or are uploaded by exploration lookahead.
       signal?.throwIfAborted();return view;

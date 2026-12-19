@@ -39,7 +39,7 @@ function clampTexture(gl,texture){
 export class TextureCache {
   constructor(scene,{idleFrames=120,budgetBytes=64*1024*1024,atlasBudgetBytes=null,maxFrames=512}={}){
     Object.assign(this,{scene,idleFrames,budgetBytes,atlasBudgetBytes,maxFrames});this.sources=new WeakMap();this.entries=new Set();this.frame=0;
-    this.byTexture=new WeakMap();this.pins=new Map();this.warmRetainer=null;
+    this.byTexture=new WeakMap();this.pins=new Map();this.warmRetainer=null;this.atlasBudgetOverride=null;
     const gl=scene.game?.renderer?.gl;this.maxSize=Math.min(4096,gl?gl.getParameter(gl.MAX_TEXTURE_SIZE):2048);
     this.cuts=new WeakMap();this.cutOwners=new WeakMap();
     this.unsubscribe=onBitmapEvicted((source,retain)=>{
@@ -53,7 +53,11 @@ export class TextureCache {
   }
   effectiveAtlasBudget(){
     if(this.atlasBudgetBytes!==null&&this.atlasBudgetBytes!==undefined)return this.atlasBudgetBytes;
+    if(Number.isFinite(this.atlasBudgetOverride))return this.atlasBudgetOverride;
     return hdImagesEnabled()?DEFAULT_ATLAS_BUDGET_HD:DEFAULT_ATLAS_BUDGET_SD;
+  }
+  setAtlasBudgetOverride(bytes){
+    this.atlasBudgetOverride=Number.isFinite(bytes)?bytes:null;
   }
   pin(sources){
     const set=sources instanceof Set?new Set(sources):new Set(sources??[]);
@@ -203,5 +207,5 @@ export class TextureCache {
       this.remove(entry);total-=entry.bytes;
     }
   }
-  destroy(){this.pins.clear();this.warmRetainer=null;this.unsubscribe();this.trimTo(0);}
+  destroy(){this.pins.clear();this.warmRetainer=null;this.atlasBudgetOverride=null;this.unsubscribe();this.trimTo(0);}
 }
