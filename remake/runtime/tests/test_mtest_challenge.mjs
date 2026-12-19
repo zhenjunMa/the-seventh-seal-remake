@@ -61,6 +61,10 @@ test('MTEST area fairies, healer, and merchant menus target valid native records
   );
   assert.equal(records.get(26)?.mutation_type, 2);
   assert.equal(records.get(6)?.mutation_type, 3);
+  assert.deepEqual(
+    SECRET_TEST_MERCHANT.shop.choices.map((c) => c.text),
+    ['回复。', '特殊。', '辅助。', '锻材。', '离开。'],
+  );
   for (const choice of SECRET_TEST_MERCHANT.shop.choices) {
     if (choice.record_id) assert.equal(records.get(choice.record_id)?.kind, 8);
   }

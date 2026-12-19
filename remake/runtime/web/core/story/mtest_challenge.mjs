@@ -97,8 +97,8 @@ export const SECRET_TEST_MERCHANT = Object.freeze({
     choices: Object.freeze([
       Object.freeze({index: 0, text: '回复。', record_id: 7}),
       Object.freeze({index: 1, text: '特殊。', record_id: 8}),
-      Object.freeze({index: 2, text: '装备。', record_id: 9}),
-      Object.freeze({index: 3, text: '武器。', record_id: 30}),
+      Object.freeze({index: 2, text: '辅助。', record_id: 9}),
+      Object.freeze({index: 3, text: '锻材。', record_id: 30}),
       Object.freeze({index: 4, text: '离开。', exit: true}),
     ]),
   }),
