@@ -33,11 +33,23 @@ export const SECRET_TEST_PLAYABLE_ROLES = Object.freeze([
 const PLAYABLE_IDS = new Set(SECRET_TEST_PLAYABLE_ROLES.map((row) => row.id));
 
 export const SECRET_TEST_BOSSES = Object.freeze([
-  Object.freeze({index: 0, id: '033', text: '魔神凯格拉尔', stage: 'stage04.scn', record_id: 20}),
-  Object.freeze({index: 1, id: '034', text: '圣山神兽贝鲁吉斯', stage: 'stage09.scn', record_id: 21}),
-  Object.freeze({index: 2, id: '085', text: '神之甲胄', stage: 'stage10.scn', record_id: 1085, newRow: true}),
-  Object.freeze({index: 3, id: '032', text: '唯爱拉', stage: 'stage12.scn', record_id: 23}),
-  Object.freeze({index: 4, id: '077', text: '艾诺唯', stage: 'stage06.scn', record_id: 24}),
+  Object.freeze({
+    index: 0,
+    id: '031C',
+    members: Object.freeze([
+      Object.freeze({id: '031C', source_slot: 0}),
+      Object.freeze({id: '031A', source_slot: 2}),
+      Object.freeze({id: '031B', source_slot: 4}),
+    ]),
+    text: '沙帝斯',
+    stage: 'stage05.scn',
+    record_id: 1031,
+  }),
+  Object.freeze({index: 1, id: '033', text: '魔神凯格拉尔', stage: 'stage04.scn', record_id: 20}),
+  Object.freeze({index: 2, id: '034', text: '圣山神兽贝鲁吉斯', stage: 'stage09.scn', record_id: 21}),
+  Object.freeze({index: 3, id: '085', text: '神之甲胄', stage: 'stage10.scn', record_id: 1085, newRow: true}),
+  Object.freeze({index: 4, id: '032', text: '唯爱拉', stage: 'stage12.scn', record_id: 23}),
+  Object.freeze({index: 5, id: '077', text: '艾诺唯', stage: 'stage06.scn', record_id: 24}),
 ]);
 
 export const SECRET_TEST_AREA_FAIRIES = Object.freeze({
@@ -352,13 +364,19 @@ export function buildSecretTestBossGroup(boss, content = runtimeContent) {
   need(boss && typeof boss.id === 'string' && typeof boss.stage === 'string', '头目战斗配置无效');
   const stage = boss.stage.toLowerCase();
   battleStage(stage, content);
-  const role = content.roles[boss.id];
-  need(role?.side === 'enemy', `头目敌人 ${boss.id} 尚未登记`);
+  const specs = Array.isArray(boss.members) && boss.members.length
+    ? boss.members
+    : [{id: boss.id, source_slot: 0}];
+  const members = specs.map(({id, source_slot}) => {
+    const role = content.roles[id];
+    need(role?.side === 'enemy', `头目敌人 ${id} 尚未登记`);
+    return {id, source_slot, source: copy(role.source)};
+  });
   return {
     kind: 'scripted',
     map_id: 'MTEST',
     stage,
-    members: [{id: boss.id, source_slot: 0, source: copy(role.source)}],
+    members,
     source: {path: 'Map/mtest.TLK', record_id: boss.record_id},
     evidence: ['0x461ED0', '0x4451C0'],
     selection_policy: 'literal-TLK-six-filenames-no-STG-draw',

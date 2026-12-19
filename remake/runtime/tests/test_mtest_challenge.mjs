@@ -138,17 +138,24 @@ test('sequential party prompts shrink remaining roles and expose 完成编队 fr
   assert.equal(s4.choices[2].newRow, true);
 });
 
-test('all 5 MTEST bosses including 085 神之甲胄 build valid scripted battle groups', () => {
+test('all 6 MTEST bosses including 031C 沙帝斯 and 085 神之甲胄 build valid scripted battle groups', () => {
   assert.deepEqual(
     SECRET_TEST_BOSSES.map((b) => b.id),
-    ['033', '034', '085', '032', '077'],
+    ['031C', '033', '034', '085', '032', '077'],
   );
   for (const boss of SECRET_TEST_BOSSES) {
     const group = buildSecretTestBossGroup(boss);
     assert.equal(group.kind, 'scripted');
     assert.equal(group.map_id, 'MTEST');
     assert.equal(group.stage, boss.stage);
-    assert.deepEqual(group.members.map((m) => m.id), [boss.id]);
+    if (boss.id === '031C') {
+      assert.deepEqual(
+        group.members.map((m) => [m.id, m.source_slot]),
+        [['031C', 0], ['031A', 2], ['031B', 4]],
+      );
+    } else {
+      assert.deepEqual(group.members.map((m) => m.id), [boss.id]);
+    }
   }
 });
 
@@ -237,7 +244,7 @@ test('enter MTEST -> edit 1..4 party -> native_save roundtrip -> return M17010 r
   assert.deepEqual(fallback.location, {map_id: 'M17010', x: 1232, y: 1456, direction: 2});
 });
 
-test('DialogueView multi-row choiceLayout fits 6 party options and 5 bosses within 350x60', async () => {
+test('DialogueView multi-row choiceLayout fits 6 party options and 6 bosses within 350x60', async () => {
   const manifest = await loadJson('data/dialogue_ui.json');
   const view = Object.create(DialogueView.prototype);
   view.manifest = manifest;
@@ -255,7 +262,7 @@ test('DialogueView multi-row choiceLayout fits 6 party options and 5 bosses with
   for (const sample of [
     buildPartyStepPrompt([]),
     buildPartyStepPrompt(['001']),
-    {text: '要挑战哪一位头目？', choices: [...SECRET_TEST_BOSSES, {index: 5, text: '离开', exit: true}]},
+    {text: '要挑战哪一位头目？', choices: [...SECRET_TEST_BOSSES, {index: SECRET_TEST_BOSSES.length, text: '离开', exit: true}]},
   ]) {
     const pages = dialoguePages(sample.text, {
       ...view.profile,
