@@ -9,6 +9,9 @@ import {fileURLToPath} from 'node:url';
 import {
   SECRET_TEST_FLAG_BASE,
   SECRET_TEST_BOSSES,
+  SECRET_TEST_AREA_FAIRIES,
+  SECRET_TEST_HEALER,
+  SECRET_TEST_MERCHANT,
   isSecretTestNpc,
   ensureSecretTestGuideNpc,
   decodeSecretTestReturnSnapshot,
@@ -33,12 +36,34 @@ async function loadJson(rel) {
   return JSON.parse(await readFile(path.join(WEB, rel), 'utf8'));
 }
 
-test('secret test NPC hooks match Fire Valley slot 12 and MTEST slots 10 & 12', () => {
+test('secret test NPC hooks match Fire Valley slot 12 and MTEST custom NPCs', () => {
   assert.equal(isSecretTestNpc('M17010', 12), true);
   assert.equal(isSecretTestNpc('M17010', 11), false);
-  assert.equal(isSecretTestNpc('MTEST', 10), true);
-  assert.equal(isSecretTestNpc('MTEST', 12), true);
-  assert.equal(isSecretTestNpc('MTEST', 11), false);
+  for (const slot of [10, 11, 12, 13, 14, 15, 27]) {
+    assert.equal(isSecretTestNpc('MTEST', slot), true);
+  }
+  assert.equal(isSecretTestNpc('MTEST', 26), false);
+});
+
+test('MTEST area fairies, healer, and merchant menus target valid native records', async () => {
+  const mtest = await loadJson('data/story/maps/mtest.json');
+  const records = new Map(mtest.chapter.records.map((r) => [r.id, r]));
+  for (const [slot, fairy] of Object.entries(SECRET_TEST_AREA_FAIRIES)) {
+    assert.ok(fairy.text.length > 0, `slot ${slot} prompt`);
+    assert.equal(fairy.choices.at(-1).exit, true);
+    for (const choice of fairy.choices) {
+      if (choice.record_id) assert.equal(records.get(choice.record_id)?.kind, 5);
+    }
+  }
+  assert.deepEqual(
+    SECRET_TEST_HEALER.choices.map((c) => c.text),
+    ['治疗！', '离开'],
+  );
+  assert.equal(records.get(26)?.mutation_type, 2);
+  assert.equal(records.get(6)?.mutation_type, 3);
+  for (const choice of SECRET_TEST_MERCHANT.shop.choices) {
+    if (choice.record_id) assert.equal(records.get(choice.record_id)?.kind, 8);
+  }
 });
 
 test('Fire Valley guide fairy (M17010 slot 12) stays visible in endgame saves but untouched during cutscenes', async () => {

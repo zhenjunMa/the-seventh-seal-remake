@@ -20,6 +20,9 @@ import {
   isSecretTestNpc,
   ensureSecretTestGuideNpc,
   SECRET_TEST_BOSSES,
+  SECRET_TEST_AREA_FAIRIES,
+  SECRET_TEST_HEALER,
+  SECRET_TEST_MERCHANT,
   buildSecretTestBossGroup,
   buildPartyStepPrompt,
   applySecretTestPartySelection,
@@ -276,6 +279,64 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
               draft.revision=(state.world.value.revision+1)>>>0;
               validateWorld(draft,state.world.mapIds);
               state.world.replace(draft);
+              actions.commitView(state.scenes.current,state.world.location);
+              actions.buildHud();
+              actions.updateNearest();
+            }
+          }else if(mapId==='MTEST'&&slot===SECRET_TEST_MERCHANT.slot){
+            const rootIdx=await present({
+              speaker:SECRET_TEST_MERCHANT.speaker,text:SECRET_TEST_MERCHANT.root.text,style:1,
+              record:{speaker,style:1},mapId,signal:playback.signal,
+              choices:SECRET_TEST_MERCHANT.root.choices.map(row=>({...row})),
+            });
+            const rootChosen=SECRET_TEST_MERCHANT.root.choices.find(row=>row.index===rootIdx);
+            let targetRecordId=rootChosen?.record_id??null;
+            if(rootChosen?.shop){
+              const shopIdx=await present({
+                speaker:SECRET_TEST_MERCHANT.speaker,text:SECRET_TEST_MERCHANT.shop.text,style:1,
+                record:{speaker,style:1},mapId,signal:playback.signal,
+                choices:SECRET_TEST_MERCHANT.shop.choices.map(row=>({...row})),
+              });
+              targetRecordId=SECRET_TEST_MERCHANT.shop.choices.find(row=>row.index===shopIdx)?.record_id??null;
+            }
+            if(targetRecordId){
+              await state.chapterRunner.runTlk({
+                mapId,recordId:targetRecordId,
+                context:{steps:0,explicitInteraction:true,npcMapId:mapId,npcSlot:slot},playback,
+              });
+              actions.commitView(state.scenes.current,state.world.location);
+              actions.buildHud();
+              actions.updateNearest();
+            }
+          }else if(mapId==='MTEST'&&SECRET_TEST_AREA_FAIRIES[slot]){
+            const fairy=SECRET_TEST_AREA_FAIRIES[slot];
+            const idx=await present({
+              speaker:fairy.speaker,text:fairy.text,style:1,
+              record:{speaker,style:1},mapId,signal:playback.signal,
+              choices:fairy.choices.map(row=>({...row})),
+            });
+            const chosen=fairy.choices.find(row=>row.index===idx);
+            if(chosen?.record_id){
+              await state.chapterRunner.runTlk({
+                mapId,recordId:chosen.record_id,
+                context:{steps:0,explicitInteraction:true,npcMapId:mapId,npcSlot:slot},playback,
+              });
+              actions.commitView(state.scenes.current,state.world.location);
+              actions.buildHud();
+              actions.updateNearest();
+            }
+          }else if(mapId==='MTEST'&&slot===SECRET_TEST_HEALER.slot){
+            const idx=await present({
+              speaker:SECRET_TEST_HEALER.speaker,text:SECRET_TEST_HEALER.text,style:1,
+              record:{speaker,style:1,portrait_id:SECRET_TEST_HEALER.portrait_id},mapId,signal:playback.signal,
+              choices:SECRET_TEST_HEALER.choices.map(row=>({...row})),
+            });
+            const chosen=SECRET_TEST_HEALER.choices.find(row=>row.index===idx);
+            if(chosen?.record_id){
+              await state.chapterRunner.runTlk({
+                mapId,recordId:chosen.record_id,
+                context:{steps:0,explicitInteraction:true,npcMapId:mapId,npcSlot:slot},playback,
+              });
               actions.commitView(state.scenes.current,state.world.location);
               actions.buildHud();
               actions.updateNearest();

@@ -40,10 +40,76 @@ export const SECRET_TEST_BOSSES = Object.freeze([
   Object.freeze({index: 4, id: '077', text: '艾诺唯', stage: 'stage06.scn', record_id: 24}),
 ]);
 
+export const SECRET_TEST_AREA_FAIRIES = Object.freeze({
+  13: Object.freeze({
+    speaker: '火妖精',
+    text: '妳想要和哪个区域的怪物战斗呢？',
+    choices: Object.freeze([
+      Object.freeze({index: 0, text: '白木森林', record_id: 11}),
+      Object.freeze({index: 1, text: '翠碧湖', record_id: 12}),
+      Object.freeze({index: 2, text: '离开', exit: true}),
+    ]),
+  }),
+  14: Object.freeze({
+    speaker: '风妖精',
+    text: '妳想和哪个区域的怪物战斗呢？',
+    choices: Object.freeze([
+      Object.freeze({index: 0, text: '妖精森林', record_id: 14}),
+      Object.freeze({index: 1, text: '咒禁谷', record_id: 15}),
+      Object.freeze({index: 2, text: '离开', exit: true}),
+    ]),
+  }),
+  15: Object.freeze({
+    speaker: '水妖精',
+    text: '想要和哪个区域的怪物战斗呢？',
+    choices: Object.freeze([
+      Object.freeze({index: 0, text: '圣山', record_id: 17}),
+      Object.freeze({index: 1, text: '地下研究所', record_id: 18}),
+      Object.freeze({index: 2, text: '离开', exit: true}),
+    ]),
+  }),
+});
+
+export const SECRET_TEST_HEALER = Object.freeze({
+  slot: 27,
+  speaker: '丁多',
+  portrait_id: 7,
+  text: '我可以帮妳治疗喔！！',
+  choices: Object.freeze([
+    Object.freeze({index: 0, text: '治疗！', record_id: 26}),
+    Object.freeze({index: 1, text: '离开', exit: true}),
+  ]),
+});
+
+export const SECRET_TEST_MERCHANT = Object.freeze({
+  slot: 11,
+  speaker: '商人齐克留',
+  root: Object.freeze({
+    text: '妳要钱还是要买道具呢？？',
+    choices: Object.freeze([
+      Object.freeze({index: 0, text: '钱啰！', record_id: 6}),
+      Object.freeze({index: 1, text: '买东西！', shop: true}),
+      Object.freeze({index: 2, text: '离开。', exit: true}),
+    ]),
+  }),
+  shop: Object.freeze({
+    text: '那妳想买哪一种道具呢？',
+    choices: Object.freeze([
+      Object.freeze({index: 0, text: '回复。', record_id: 7}),
+      Object.freeze({index: 1, text: '特殊。', record_id: 8}),
+      Object.freeze({index: 2, text: '装备。', record_id: 9}),
+      Object.freeze({index: 3, text: '武器。', record_id: 30}),
+      Object.freeze({index: 4, text: '离开。', exit: true}),
+    ]),
+  }),
+});
+
+const SECRET_TEST_MTEST_SLOTS = new Set([10, 11, 12, 13, 14, 15, 27]);
+
 export function isSecretTestNpc(mapId, slot) {
   return (
     (mapId === 'M17010' && slot === 12) ||
-    (mapId === 'MTEST' && (slot === 10 || slot === 12))
+    (mapId === 'MTEST' && SECRET_TEST_MTEST_SLOTS.has(slot))
   );
 }
 
