@@ -44,7 +44,7 @@ const frames=[
 // Relative highlights sampled from the original two lines on each frame.
 const inkLight=[
   [.85,.64],[.82,.60],[.80,.52],[.80,.50],[.75,.51],[.72,.61],
-  [.71,.55],[.55,.52],[.54,.51],[.39,.37],[.67,.52],[.72,.62],
+  [.71,.55],[.55,.52],[.54,.51],[.39,.37],[.46,.42],[.58,.52],
   [.76,.52],[.85,.47],[.86,.53],[.87,.58],[.93,.79],[.92,.68],
   [.90,.69],[.89,.73],[.84,.73],[.83,.74],[.86,.78],[.91,.82],
   [.96,.87],[.98,.95],[1,.98],[1,1],[1,1],[1,.94],
@@ -58,7 +58,7 @@ export function helpWheelPlacement(index){
     const [left,top]=pair.trim().split(/\s+/).map(Number.parseFloat);
     return [x+left*width/100,y+top*height/100];
   });
-  return {x,y,width,height,polygon,brightness:(chineseLight+englishLight)/2};
+  return {x,y,width,height,polygon,brightness:Math.pow((chineseLight+englishLight)/2,1.65)};
 }
 
 // Flatten the painted face into the source frame before the animation can run.
@@ -103,11 +103,12 @@ export function bakeHelpWheelFrame(source,face,index){
   }
   context.restore();
 
-  // Keep the alpha of the source wheel, including the contour of the plaques.
-  context.globalCompositeOperation='source-atop';
+  // Draw with source-over so "System" can overhang the right rim like "Special"
+  // while still respecting the polygon clip behind foreground medallions.
+  context.globalCompositeOperation='source-over';
   context.imageSmoothingEnabled=true;
   context.filter=`brightness(${brightness})`;
-  context.drawImage(face,x,y,width,height);
+  context.drawImage(face,x,y,width*(168/144),height*(134/128));
   frame.gpuRasterRevision=1;
   return frame;
 }
