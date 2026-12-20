@@ -7,7 +7,7 @@ import {renderSaveSlotText} from './save_slot_view.mjs';
 import {bakeHelpWheelFrame} from './startup_help_label.mjs';
 import {bakeStartupPlaque,helpSections,loadHelpArtwork,StartupHelpView} from './startup_help_view.mjs';
 
-const labels=['游戏读取','开始游戏','特典','说明'];
+const labels=['游戏读取','开始游戏','特典','系统'];
 const buttonIds=['menuLoad','menuNew','menuExtras','menuHelp'];
 const quitPlaqueIndex=helpSections.length;
 const visibleSaveRows=3;
@@ -50,11 +50,15 @@ export class StartupView {
     const sourceFor=frame=>this.images.get(frame.path);
     const hintSource=sourceFor(assets.menuhlp30.frames[0]);
     const helpPlaqueKeys=['menusub2','menusub22'];
+    const helpPlaqueSources={
+      menusub2:[...assets.menusub2.frames,assets.menusub3.frames[0]],
+      menusub22:[...assets.menusub22.frames,assets.menusub32.frames[0]],
+    };
     // 图集前五行是选中态，后五行按相同顺序排列未选中态。
     const menuPlaques=['menusub0','menusub1','menusub2','menusub02','menusub12','menusub22'].flatMap(key=>assets[key].frames);
     const [wheelFace,helpPatches,menuPatches,hintArtwork]=await Promise.all([
       loadHelpArtwork(this.image,assets.menubtn.frames.map(sourceFor),'help-wheel-label-1x.png','help-wheel-label.png'),
-      loadHelpArtwork(this.image,helpPlaqueKeys.flatMap(key=>assets[key].frames.map(sourceFor)),'help-plaques.png','help-plaques-2x.png'),
+      loadHelpArtwork(this.image,helpPlaqueKeys.flatMap(key=>helpPlaqueSources[key].map(sourceFor)),'help-plaques.png','help-plaques-2x.png'),
       menuPlaques.some(frame=>sourceFor(frame).pixelScale>1)?this.image('/content/startup/menu-plaques-2x.png').catch(()=>null):null,
       loadHelpArtwork(this.image,[hintSource],'help-hint.png','help-hint-2x.png'),
     ]);
@@ -65,10 +69,11 @@ export class StartupView {
       this.images.set(frame.path,bakeHelpWheelFrame(source,wheelFace(source),index));
     }
     this.helpPlaques={};
+    const helpRowCount=helpSections.length+1;
     for(const [state,key] of helpPlaqueKeys.entries()){
-      this.helpPlaques[key]=assets[key].frames.map((frame,index)=>{
+      this.helpPlaques[key]=helpPlaqueSources[key].map((frame,index)=>{
         const source=sourceFor(frame);
-        return bakeStartupPlaque(source,helpPatches(source),index+state*helpSections.length);
+        return bakeStartupPlaque(source,helpPatches(source),index+state*helpRowCount);
       });
     }
     if(menuPatches){
@@ -312,10 +317,6 @@ export class StartupView {
     for(let i=0;i<this.plaqueCount();i++){
       const x=this.plaqueX?.[i]??450,y=100+50*i;
       if(this.selected===3){
-        if(i===quitPlaqueIndex){
-          this.asset(i===this.plaqueIndex?'menusub3':'menusub32',0,x,y);
-          continue;
-        }
         const key=i===this.plaqueIndex?'menusub2':'menusub22';
         const image=this.helpPlaques?.[key]?.[i];
         if(image)drawImageRegion(c,image,x,y);
@@ -383,7 +384,7 @@ export class StartupView {
       button.setAttribute('aria-current',String(index===this.subIndex));Object.assign(button.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
       button.onclick=handler;holder.append(button);return button;};
     const help=this.selected===3;
-    const captions=this.selected===2?this.extraCategories.map(({label})=>label):help?[...helpSections,'离开']:[labels[this.selected]];
+    const captions=this.selected===2?this.extraCategories.map(({label})=>label):help?[...helpSections,'离开游戏']:[labels[this.selected]];
     for(let i=0;i<this.plaqueCount();i++){
       const helpTab=help&&i<quitPlaqueIndex;
       const button=add(450,100+50*i,184,51,i,()=>{

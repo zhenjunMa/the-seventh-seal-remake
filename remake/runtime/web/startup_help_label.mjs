@@ -81,6 +81,28 @@ export function bakeHelpWheelFrame(source,face,index){
     context.closePath();
     context.clip();
   }
+  // Trim the protruding top-left ("离") and bottom-right ("t") alpha bumps from
+  // the original "离开 / Exit" silhouette where they extend outside the oval rim.
+  context.save();
+  context.globalCompositeOperation='destination-out';
+  if(index<=14||index>=34){
+    context.beginPath();
+    context.moveTo(x,y);
+    context.lineTo(x+width*0.22,y);
+    context.lineTo(x,y+height*0.18);
+    context.closePath();
+    context.fill();
+  }
+  if(index>=22&&index<=33){
+    context.beginPath();
+    context.moveTo(x+width*1.02,y+height*0.72);
+    context.lineTo(x+width*1.02,y+height*1.10);
+    context.lineTo(x+width*0.66,y+height*1.10);
+    context.closePath();
+    context.fill();
+  }
+  context.restore();
+
   // Keep the alpha of the source wheel, including the contour of the plaques.
   context.globalCompositeOperation='source-atop';
   context.imageSmoothingEnabled=true;
