@@ -185,6 +185,7 @@ export class PhaserRuntime {
     camera.setZoom(zoom*this.renderScale).setScroll(x-camera.width/2,y-camera.height/2);
   }
   resize(){
+    this.game?.scale?.getParentBounds?.();
     const scale=this.preferredRenderScale();
     if(this.game?.isBooted&&scale!==this.renderScale){
       this.renderScale=scale;this.game.scale.setGameSize(640*scale,480*scale);
