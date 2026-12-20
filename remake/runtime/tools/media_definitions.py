@@ -12,19 +12,21 @@ import re
 MEDIA = re.compile(r'^/?assets/.+\.(?:png|mp3|wav|ogg|mp4|webm)$', re.I)
 ORIGINAL = re.compile(r'^(?!/|[A-Za-z]:)(?!.*(?:^|/)\.\.(?:/|$)).+\.(?:dgp|dat|chr|itm|anm|tlk|mnu|cap|pak|bik|wav|exe|scn|mag|stg|bmp)$', re.I)
 LOADING_BACKGROUND_SOURCE = 'SYSTEM/Progress01.dgp'
-
-# 已筛掉的入场和胜利录音。按内容排除，保留原触发点和同名替换的能力。
-OMITTED_VOICES = {
-    'sound/os01-01.wav': '571983496a663dc8b914e73875e7e7420cc7d9a7f7b69648e898e68724b18978',
-    'sound/os01-02.wav': '1ff9b489620fbf751c2fcc95247469d24230f797451a243d8f2ddbc1a90f022e',
-    'sound/os02-01.wav': 'd56a03b32eb929e67b94a4b63ad6da1ced3b740dd62dc4f5e189b42d23ade2e4',
-    'sound/os03-1.wav': 'f22732487d585f63c8faf932614183e124c3a5dfeb5ea8845c616657b3967289',
-    'sound/os04-1.wav': 'c1b50657551886ae0216fdf0e1fa946f3badebdedd1cbc963a8d3addde8455e2',
-    'sound/os05-1.wav': '186ae0ad5e9e46222f36f35f1d82573a982cb5db22ee39139d39912259998f6f',
-    'sound/os06-2.wav': 'd91fd29f79ae7e1a0a54abd8fab63773f304608fce5ebfc0b695e381aa96ed7d',
-    'sound/os03-2.wav': 'e9bc85292db0a8a235b70a3b4753cff687e9f9d8ffb1deed0a9b27182dc8dd1b',
-    'sound/os03-3.wav': '02ff716c1a84fc885088a1a3fa0cbc9c62a1ace9c58220bfa06524ef117f0c37',
-    'sound/os04-2.wav': '58df7378fee10c6d4cc042135550de4585dc490205121ce163d60e8705d93287',
+STARTUP_EXTRA_VIDEOS = {
+    'showcase': (
+        {'title': '第七封印广告CF-电视版', 'url': '/assets/video/bonus/cf20sec.mp4', 'source': 'Animate/cf20sec.bik'},
+        {'title': '第七封印广告CF-电影版', 'url': '/assets/video/bonus/cf30sec.mp4', 'source': 'Animate/cf30sec.bik'},
+        {'title': '第七封印E3展影片', 'url': '/assets/video/bonus/e3_demo.mp4', 'source': 'Animate/e3_demo.bik'},
+        {'title': '第七封印开发试作影片', 'url': '/assets/video/bonus/test_demo.mp4', 'source': 'Animate/test_demo.bik'},
+        {'title': '第七封印精采战斗影片', 'url': '/assets/video/bonus/fight_demo.mp4', 'source': 'Animate/fight_demo.bik'},
+    ),
+    'animation': (
+        {'title': '开场动画-「封印的尾声，轮回的开端」', 'url': '/assets/video/startup/gametitle.mp4', 'source': 'Animate/Gametitle.bik'},
+        {'title': '结束动画-「尚未终结的命运…」', 'url': '/assets/video/story/25.mp4', 'source': 'Animate/25.bik'},
+        {'title': '串场动画-「对决前夕，空浮舟入城」', 'url': '/assets/video/story/05.mp4', 'source': 'Animate/05.bik'},
+        {'title': '串场动画-「千钧一刻，沙帝斯脱出！！」', 'url': '/assets/video/story/06.mp4', 'source': 'Animate/06.bik'},
+        {'title': '串场动画-「初见！！佛兰珂登场」', 'url': '/assets/video/story/09.mp4', 'source': 'Animate/09.bik'},
+    ),
 }
 
 
@@ -213,6 +215,14 @@ class MediaDefinitions:
         story['videos'] = {key: row for key, row in story['videos'].items() if available(row['source']['path'])}
         if not available('Animate/GO02.bik'):
             startup['game_over'] = False
+        extras = {}
+        for category, items in STARTUP_EXTRA_VIDEOS.items():
+            kept = [dict(row) for row in items
+                    if available(row['source']) or (self.web / row['url'].lstrip('/')).is_file()]
+            if kept:
+                extras[category] = kept
+        if extras:
+            startup['extras'] = extras
 
     def select_audio(self, fingerprints):
         audio = self.documents['data/audio.json']
@@ -220,17 +230,28 @@ class MediaDefinitions:
         startup = self.documents['data/startup_menu.json']['audio']['clips']
         ambience = self.documents['data/map_ambience.json']
         original = fingerprints.original
+        existing_clips = {}
+        existing_audio_path = self.web / 'data/audio.json'
+        if existing_audio_path.is_file():
+            try:
+                existing_audio = json.loads(existing_audio_path.read_text('utf-8-sig'))
+            except (OSError, ValueError):
+                existing_audio = {}
+            for clip in existing_audio.get('clips', {}).values():
+                source_path = (clip.get('source') or {}).get('path')
+                if source_path and clip.get('path'):
+                    existing_clips[source_path.casefold()] = clip
 
         def select(name, row, target):
             try:
                 path = original.path(name)
             except FileNotFoundError:
+                existing = existing_clips.get(name.casefold())
+                if existing and (self.web / existing['path'].lstrip('/')).is_file():
+                    return dict(existing)
                 self.unavailable_audio.add(name)
                 return None
             sha = fingerprints.file_hash(path)
-            if not row and OMITTED_VOICES.get(name.casefold()) == sha:
-                self.unavailable_audio.add(name)
-                return None
             if row and row['source']['sha256'] == sha:
                 if row['source'].get('header_hex') == '':
                     with path.open('rb') as stream:
@@ -545,6 +566,10 @@ class MediaDefinitions:
         if startup.get('game_over', True):
             self.add('/assets/video/go02.mp4', 'video', source='Animate/GO02.bik', encode_gain=1)
             self.required.add('/assets/video/go02.mp4')
+        for items in startup.get('extras', {}).values():
+            for row in items:
+                if row['url'] not in self.recipes:
+                    self.add(row['url'], 'video', source=row['source'], encode_gain=1)
         for role in self.documents['data/battle_lifecycle.json']['roles']:
             shadow = role.get('shadow')
             if shadow:

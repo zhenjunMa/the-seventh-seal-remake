@@ -44,8 +44,7 @@ def static_images():
     yield loading['frame']
     yield loading['fill']
     for name, asset in read('data/startup_menu.json')['assets'].items():
-        if not name.startswith('menuspecial') or name in ('menuspecial00', 'menuspecial01', 'menuspecial30'):
-            yield from (frame['path'] for frame in asset['frames'])
+        yield from (frame['path'] for frame in asset['frames'])
 
     map_effects = read('data/map_effects.json')['maps']
     chapter_objects = read('data/chapter_map_resources.json')['object_animations']
