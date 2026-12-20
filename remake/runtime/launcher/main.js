@@ -174,6 +174,9 @@ if (!app.requestSingleInstanceLock()) {
     }
     return windowedMode;
   });
+  ipcMain.handle('quit-game', () => {
+    setImmediate(() => app.quit());
+  });
   ipcMain.handle('pick-save-dir', async (_event, currentPath) => {
     const defaultPath = typeof currentPath === 'string' && currentPath.trim()
       ? currentPath.trim()

@@ -90,7 +90,7 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
         phase=stage==='menu'?'menu':stage==='menu-loading'?'boot':'startup';
         if(state.scenes)state.scenes.setPhase(phase);else actions.busy(phase);
       },
-      onNew:()=>actions.beginOpening(),onLoad:(_summary,slot)=>actions.loadProgress(slot),
+      onNew:()=>actions.beginOpening(),onLoad:(_summary,slot)=>actions.loadProgress(slot),onQuit:()=>actions.quitGame(),
       loadHelpResources:async()=>{await pictures;await loadFullCatalog();return loadStartupHelpResources(actions.json,actions.image);},
       loadHelpText:async()=>loadStartupHelpText(actions.json,await fontReady),
       onChangeHd:enabled=>actions.guarded(()=>actions.setHdPreference(enabled))(),

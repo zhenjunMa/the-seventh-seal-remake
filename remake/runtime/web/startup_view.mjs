@@ -9,6 +9,7 @@ import {bakeStartupPlaque,helpSections,loadHelpArtwork,StartupHelpView} from './
 
 const labels=['游戏读取','开始游戏','特典','说明'];
 const buttonIds=['menuLoad','menuNew','menuExtras','menuHelp'];
+const quitPlaqueIndex=helpSections.length;
 const visibleSaveRows=3;
 const extras=[
   {key:'music',label:'音乐欣赏',frame:0,selected:'menuspecial00',normal:'menuspecial01'},
@@ -79,8 +80,8 @@ export class StartupView {
     this.ctx??=drawingContext(this.canvas);
     if(this.sequence.stage==='menu')this.changeStage(this.sequence.snapshot());
   }
-  constructor({manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,onChangeHd,onChangeQuestGuide,onChangeWindowedMode,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation,isBusy=()=>false,status,log}) {
-    Object.assign(this,{manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onStage,refreshSaves,loadHelpResources,isBusy,status,log});
+  constructor({manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onQuit,onStage,getSave,getSaves,refreshSaves,loadHelpResources,loadHelpText,onChangeHd,onChangeQuestGuide,onChangeWindowedMode,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation,isBusy=()=>false,status,log}) {
+    Object.assign(this,{manifest,media,$,image,audio,initialAudioChannels,onNew,onLoad,onQuit,onStage,refreshSaves,loadHelpResources,isBusy,status,log});
     this.readSaves=getSaves??(()=>{const summary=getSave?.();return summary?[{slot:'manual',label:'普通存档',summary}]:[];});
     this.root=$('startMenu');this.canvas=$('startupCanvas');this.ctx=manifest?drawingContext(this.canvas):null;
     this.video=$('startupVideo');this.pressVideo=$('startupPressVideo');
@@ -149,7 +150,7 @@ export class StartupView {
     this.helpView.show(null);
     if(isMenu){
       this.selected=0;this.frame=0;this.plaqueIndex=0;this.submenu=null;this.subIndex=0;this.listTop=0;
-      this.extra=extras[0];this.panelX=-432;this.panelType=null;this.helpX=-432;this.plaqueX=[640,690,740];this.lastTick=performance.now();
+      this.extra=extras[0];this.panelX=-432;this.panelType=null;this.helpX=-432;this.plaqueX=[640,690,740,790];this.lastTick=performance.now();
       this.rotation={from:0,to:1,started:performance.now(),direction:1};
       this.menuTrack=this.manifest.audio.music;this.audio.setMusic(this.menuTrack);
       this.announce(labels[0]);this.draw();this.renderOptions();this.updateButtons();
@@ -215,7 +216,7 @@ export class StartupView {
   select(index){
     if(this.submenu||this.rotation||index===this.selected)return;
     this.cue('rotate');this.rotation={from:this.frame,to:1+index*9,started:performance.now(),direction:(index-this.selected+4)%4<=2?1:-1};
-    this.selected=index;this.plaqueIndex=0;this.helpX=-432;this.plaqueX=[640,690,740];this.lastTick=performance.now();
+    this.selected=index;this.plaqueIndex=0;this.helpX=-432;this.plaqueX=[640,690,740,790];this.lastTick=performance.now();
     this.announce(labels[index]);this.renderOptions();this.updateButtons();
   }
   key(key,repeat=false){
@@ -311,6 +312,10 @@ export class StartupView {
     for(let i=0;i<this.plaqueCount();i++){
       const x=this.plaqueX?.[i]??450,y=100+50*i;
       if(this.selected===3){
+        if(i===quitPlaqueIndex){
+          this.asset(i===this.plaqueIndex?'menusub3':'menusub32',0,x,y);
+          continue;
+        }
         const key=i===this.plaqueIndex?'menusub2':'menusub22';
         const image=this.helpPlaques?.[key]?.[i];
         if(image)drawImageRegion(c,image,x,y);
@@ -320,7 +325,9 @@ export class StartupView {
       this.asset('menusub'+this.selected+(i===this.plaqueIndex?'':'2'),frame,x,y);
     }
     const helpFrame=this.selected===2?this.extraCategories[this.plaqueIndex].frame:this.plaqueIndex;
-    const hint=this.selected===3?this.helpHint:this.assetImage('menuhlp'+this.selected+helpFrame,0);
+    const hint=this.selected===3
+      ?(this.plaqueIndex===quitPlaqueIndex?this.assetImage('menuhlp30',0):this.helpHint)
+      :this.assetImage('menuhlp'+this.selected+helpFrame,0);
     if(hint)drawImageRegion(c,hint,this.helpX??0,400);
     if(this.submenu==='help')this.helpView.drawBoard(c,this.panelX);
     if(this.panelType==='read'&&this.panelX>-432){
@@ -343,7 +350,7 @@ export class StartupView {
   }
   plaqueCount(){
     if(this.selected===2)return this.extraCategories.length;
-    if(this.selected===3)return helpSections.length;
+    if(this.selected===3)return helpSections.length+1;
     return 1;
   }
   galleryTop(index){return index<18?Math.max(0,Math.min(11,index-3)):Math.max(18,Math.min(23,index-3));}
@@ -376,10 +383,11 @@ export class StartupView {
       button.setAttribute('aria-current',String(index===this.subIndex));Object.assign(button.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
       button.onclick=handler;holder.append(button);return button;};
     const help=this.selected===3;
-    const captions=this.selected===2?this.extraCategories.map(({label})=>label):help?helpSections:[labels[this.selected]];
+    const captions=this.selected===2?this.extraCategories.map(({label})=>label):help?[...helpSections,'离开']:[labels[this.selected]];
     for(let i=0;i<this.plaqueCount();i++){
+      const helpTab=help&&i<quitPlaqueIndex;
       const button=add(450,100+50*i,184,51,i,()=>{
-        if(this.submenu==='help'&&help){
+        if(this.submenu==='help'&&helpTab){
           if(this.plaqueIndex!==i){this.cue('move');this.showHelpPage(i);}
           return;
         }
@@ -388,7 +396,7 @@ export class StartupView {
         this.plaqueIndex=i;this.confirm();
       });
       button.setAttribute('aria-current',String(i===this.plaqueIndex));
-      button.setAttribute('aria-label','确认'+captions[i]);button.className=help?'startup-plaque startup-help-plaque':'startup-plaque';button.dataset.row=String(i);
+      button.setAttribute('aria-label','确认'+captions[i]);button.className=helpTab?'startup-plaque startup-help-plaque':'startup-plaque';button.dataset.row=String(i);
     }
     if(this.submenu==='read'){
       const entries=this.saveEntries();
@@ -429,6 +437,11 @@ export class StartupView {
     if(!this.submenu){
       if(this.selected===1){this.cue('confirm');await this.run(this.onNew);return;}
       if(this.selected===3){
+        if(this.plaqueIndex===quitPlaqueIndex){
+          this.cue('confirm');
+          if(this.onQuit)await this.run(this.onQuit);
+          return;
+        }
         const epoch=this.sequence.epoch;
         if(!this.helpView.resources)await this.run(async()=>{
           const [resources]=await Promise.all([this.loadHelpResources(),this.helpView.prepareText()]);

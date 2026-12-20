@@ -95,6 +95,15 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
     }
     actions.status(windowed?'已切换为窗口化运行。':'已切换为全屏模式运行。');
   }
+  async function quitGame(){
+    if(globalThis.seventhSealDesktop?.quitGame){
+      await globalThis.seventhSealDesktop.quitGame();
+      return;
+    }
+    if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});
+    window.close();
+    actions.status('可关闭当前浏览器标签页退出游戏。');
+  }
   function wire(){
     $('partyMenuOpen').onclick=()=>actions.openPartyMenu();
     $('menuActor').onchange=()=>{$('menuShortcutEditor').hidden=true;actions.refreshPartyMenu();};$('menuSlot').onchange=actions.refreshPartyMenu;$('menuItem').onchange=()=>actions.selectMenuItem($('menuItem').value,{showInfo:true});
@@ -219,5 +228,5 @@ export function createInputController({state, actions, $, canvas, focusTarget=ca
     pointerTarget.addEventListener('wheel',event=>{event.preventDefault();if(!state.engine?.paused&&state.scenes.phase==='map')state.view.zoom=Math.min(3,Math.max(.15,state.view.zoom*(event.deltaY<0?1.1:1/1.1)));},{...options,passive:false});
   }
   function disposeInput(){listeners.abort();fullscreen.dispose();state.questGuideView?.dispose();state.minimapView?.dispose();setFastForward(false);state.keys.clear();}
-  return {wire,wireStartupInput,setHdPreference,setQuestGuidePreference,setWindowedModePreference,disposeInput,saveKey,isGameFastForwarding,releaseGameInput};
+  return {wire,wireStartupInput,setHdPreference,setQuestGuidePreference,setWindowedModePreference,quitGame,disposeInput,saveKey,isGameFastForwarding,releaseGameInput};
 }
