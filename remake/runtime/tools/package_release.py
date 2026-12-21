@@ -1,10 +1,11 @@
-"""用现有运行数据、原版素材和高清素材组装 macOS arm64 试玩包。"""
+"""用现有运行数据、原版素材和高清素材组装 macOS arm64 / Windows x64 试玩包。"""
 
 import argparse
 import hashlib
 from html import escape
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import platform
 import plistlib
@@ -45,6 +46,8 @@ RUNTIME_FILES = ('serve.py', 'native_save.py', 'tools/source/__init__.py',
 CATALOGS = ('assets/image_catalog.json', 'assets/startup_image_catalog.json', 'assets/battle_index.json')
 ICON_FILE = 'SeventhSealInstaller.icns'
 WIN_ICON_FILE = 'SeventhSeal.ico'
+DEFAULT_ICON = WEB / 'desktop-icon.png'
+DEFAULT_VOLUME_SIZE = '1800m'
 RELEASE_DOCS = ('版权说明.txt', '变更日志.txt')
 INSTALLER = PROJECT / '第七封印简体中文版.exe'
 INSTALLER_ICON_OFFSET = 39_088
@@ -52,11 +55,39 @@ INSTALLER_ICON_BYTES = 118_570
 INSTALLER_ICON_SHA256 = 'a8425e7196f2185a9af7fd131988c02a522e8cd937f77369a2187aedd078d29d'
 
 
-def verify_inputs():
-    if (platform.system(), platform.machine()) != ('Darwin', 'arm64'):
-        raise ValueError('请在 Apple Silicon Mac 上运行打包脚本。')
-    if sys.version_info[:2] != (3, 12):
-        raise ValueError('请使用装有 Pillow 的 arm64 Python 3.12 环境。')
+def find_command(*names, extra_paths=()):
+    for name in names:
+        found = shutil.which(name)
+        if found:
+            return found
+    for candidate in extra_paths:
+        path = Path(candidate)
+        if path.is_file():
+            return str(path)
+    return None
+
+
+def find_7z():
+    extra = ()
+    if sys.platform == 'win32':
+        extra = (r'C:\Program Files\7-Zip\7z.exe', r'C:\Program Files (x86)\7-Zip\7z.exe')
+    tool = find_command('7zz', '7z', extra_paths=extra)
+    if not tool:
+        raise ValueError('未找到 7z / 7zz 压缩工具，请先安装 7-Zip（macOS 可用 brew install 7zip）。')
+    return tool
+
+
+def verify_inputs(target='mac'):
+    if target == 'mac':
+        if (platform.system(), platform.machine()) != ('Darwin', 'arm64'):
+            raise ValueError('打包 macOS 版本请在 Apple Silicon Mac 上运行。')
+        if sys.version_info[:2] != (3, 12):
+            raise ValueError('打包 macOS 版本请使用装有 Pillow 的 arm64 Python 3.12 环境。')
+    else:
+        if sys.version_info < (3, 11):
+            raise ValueError('打包 Windows 版本需要 Python 3.11 及以上环境（并安装 Pillow）。')
+        if not find_command('node') or not find_command('npm'):
+            raise ValueError('打包 Windows 版本需要安装 Node.js（含 npm），用于写入 exe 图标和版本信息。')
     for name in RELEASE_DOCS:
         if not (PROJECT / name).is_file():
             raise ValueError(f'缺少发布文档 {name}。')
@@ -64,7 +95,7 @@ def verify_inputs():
                  'data/opening_seed.json', 'vendor/phaser/phaser-3.90.0.min.js',
                  'assets/hd/manifest.json', 'assets/hd/animations/manifest.json', *CATALOGS):
         if not (WEB / name).is_file():
-            raise ValueError(f'缺少运行文件 {name}，请先按 README 导出素材。')
+            raise ValueError(f'缺少运行文件 {name}，请先按 README 导出素材或从试玩包拷贝运行素材。')
 
     for name in CATALOGS:
         pages = json.loads((WEB / name).read_bytes())['pages']
@@ -166,7 +197,7 @@ def copy_game(target, metadata, *, custom_titlebar=True):
         omitted = {'.DS_Store', '__pycache__', '.cache', 'saves'}
         path = Path(directory)
         if path == WEB:
-            omitted.update(('tests', 'phaser-preview.html'))
+            omitted.update(('tests', 'phaser-preview.html', 'desktop-icon.png'))
         if path == WEB / 'assets/fonts':
             omitted.update({'menu', 'dialogue', 'prologue'})
         if path == WEB / 'assets':
@@ -203,6 +234,20 @@ def read_installer_icon(installer):
         return image.convert('RGBA')
 
 
+def load_app_icon(icon_path=None, installer=None):
+    if icon_path is not None:
+        if not icon_path.is_file():
+            raise ValueError(f'找不到指定的应用图标：{icon_path}')
+        with Image.open(icon_path) as image:
+            return image.convert('RGBA')
+    if DEFAULT_ICON.is_file():
+        with Image.open(DEFAULT_ICON) as image:
+            return image.convert('RGBA')
+    if installer is not None and installer.is_file():
+        return read_installer_icon(installer)
+    raise ValueError(f'缺少应用图标：请将 desktop-icon.png 放在 {DEFAULT_ICON}，或通过 --icon 指定图标文件。')
+
+
 def build_app_icon(resources, source):
     sizes = (32, 64, 128, 256, 512, 1024)
     images = {side: source.resize((side, side), Image.Resampling.LANCZOS) for side in sizes}
@@ -216,9 +261,9 @@ def build_win_icon(resources, source):
                 sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
 
-def build_win(output_dir, installer):
-    verify_inputs()
-    icon = read_installer_icon(installer)
+def build_win(output_dir, icon_path=None, installer=None):
+    verify_inputs('win')
+    icon = load_app_icon(icon_path, installer)
     archive = electron_archive('win')
     output_dir.mkdir(parents=True, exist_ok=True)
     result = output_dir / APP_NAME
@@ -252,10 +297,12 @@ def build_win(output_dir, installer):
         build_win_icon(resources, icon)
         patch_script = RUNTIME / 'tools/patch_win_exe.mjs'
         resedit_entry = RUNTIME / '.cache/release_tools/node_modules/resedit/dist/index.js'
+        npm_cmd = find_command('npm')
+        node_cmd = find_command('node')
         if not resedit_entry.is_file():
-            subprocess.run(['npm', 'install', '--no-fund', '--no-audit', '--prefix',
+            subprocess.run([npm_cmd, 'install', '--no-fund', '--no-audit', '--prefix',
                             str(RUNTIME / '.cache/release_tools'), 'resedit'], check=True)
-        subprocess.run(['node', str(patch_script), str(bundle / f'{APP_NAME}.exe'),
+        subprocess.run([node_cmd, str(patch_script), str(bundle / f'{APP_NAME}.exe'),
                         str(resources / WIN_ICON_FILE), APP_NAME, metadata['version']], check=True)
         licenses = resources / 'licenses'
         licenses.mkdir()
@@ -277,11 +324,12 @@ def build_win(output_dir, installer):
             raise
 
     print(f'打包完成：{result}')
+    return result
 
 
-def build(output_dir, installer):
-    verify_inputs()
-    icon = read_installer_icon(installer)
+def build(output_dir, icon_path=None, installer=None):
+    verify_inputs('mac')
+    icon = load_app_icon(icon_path, installer)
     archive = electron_archive()
     output_dir.mkdir(parents=True, exist_ok=True)
     result = output_dir / f'{APP_NAME}.app'
@@ -344,20 +392,105 @@ def build(output_dir, installer):
             raise
 
     print(f'打包完成：{result}')
+    return result
+
+
+def resolve_release_version(explicit_version=None):
+    if explicit_version:
+        version = explicit_version.strip().lstrip('vV')
+        if not version:
+            raise ValueError('版本号不能为空。')
+        return version
+    metadata = json.loads((LAUNCHER / 'package.json').read_bytes())
+    return metadata['version']
+
+
+def remove_existing_archives(archive_path):
+    archive_path.unlink(missing_ok=True)
+    for part in archive_path.parent.glob(f'{archive_path.name}.*'):
+        if re.fullmatch(r'\d{3}', part.suffix.lstrip('.')):
+            part.unlink()
+
+
+def create_7z_archive(source_name, archive_path, *, cwd, volume_size=DEFAULT_VOLUME_SIZE, store_only=False):
+    tool = find_7z()
+    remove_existing_archives(archive_path)
+    command = [tool, 'a', '-t7z']
+    if store_only:
+        command.append('-mx=0')
+    normalized_size = (volume_size or '').strip()
+    if normalized_size and normalized_size.lower() not in ('0', 'none', 'off', 'false'):
+        command.append(f'-v{normalized_size}')
+    command.extend([str(archive_path), source_name])
+    print(f'生成 7z 压缩包：{archive_path.name} …', flush=True)
+    subprocess.run(command, cwd=cwd, check=True)
+    parts = sorted(p for p in archive_path.parent.glob(f'{archive_path.name}.*')
+                   if re.fullmatch(r'\d{3}', p.suffix.lstrip('.')))
+    outputs = parts if parts else [archive_path]
+    for path in outputs:
+        print(f'归档完成：{path}')
+    return outputs
+
+
+def archive_mac(app_bundle, version, volume_size=DEFAULT_VOLUME_SIZE):
+    output_dir = app_bundle.parent
+    dmg_path = output_dir / f'SeventhSeal-v{version}-macos-arm64.dmg'
+    dmg_path.unlink(missing_ok=True)
+    print(f'生成 DMG 镜像：{dmg_path.name} …', flush=True)
+    with tempfile.TemporaryDirectory(prefix='.seventh-seal-dmg-', dir=output_dir) as work:
+        staging = Path(work)
+        staged_app = staging / app_bundle.name
+        app_bundle.rename(staged_app)
+        try:
+            os.symlink('/Applications', staging / 'Applications')
+            subprocess.run(['hdiutil', 'create', '-volname', APP_NAME, '-srcfolder', str(staging),
+                            '-ov', '-format', 'UDZO', str(dmg_path)], check=True)
+        finally:
+            if staged_app.exists() and not app_bundle.exists():
+                staged_app.rename(app_bundle)
+    print(f'DMG 完成：{dmg_path}')
+    archive_path = output_dir / f'{dmg_path.name}.7z'
+    return create_7z_archive(dmg_path.name, archive_path, cwd=output_dir,
+                             volume_size=volume_size, store_only=True)
+
+
+def archive_win(bundle_dir, version, volume_size=DEFAULT_VOLUME_SIZE):
+    output_dir = bundle_dir.parent
+    archive_path = output_dir / f'SeventhSeal-v{version}-win64.7z'
+    return create_7z_archive(bundle_dir.name, archive_path, cwd=output_dir,
+                             volume_size=volume_size, store_only=False)
 
 
 def main():
+    default_target = 'win' if sys.platform == 'win32' else 'mac'
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--target', choices=('mac', 'win'), default='mac', help='打包目标平台，默认 mac')
+    parser.add_argument('--target', choices=('mac', 'win'), default=default_target,
+                        help=f'打包目标平台，当前系统默认 {default_target}')
     parser.add_argument('--output-dir', type=Path, help='输出目录，默认 dist/mac 或 dist/win')
-    parser.add_argument('--installer', type=Path, default=INSTALLER, help='简体版安装程序的路径')
+    parser.add_argument('--icon', type=Path, help='应用图标文件路径（默认读取 remake/runtime/web/desktop-icon.png）')
+    parser.add_argument('--installer', type=Path, default=INSTALLER,
+                        help='仅在缺少 desktop-icon.png 时兜底提取图标用的原版安装程序路径')
+    parser.add_argument('--archive', action='store_true',
+                        help='打包后继续生成发布归档（mac 生成 .dmg 与 .dmg.7z 分卷，win 生成 .7z 分卷）')
+    parser.add_argument('--version', help='归档文件名使用的版本号，例如 1.1.0（默认读取 launcher/package.json）')
+    parser.add_argument('--volume-size', default=DEFAULT_VOLUME_SIZE,
+                        help=f'7z 分卷大小，默认 {DEFAULT_VOLUME_SIZE}；传 0 或 none 表示不分卷')
+    parser.add_argument('--no-split', action='store_true',
+                        help='归档时直接打成单个 .7z 文件，不分卷')
     args = parser.parse_args()
-    output_dir = args.output_dir or (PROJECT / 'dist' / args.target)
+    output_dir = (args.output_dir or (PROJECT / 'dist' / args.target)).resolve()
+    icon_path = args.icon.resolve() if args.icon else None
+    installer_path = args.installer.resolve() if args.installer else None
+    volume_size = None if args.no_split else args.volume_size
     try:
         if args.target == 'win':
-            build_win(output_dir.resolve(), args.installer.resolve())
+            result = build_win(output_dir, icon_path, installer_path)
+            if args.archive:
+                archive_win(result, resolve_release_version(args.version), volume_size)
         else:
-            build(output_dir.resolve(), args.installer.resolve())
+            result = build(output_dir, icon_path, installer_path)
+            if args.archive:
+                archive_mac(result, resolve_release_version(args.version), volume_size)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         parser.exit(1, f'打包失败：{error}\n')
 

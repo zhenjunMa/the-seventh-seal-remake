@@ -30,7 +30,11 @@ def local_image(key):
     return path
 
 
-def tile_paths(row):
+RELEASED_HD_FILE = re.compile(r'^dedup/[a-f0-9]{64}\.webp$')
+RELEASED_ANIMATION_PAGE = re.compile(r'^[a-f0-9]{64}\.webp$')
+
+
+def tile_paths(row, ext='png'):
     tiles = row['tiles']
     digest, size = tiles['sourceSha256'], tiles['size']
     if not re.fullmatch(r'[a-f0-9]{64}', digest) or size != 1024 // row['scale']:
@@ -38,7 +42,60 @@ def tile_paths(row):
     folder = Path('map_tiles') / f'{digest}-{size}'
     for y in range(0, row['height'], size):
         for x in range(0, row['width'], size):
-            yield folder / f'{x}-{y}.png'
+            yield folder / f'{x}-{y}.{ext}'
+
+
+def is_released_hd(static, animations):
+    static_flags = []
+    for row in static['images'].values():
+        if 'tiles' in row:
+            static_flags.append(row['tiles'].get('ext') == 'webp')
+        else:
+            file_ref = row.get('file')
+            static_flags.append(isinstance(file_ref, str) and bool(RELEASED_HD_FILE.fullmatch(file_ref)))
+    anim_pages = list(animations.get('pages', ()))
+    anim_flags = [bool(RELEASED_ANIMATION_PAGE.fullmatch(name)) for name in anim_pages]
+    all_flags = static_flags + anim_flags
+    if all(all_flags):
+        return True
+    if any(all_flags):
+        raise ValueError('高清素材清单混用了原生 PNG 和发布态 WebP，无法安全打包，请保持同一套素材来源。')
+    return False
+
+
+def copy_released_hd_assets(source, target, static, animations):
+    files = set()
+    for key, row in static['images'].items():
+        if 'tiles' in row:
+            for tile in tile_paths(row, ext='webp'):
+                files.add(tile)
+        else:
+            file_ref = row.get('file')
+            if not isinstance(file_ref, str) or not RELEASED_HD_FILE.fullmatch(file_ref):
+                raise ValueError(f'发布态高清素材路径无效：{key} -> {file_ref}')
+            files.add(Path(file_ref))
+
+    pages = animations.get('pages', {})
+    for page_name in pages:
+        if not RELEASED_ANIMATION_PAGE.fullmatch(page_name):
+            raise ValueError(f'发布态高清动画页无效：{page_name}')
+        files.add(Path('animations') / page_name)
+    for key, row in animations['images'].items():
+        for frame in row['frames'].values():
+            for tile in frame:
+                if tile[4] not in pages:
+                    raise ValueError(f'发布态高清动画引用了未登记纹理页：{key} -> {tile[4]}')
+
+    missing = [rel for rel in sorted(files) if not (source / rel).is_file()]
+    if missing:
+        raise ValueError(f'发布态高清素材缺失 {len(missing)} 份文件，例如：{missing[0].as_posix()}')
+
+    print(f'高清素材 WebP：检测到已编码发布素材，直接复用 {len(files)} 份文件。', flush=True)
+    for rel in sorted(files):
+        publish_image(source / rel, target / rel)
+    static.pop('fonts', None)
+    write_json(target / 'manifest.json', static, compact=True)
+    write_json(target / 'animations/manifest.json', animations, compact=True)
 
 
 def animation_jobs(data, skip):
@@ -129,6 +186,9 @@ def build_hd_assets(source, target, cache):
     animations = read_manifest(source / 'animations/manifest.json')
     if not static['images'] or not animations['images'] or animations.get('scale') != 2:
         raise ValueError('高清素材清单不完整，请先按 README 安装静态和动画高清素材。')
+    if is_released_hd(static, animations):
+        copy_released_hd_assets(source, target, static, animations)
+        return
     excluded = {row['path'] for row in inventory(['--plan'])['assets']
                 if row['group'].startswith('effect-') and not row['group'].startswith('effect-status-')}
 
@@ -173,13 +233,23 @@ def build_hd_assets(source, target, cache):
 
 
 def build_original_packs(source, target, catalogs, cache):
-    """Encode original PNG texture packs to lossless WebP and rewrite catalog metadata."""
+    """Encode original PNG texture packs to lossless WebP, or reuse existing WebP packs."""
     loaded = {name: json.loads((source / name).read_bytes()) for name in catalogs}
     requests = {}
     for data in loaded.values():
         for page in data['pages']:
             if page:
                 requests[Path(page['path'].removeprefix('/assets/'))] = ()
+    if requests and all(rel.suffix.lower() == '.webp' for rel in requests):
+        missing = [rel for rel in sorted(requests) if not (source / rel).is_file()]
+        if missing:
+            raise ValueError(f'发布态原版图集缺失 {len(missing)} 份文件，例如：{missing[0].as_posix()}')
+        print(f'原版图集无损 WebP：检测到已编码发布图集，直接复用 {len(requests)} 份文件。', flush=True)
+        for rel in sorted(requests):
+            publish_image(source / rel, target / rel)
+        for name, data in loaded.items():
+            write_json(target / name, data, compact=True)
+        return
     files = encode_files(source, requests, cache, label='原版图集无损 WebP', force_lossless=True)
     published = {}
     for rel, (cached, digest) in files.items():
