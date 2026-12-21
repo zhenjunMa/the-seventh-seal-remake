@@ -174,3 +174,55 @@ test('TextureCache prunes oldest managed atlas textures above atlasBudgetBytes w
   assert.equal(removed.length,1);
   cache.destroy();
 });
+
+test('BattleSurface.prepareBitmap slices large textures across frames via texSubImage2D and promotes on urgent access',async()=>{
+  const slices=[],deleted=[],added=[];
+  const origDoc=globalThis.document;
+  globalThis.document={createElement(){
+    const c={width:0,height:0,getContext(){return {globalCompositeOperation:'',drawImage(){}};}};
+    return c;
+  }};
+  const gl={
+    LINEAR:9729,NEAREST:9728,CLAMP_TO_EDGE:33071,RGBA:6408,UNSIGNED_BYTE:5121,
+    TEXTURE0:33984,TEXTURE_2D:3553,TEXTURE_BINDING_2D:32873,
+    UNPACK_PREMULTIPLY_ALPHA_WEBGL:37441,UNPACK_FLIP_Y_WEBGL:37440,MAX_TEXTURE_SIZE:3379,
+    isContextLost:()=>false,
+    getParameter:p=>p===3379?4096:null,
+    activeTexture(){},bindTexture(){},pixelStorei(){},
+    texSubImage2D(_t,_l,_x,y,_f,_ty,canvas){slices.push({y,w:canvas.width,h:canvas.height});},
+  };
+  const renderer={
+    gl,
+    createTexture2D(_m,_min,_mag,_ws,_wt,_f,_p,w,h){return {webGLTexture:{},width:w,height:h,pixels:null};},
+    deleteTexture(tex){deleted.push(tex);},
+  };
+  const scene={game:{renderer},textures:{
+    addGLTexture(key,glTex){added.push({key,glTex});return {key,source:[{width:glTex.width,height:glTex.height,glTexture:glTex}],frames:{},setFilter(){},has:()=>false,add:()=>{},remove:()=>{}};},
+    remove(){},
+  }};
+  const surface=new BattleSurface(scene),clock=new ActionClock();
+  try{
+    const big={width:2048,height:1024};
+    const pending=surface.prepareBitmap(big,{clock,sliceHeight:256});
+    await Promise.resolve();
+    assert.equal(slices.length,1);
+    assert.equal(surface.textures.sources.has(big),false);
+    clock.advance(16);await Promise.resolve();await Promise.resolve();
+    assert.equal(slices.length,2);
+    // Urgent draw mid-staging finishes remaining rows immediately and promotes.
+    surface.textures.texture(big);
+    assert.equal(surface.textures.sources.has(big),true);
+    assert.equal(added.length,1);
+    assert.equal(slices.at(-1).y,512);
+    assert.equal(slices.at(-1).h,512);
+    clock.advance(16);await pending;
+    // Eviction while staging frees the staging WebGLTexture.
+    const big2={width:2048,height:1024};
+    surface.textures.uploadSlice(big2,{sliceHeight:256});
+    assert.equal(surface.textures.staging.has(big2),true);
+    surface.textures.abortStaging(big2);
+    assert.equal(deleted.length,1);
+  }finally{
+    surface.destroy();clock.destroy();globalThis.document=origDoc;
+  }
+});

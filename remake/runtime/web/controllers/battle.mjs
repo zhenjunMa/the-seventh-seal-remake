@@ -91,10 +91,61 @@ export function createBattleController({host, sessions = createBattleSessions()}
       return {snapshot:current().battle?.presentationSnapshot()??snapshot,now};
     }catch(error){failBattleFrame(error);}
   }
+  let lastLifecycleJson=null,lastRenderAt=0,lastPerfLogAt=0,gpuRendererLogged=false,frameUploadMs=0,frameUploadCount=0,frameUploadUrgent=false;
+  function detectGpuRenderer(){
+    const gl=host.engine?.game?.renderer?.gl;
+    if(!gl)return 'no-webgl';
+    try{
+      const ext=gl.getExtension('WEBGL_debug_renderer_info');
+      return ext?String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)):String(gl.getParameter(gl.RENDERER));
+    }catch{return 'unknown';}
+  }
+  function attachPerfSampler(){
+    const surface=host.engine?.battle?.surface;
+    if(!surface||surface.onUploadSample)return;
+    surface.onUploadSample=sample=>{
+      frameUploadMs+=sample.elapsed;frameUploadCount++;
+      if(sample.urgent)frameUploadUrgent=true;
+    };
+  }
   function renderBattleFrame(frame){
     if(!frame)return;
     try{
-      current().battleView?.draw(frame.snapshot,frame.now);drawBattleInterface(frame.now);
+      attachPerfSampler();
+      const started=performance.now(),gapMs=lastRenderAt?started-lastRenderAt:0;
+      lastRenderAt=started;
+      const surface=host.engine?.battle?.surface;
+      const removedBefore=surface?.textures?.stats?.removed??0;
+      current().battleView?.draw(frame.snapshot,frame.now);
+      const afterView=performance.now();
+      drawBattleInterface(frame.now);
+      const finished=performance.now();
+      const renderMs=finished-started,uploadMs=frameUploadMs,uploadCount=frameUploadCount,uploadUrgent=frameUploadUrgent;
+      frameUploadMs=0;frameUploadCount=0;frameUploadUrgent=false;
+      if((gapMs>28&&gapMs<2000)||renderMs>12||uploadMs>6){
+        if(finished-lastPerfLogAt>=250){
+          lastPerfLogAt=finished;
+          if(!gpuRendererLogged){gpuRendererLogged=true;console.info('[BattlePerf] GPU:',detectGpuRenderer());}
+          const tex=surface?.textures?.snapshot?.();
+          const res=battleResources.snapshot();
+          console.warn('[BattlePerf]',{
+            stage:current().battleMenu?.stage??'none',
+            gap_ms:+gapMs.toFixed(1),
+            render_ms:+renderMs.toFixed(1),
+            view_ms:+(afterView-started).toFixed(1),
+            hud_end_ms:+(finished-afterView).toFixed(1),
+            upload_ms:+uploadMs.toFixed(1),
+            upload_slices:uploadCount,
+            upload_urgent:uploadUrgent,
+            evicted_tex:(surface?.textures?.stats?.removed??0)-removedBefore,
+            vram_mb:tex?+(tex.bytes/1048576).toFixed(0):0,
+            decoded_mb:+(res.decoded_bytes/1048576).toFixed(0),
+            page_decodes:res.page_decodes,
+            decode_ms:+res.decode_ms.toFixed(0),
+            verify_ms:+res.verify_ms.toFixed(0),
+          });
+        }
+      }
     }catch(error){failBattleFrame(error);}
   }
   function failBattleFrame(error){
@@ -110,7 +161,8 @@ export function createBattleController({host, sessions = createBattleSessions()}
     }
   }
   function drawBattleInterface(now){if(current().battleMenu){current().battleMenu.draw(now,current().battleView?.actorPositions());current().battleMenu.paintTo(host.engine?.battle.surface.canvas);
-    $('battleCommands').dataset.lifecycle=JSON.stringify(current().battleView?.lifecycleSnapshot());
+    const lifecycleJson=JSON.stringify(current().battleView?.lifecycleSnapshot());
+    if(lifecycleJson!==lastLifecycleJson){lastLifecycleJson=lifecycleJson;$('battleCommands').dataset.lifecycle=lifecycleJson;}
   }host.engine?.battle.surface.endFrame();}
   function pruneViews(activeView){
     const frame=current(),held=new Set([activeView,frame.battleView,

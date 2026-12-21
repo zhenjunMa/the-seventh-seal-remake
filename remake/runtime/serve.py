@@ -383,7 +383,13 @@ class RuntimeHandler(SimpleHTTPRequestHandler):
     def list_directory(self, path):
         self.send_error(404, 'Directory listing disabled')
     def end_headers(self):
-        self.send_header('Cache-Control', 'no-cache')
+        req_path = urlsplit(self.path).path
+        if (re.fullmatch(r'/assets/battle_packs/[a-f0-9]{24}\.(?:png|webp)', req_path)
+                or re.fullmatch(r'/assets/hd/(?:animations|dedup)/[a-f0-9]{64}\.(?:png|webp)', req_path)
+                or re.fullmatch(r'/assets/battle_definitions/[a-f0-9]{64}\.json', req_path)):
+            self.send_header('Cache-Control', 'public, max-age=31536000, immutable')
+        else:
+            self.send_header('Cache-Control', 'no-cache')
         self.send_header('X-Content-Type-Options', 'nosniff')
         super().end_headers()
 

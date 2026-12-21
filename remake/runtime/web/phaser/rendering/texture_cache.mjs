@@ -42,14 +42,16 @@ export class TextureCache {
     this.byTexture=new WeakMap();this.pins=new Map();this.warmRetainer=null;this.atlasBudgetOverride=null;
     const gl=scene.game?.renderer?.gl;this.maxSize=Math.min(4096,gl?gl.getParameter(gl.MAX_TEXTURE_SIZE):2048);
     this.cuts=new WeakMap();this.cutOwners=new WeakMap();
+    this.staging=new Map();this.sliceCanvas=null;this.sliceCtx=null;
     this.unsubscribe=onBitmapEvicted((source,retain)=>{
+      this.abortStaging(source);
       const entry=this.sources.get(source);
       if(!entry||entry.releaseBitmap)return;
       // Phaser 在场景更新结束后才绘制，暂停时还会重用上次的精灵列表。
       if(entry.used===this.frame)entry.releaseBitmap=retain();
       else this.remove(entry);
     });
-    this.stats={created:0,removed:0,frames_created:0,uploads:0,uploaded_bytes:0};
+    this.stats={created:0,removed:0,frames_created:0,uploads:0,uploaded_bytes:0,sliced_uploads:0};
   }
   effectiveAtlasBudget(){
     if(this.atlasBudgetBytes!==null&&this.atlasBudgetBytes!==undefined)return this.atlasBudgetBytes;
@@ -71,9 +73,70 @@ export class TextureCache {
     return false;
   }
   begin(){this.frame++;}
+  abortStaging(source){
+    const stage=this.staging.get(source);
+    if(!stage)return;
+    this.staging.delete(source);
+    this.scene.game?.renderer?.deleteTexture?.(stage.glTexture);
+  }
+  uploadSlice(source,{sliceHeight=256,complete=false}={}){
+    if(!source)throw new Error('Phaser 素材尚未准备');
+    if(this.sources.has(source))return true;
+    const renderer=this.scene.game?.renderer,gl=renderer?.gl;
+    if(!gl||gl.isContextLost?.()||typeof renderer?.createTexture2D!=='function'||typeof this.scene.textures?.addGLTexture!=='function'||
+      typeof document==='undefined'||source.gpuRasterRevision!==undefined||
+      source.width>this.maxSize||source.height>this.maxSize||
+      (!this.staging.has(source)&&(source.height<=sliceHeight||source.width*source.height*4<=2*1024*1024))){
+      this.texture(source);
+      return true;
+    }
+    let stage=this.staging.get(source);
+    if(!stage){
+      const filter=(source.gpuPixelScale??1)>1||isHdBitmap(source)?0:1;
+      const glFilter=filter===0?gl.LINEAR:gl.NEAREST;
+      const glTexture=renderer.createTexture2D(0,glFilter,glFilter,gl.CLAMP_TO_EDGE,gl.CLAMP_TO_EDGE,gl.RGBA,null,source.width,source.height,true,false,false);
+      stage={glTexture,filter,y:0,width:source.width,height:source.height,bytes:source.width*source.height*4};
+      this.staging.set(source,stage);
+    }
+    const y=stage.y,h=complete?stage.height-y:Math.min(sliceHeight,stage.height-y);
+    if(h>0){
+      if(!this.sliceCanvas){
+        this.sliceCanvas=document.createElement('canvas');
+        this.sliceCtx=this.sliceCanvas.getContext('2d');
+      }
+      if(this.sliceCanvas.width!==stage.width||this.sliceCanvas.height!==h){
+        this.sliceCanvas.width=stage.width;
+        this.sliceCanvas.height=h;
+      }
+      this.sliceCtx.globalCompositeOperation='copy';
+      this.sliceCtx.drawImage(source,0,y,stage.width,h,0,0,stage.width,h);
+      gl.activeTexture(gl.TEXTURE0);
+      const previousBinding=gl.getParameter(gl.TEXTURE_BINDING_2D);
+      gl.bindTexture(gl.TEXTURE_2D,stage.glTexture.webGLTexture);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,gl.RGBA,gl.UNSIGNED_BYTE,this.sliceCanvas);
+      gl.bindTexture(gl.TEXTURE_2D,previousBinding);
+      stage.y+=h;
+      this.stats.uploaded_bytes+=stage.width*h*4;
+      this.stats.sliced_uploads++;
+    }
+    if(stage.y<stage.height)return false;
+    this.staging.delete(source);
+    stage.glTexture.pixels=source;
+    const key=`seal:${++serial}`;
+    const texture=this.scene.textures.addGLTexture(key,stage.glTexture);
+    if(!texture){renderer.deleteTexture(stage.glTexture);throw new Error(`Phaser 无法建立纹理：${key}`);}
+    texture.setFilter(stage.filter);
+    const entry={key,texture,source,filter:stage.filter,used:this.frame,revision:source.gpuRasterRevision,frames:new Map(),bytes:stage.bytes};
+    this.sources.set(source,entry);this.entries.add(entry);this.byTexture.set(texture,entry);
+    this.stats.created++;this.stats.uploads++;
+    return true;
+  }
   texture(source){
     if(!source)throw new Error('Phaser 素材尚未准备');
     if(source.width>this.maxSize||source.height>this.maxSize)throw new Error('纹理超过分页上限，请通过区域缓存加载');
+    if(this.staging.has(source))this.uploadSlice(source,{complete:true});
     let entry=this.sources.get(source);
     if(entry&&source.gpuRasterRevision!==undefined&&(entry.texture.source[0].width!==source.width||entry.texture.source[0].height!==source.height)){this.remove(entry);entry=null;}
     const filter=(source.gpuPixelScale??1)>1||isHdBitmap(source)?0:1;
@@ -207,5 +270,9 @@ export class TextureCache {
       this.remove(entry);total-=entry.bytes;
     }
   }
-  destroy(){this.pins.clear();this.warmRetainer=null;this.atlasBudgetOverride=null;this.unsubscribe();this.trimTo(0);}
+  destroy(){
+    for(const source of [...this.staging.keys()])this.abortStaging(source);
+    if(this.sliceCanvas){this.sliceCanvas.width=0;this.sliceCanvas.height=0;this.sliceCanvas=null;this.sliceCtx=null;}
+    this.pins.clear();this.warmRetainer=null;this.atlasBudgetOverride=null;this.unsubscribe();this.trimTo(0);
+  }
 }
