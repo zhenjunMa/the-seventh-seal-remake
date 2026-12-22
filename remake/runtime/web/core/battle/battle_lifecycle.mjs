@@ -95,9 +95,13 @@ export class BattleLifecyclePlayback {
       else{channel.mode='blocked';channel.blocked='missing-source-lifecycle-presentation';}
     }
     // Entry sprites before command7 prepare its pose; they must stay hidden
-    // until the appearance renderer starts revealing that pose.
+    // until the appearance renderer starts revealing that pose. Entry sequences
+    // starting with placement/camera commands (e.g. command9) also stay hidden
+    // until their first sprite establishes the entry pose and offscreen offset.
     const awaitingAppearance=event.kind==='entry'&&skill?.timeline.some(step=>step.kind==='command'&&step.command_raw===7);
-    this.channels.set(actor.id,channel);this.alphas.set(actor.id,awaitingAppearance?0:1);return channel;
+    const awaitingEntryPose=event.kind==='entry'&&!awaitingAppearance&&skill?.timeline[0]?.kind==='command';
+    channel.awaiting_entry_pose=awaitingEntryPose;
+    this.channels.set(actor.id,channel);this.alphas.set(actor.id,awaitingAppearance||awaitingEntryPose?0:1);return channel;
   }
   _finish(channel){
     const {event,actor_id}=channel,key=this._key(event);if(this.finished.has(key))return;
@@ -233,6 +237,7 @@ export class BattleLifecyclePlayback {
           }
         }
         channel.pose={action_index:step.action_index,action_frame:step.action_frame,source_frame:step.source_frame};
+        if(channel.awaiting_entry_pose){channel.awaiting_entry_pose=false;this.alphas.set(channel.actor_id,1);}
         if(!motionCompleted)channel.deadline+=step.interval_raw;
         if(channel.cursor>=channel.skill.timeline.length&&channel.nativeBridge?.spriteEnd?.(channel.pose))this._finish(channel);
       }else if(step.command_raw===9){
@@ -296,6 +301,13 @@ export class BattleLifecyclePlayback {
     return this.snapshot();
   }
   alpha(actorId){return this.alphas.get(actorId)??1;}
+  pendingEntry(actorId,event){
+    if(!event||event.kind!=='entry')return false;
+    const key=this._key(event);
+    if(this.finished.has(key)||this.retired.has(key))return false;
+    const channel=this.channels.get(actorId);
+    return !channel||this._key(channel.event)!==key;
+  }
   pose(actorId){const channel=this.channels.get(actorId),pose=channel?.pose??this.held.get(actorId)?.pose,path=channel?.escape??channel?.entry,appearance=channel?.appearance;
     const scan=appearance&&(appearance.mode===5||appearance.mode===6)&&appearance.render_limit!==null
       ?{mode:appearance.mode,min_x:appearance.min_x,render_calls:appearance.render_calls}:null;

@@ -1264,7 +1264,8 @@ export class BattleView {
     queue.sort((a,b)=>a.depth_y-b.depth_y);
     const entries=[];
     for (const {id} of queue) {
-      if(entryPreview&&snapshot?.lifecycle_events?.some(event=>event.actor_id===id&&event.kind==='entry'))continue;
+      const entryEvent=snapshot?.lifecycle_events?.find(event=>event.actor_id===id&&event.kind==='entry');
+      if(entryEvent&&(entryPreview||this.lifecycle?.pendingEntry?.(id,entryEvent)))continue;
       const role = this._role(id), actor = actors.get(id), slot = slots[id];
       const geometry=this._spriteGeometry(role,slot[1]);
       const nativeZ=liveControl?liveControl.actor(id)?.native_z_raw:actor?.native_z_raw;
