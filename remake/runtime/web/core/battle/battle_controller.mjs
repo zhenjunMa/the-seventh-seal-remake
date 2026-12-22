@@ -1235,15 +1235,15 @@ export class BattleController {
               slots: update.expired,
             });
         }
-      // 51A4F0 calls 519FA0 on the next normal idle visit. An active combo
-      // can finish before returning when its last member has no retreat.
+      // 51A4F0 calls 519FA0 on the next idle visit once grounded and outside
+      // hard control flags (0xe0). Low HP, bit8 statuses or recovery still
+      // return displaced actors via id10 instead of stranding them at target.
       if (this.lifecycleEnabled && this.reactionData)
         for (const actor of this.state.actors) {
           if (
             !actor.native_active && actor.state_raw < 4 && actor.native_z_raw === 0 &&
             !actor.immune_raw && !actor.reaction_busy_raw && !actor.reaction_special_gate_raw &&
-            !(actor.status_flags_raw & 0x1e0) && !actor.charge?.recovery &&
-            actor.hp.current > ((actor.raw_by_address?.['0x0524a705'] ?? actor.hp.maximum) >> 2) &&
+            !(actor.status_flags_raw & 0xe0) &&
             (actor.native_x_raw !== actor.native_home_x_raw || actor.native_y_raw !== actor.native_home_y_raw) &&
             this.reactionData.roles[actor.resource_id ?? actor.id]?.skills.some(skill => skill.original_id_raw === 10)
           ) this.completeNativeSource(actor, now);
