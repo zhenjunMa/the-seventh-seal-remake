@@ -221,7 +221,10 @@ export class BattleSurface {
       }
       try{
         const started=performance.now();
-        const done=entry.urgent?(this.textures.texture(source),true):this.textures.uploadSlice(source,{sliceHeight:entry.sliceHeight});
+        // Urgent work changes queue order, never the upload granularity. A
+        // synchronous whole-page upload here reproduces the first-action hitch
+        // the sliced staging path was introduced to remove.
+        const done=this.textures.uploadSlice(source,{sliceHeight:entry.sliceHeight});
         const elapsed=performance.now()-started;
         this.onUploadSample?.({elapsed,urgent:entry.urgent,sliced:!entry.urgent,width:source.width,height:source.height,done});
         if(clock){

@@ -78,7 +78,10 @@ export class PhaserRuntime {
   updateInterface(now,delta){
     if(!this.started||this.paused)return;
     try{
-      this.transitionClock.advance(this.skipDelta?0:this.game.loop.rawDelta*this.gameSpeed);
+      // Battle entry keeps its full real-time second to decode and stage the
+      // incoming frames. Accelerating the cover at 2x halves that budget while
+      // asset loading still runs at real speed, leaving a long last-frame wait.
+      this.transitionClock.advance(this.skipDelta?0:this.game.loop.rawDelta*(this.phase==='battle-loading'?1:this.gameSpeed));
       this.clock.advance(this.skipDelta?0:delta);this.skipDelta=false;
       this.adapters.interface?.(now,delta);
     }catch(error){this.fail(error);}

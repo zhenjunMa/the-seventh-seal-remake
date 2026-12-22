@@ -94,9 +94,9 @@ test('different stages share immutable definitions and compiled lifecycle tables
   metadataPath:'/data/party_battle_view.json',itemMetadataPath:'/data/item_presentation.json',
   lifecycleMetadataPath:'/data/battle_lifecycle.json',stageMetadataPath:`/data/stages/${stage}.json`});
  const first=make('stage01'),second=make('stage02');
- try{
-  const options={actors:[{id:'001'},{id:'enemy-0',resource_id:'012'}],skills:{},inventory:[],staged:true};
-  await Promise.all([first.prepare(options),second.prepare(options)]);
+  try{
+   const options={actors:[{id:'001'},{id:'enemy-0',resource_id:'012'}],skills:{},inventory:[],staged:true};
+   await Promise.all([first.prepare(options),second.prepare(options)]);
   assert.equal(reads.filter(path=>path==='/data/party_battle_view.json').length,1);
   assert.equal(first.definition,second.definition);assert.equal(first.meta,second.meta);
   assert.equal(first.lifecycle.roles,second.lifecycle.roles);
@@ -175,7 +175,33 @@ test('TextureCache prunes oldest managed atlas textures above atlasBudgetBytes w
   cache.destroy();
 });
 
-test('BattleSurface.prepareBitmap slices large textures across frames via texSubImage2D and promotes on urgent access',async()=>{
+test('entry preview pages include opening poses and lifecycle entries without unrelated shared pages',()=>{
+  const bitmap=name=>({name});
+  const packed=(width,height,regions,pages)=>{
+    const pool={clock:0,pages:new Map(pages.map((name,index)=>[index,{bitmap:bitmap(name)}]))};
+    return {packed:true,width,height,regions,pool};
+  };
+  const role={id:'003',idle_sequence:{segments:[{action_index:0,frames:[0]}]},shadow:{sheet:'/shadow.png'}};
+  const view=Object.create(BattleView.prototype);
+  Object.assign(view,{
+    stageMeta:null,roster:[{id:'003',resource_id:'003'}],
+    lifecycleMeta:{roles:[{id:'003',skills:[{chr_skill_index:11,lifecycle_entry:true}]}]},
+    _role:()=>role,
+    assetPlan:{sequence(_role,skill,paths){
+      paths.add(skill.lifecycle_entry?'/entry.png':'/idle.png');
+    }},
+    images:new Map([
+      ['/idle.png',packed(10,10,[[0,0,10,10,0,0,0]],['idle-0'])],
+      ['/entry.png',packed(10,10,[[0,0,10,10,0,0,0]],['entry-0'])],
+      ['/shadow.png',packed(4,4,[[0,0,4,4,0,0,0]],['shadow-0'])],
+      ['/shared.png',packed(10,10,[[0,0,10,10,0,0,0]],['shared-0'])],
+    ]),
+  });
+  const pages=view.entryPreviewPages({lifecycle_events:[{kind:'entry',actor_id:'003',source_skill_index:11}]});
+  assert.deepEqual([...pages].map(page=>page.name).sort(),['entry-0','idle-0','shadow-0']);
+});
+
+test('BattleSurface.prepareBitmap keeps urgent uploads sliced across frames',async()=>{
   const slices=[],deleted=[],added=[];
   const origDoc=globalThis.document;
   globalThis.document={createElement(){
@@ -202,20 +228,30 @@ test('BattleSurface.prepareBitmap slices large textures across frames via texSub
   }};
   const surface=new BattleSurface(scene),clock=new ActionClock();
   try{
-    const big={width:2048,height:1024};
+    const big={width:2048,height:2048};
     const pending=surface.prepareBitmap(big,{clock,sliceHeight:256});
     await Promise.resolve();
     assert.equal(slices.length,1);
     assert.equal(surface.textures.sources.has(big),false);
     clock.advance(16);await Promise.resolve();await Promise.resolve();
     assert.equal(slices.length,2);
-    // Urgent draw mid-staging finishes remaining rows immediately and promotes.
-    surface.textures.texture(big);
+    // Urgent access promotes the queue but cannot finish the remaining rows in
+    // one synchronous texSubImage2D call.
+    const urgent=surface.prepareBitmap(big,{clock,urgent:true});
+    await Promise.resolve();
+    assert.equal(slices.length,4);
+    assert.ok(slices.every(slice=>slice.h===256));
+    assert.equal(surface.textures.sources.has(big),false);
+    assert.equal(added.length,0);
+    clock.advance(16);await Promise.resolve();await Promise.resolve();
+    assert.equal(slices.length,7);
+    assert.equal(surface.textures.sources.has(big),false);
+    clock.advance(16);await Promise.all([pending,urgent]);
+    assert.equal(slices.length,8);
+    assert.equal(slices.at(-1).y,1792);
+    assert.equal(slices.at(-1).h,256);
     assert.equal(surface.textures.sources.has(big),true);
     assert.equal(added.length,1);
-    assert.equal(slices.at(-1).y,512);
-    assert.equal(slices.at(-1).h,512);
-    clock.advance(16);await pending;
     // Eviction while staging frees the staging WebGLTexture.
     const big2={width:2048,height:1024};
     surface.textures.uploadSlice(big2,{sliceHeight:256});

@@ -168,6 +168,19 @@ test('fixed 60Hz battle stepping keeps charging, vertical motion and recovery id
   }
 });
 
+test('battle loading keeps its real-time transition budget at 2x',()=>{
+  const runtime={started:true,paused:false,skipDelta:false,phase:'battle-loading',gameSpeed:2,
+    game:{loop:{rawDelta:16}},transitionClock:new ActionClock(),clock:new ActionClock(),
+    adapters:{interface:()=>{}},fail:error=>{throw error;}};
+  runtime.transitionClock.time=0;runtime.clock.time=0;
+  PhaserRuntime.prototype.updateInterface.call(runtime,1000,16);
+  assert.equal(runtime.transitionClock.time,16);
+  runtime.phase='battle-command';
+  PhaserRuntime.prototype.updateInterface.call(runtime,1016,16);
+  assert.equal(runtime.transitionClock.time,48);
+  runtime.transitionClock.destroy();runtime.clock.destroy();
+});
+
 test('scene pause and resume exclude suspended time while retaining the partial battle tick',()=>{
   const clock=new ActionClock();clock.time=1234.5;
   const {battle}=fixture({origin:1234.5,clock}),scene={clock,skipDelta:false};

@@ -16,9 +16,10 @@ import {BattlePlayback} from './core/battle/battle_playback.mjs';
 import {createDeathParticleSurface} from './death_particles.mjs';
 import {battleViewport,battleActorPositions,battleActorCategory} from './core/battle/battle_layout.mjs';
 import {battleResources,drawBattleImage} from './core/battle/battle_resources.mjs';
+import {imageRegions} from './core/resources/image_regions.mjs';
 import {runtimeContent,requireRegisteredRoles} from './core/content/content_registry.mjs';
 import {validateBattleStatusView,battleStatusAssets,drawBattleStatuses,visibleBattleStatuses} from './battle_status_view.mjs';
-import {validateForestStage,forestStageAssets,forestStageFrameIndices,drawForestStageBackground,battleStageCameraOffset} from './forest_stage.mjs';
+import {validateForestStage,forestStageAssets,forestStageFrameIndices,forestStageFrameSources,drawForestStageBackground,battleStageCameraOffset} from './forest_stage.mjs';
 const clone = value => structuredClone(value);
 const DAMAGE_TEXT_TICK_MS = 20;
 const DAMAGE_TEXT_TICKS = 30;
@@ -675,30 +676,46 @@ export class BattleView {
     const onPageReady=this.onPageReady?bitmap=>{
       if(!isCurrent()||signal?.aborted||streamed.has(bitmap))return;
       streamed.add(bitmap);
-      void this.onPageReady(bitmap,signal,{priority:'entry',maxPerFrame:2,sliceHeight:512}).catch(()=>{});
+      // Keep pages decoded during preparation in the background. The first
+      // draw promotes only the pages it actually needs to the entry tier.
+      void this.onPageReady(bitmap,signal,{priority:'background',maxPerFrame:1}).catch(()=>{});
     }:null;
     this.entryLease=await this._loadAssets(this.assetPlan.assets(this.assetPlan.base),'battle-base',{onProgress,onPageReady,isCurrent,prefetchedResources,concurrency:6});
     previous?.release();this.images=new Map(this.entryLease.images);this.entryImageCount=this.entryLease.images.size;
     if(this.onResourcesPrepared&&!signal?.aborted){
-      void this.onResourcesPrepared(this.entryLease.images,signal,{priority:'entry',maxPerFrame:2,sliceHeight:512}).catch(()=>{});
+      void this.onResourcesPrepared(this.entryLease.images,signal,{priority:'background',maxPerFrame:1}).catch(()=>{});
     }
   }
-  entryPreviewImages(){
-    const images=new Map();
-    if(!this.assetPlan||!this.entryLease?.images)return images;
+  entryPreviewPages(snapshot){
+    const pages=new Set();
+    const add=(path,sx=0,sy=0,sw=Infinity,sh=Infinity)=>{
+      const image=this.images.get('/'+String(path).replace(/^\/+/,''));
+      if(!image)return;
+      if(image.packed)for(const region of imageRegions(image,sx,sy,sw,sh))pages.add(region.bitmap);
+      else pages.add(image);
+    };
+    if(this.stageMeta)for(const source of forestStageFrameSources(this.stageMeta,0))add(source.path,source.sx,source.sy,source.sw,source.sh);
     const paths=new Set();
-    for(const asset of this.assetDescriptors)if(asset.owners?.includes('shared'))paths.add(asset.path);
-    for(const id of new Set(this.assetPlan.actors.values())){
-      const role=this.assetPlan.roles.get(id);
+    for(const actor of this.roster){
+      const role=this._role(actor.id);
       if(!role)continue;
       if(role.shadow)paths.add(role.shadow.sheet);
-      this.assetPlan.sequence(role,{segments:role.idle_sequence?.segments??[role.idle]},paths);
+      // Idle frames begin as soon as the source entry finishes, so they belong
+      // to the opening set even though the first preview only shows the stage.
+      if(this.assetPlan)this.assetPlan.sequence(role,{segments:role.idle_sequence?.segments??[role.idle]},paths);
     }
-    for(const path of paths){
-      const image=this.entryLease.images.get(path)??this.images.get(path);
-      if(image)images.set(path,image);
+    // Living actors are initially hidden behind a lifecycle entry animation.
+    // Promote the frames of that selected source sequence along with the idle
+    // fallback above; otherwise the hitch simply moves to the end of the reveal.
+    if(snapshot&&this.assetPlan)for(const event of snapshot.lifecycle_events??[]){
+      if(event.kind!=='entry')continue;
+      const actor=this.roster.find(row=>row.id===event.actor_id),role=actor&&this._role(actor.id);
+      const lifecycleRole=role&&this.lifecycleMeta?.roles?.find(row=>row.id===role.id);
+      const skill=lifecycleRole?.skills?.find(row=>row.chr_skill_index===event.source_skill_index);
+      if(role&&skill)this.assetPlan.sequence(role,skill,paths);
     }
-    return images;
+    for(const path of paths)add(path);
+    return pages;
   }
 
   async _loadAssets(assets,label,{onProgress=()=>{},onPageReady=null,isCurrent=()=>true,signal,prefetchedResources,concurrency}={}){
@@ -848,14 +865,14 @@ export class BattleView {
       const onPageReady=this.onPageReady?bitmap=>{
         if(signal.aborted||streamed.has(bitmap))return;
         streamed.add(bitmap);
-        void this.onPageReady(bitmap,signal,{priority:'command',maxPerFrame:2}).catch(()=>{});
+        void this.onPageReady(bitmap,signal,{priority:'command',maxPerFrame:2,sliceHeight:512}).catch(()=>{});
       }:null;
       const lease=await this._loadAssets(plan.assets(paths),'battle-lookahead',{signal,concurrency:2,onPageReady});
       if(signal.aborted){lease.release();return;}
       lease.unpin=this.pinResources?.(lease.images);
       prefetch.lease=lease;
       prefetch.resolveDecoded();
-      await this.onResourcesPrepared?.(lease.images,signal,{priority:'command',maxPerFrame:2});
+      await this.onResourcesPrepared?.(lease.images,signal,{priority:'command',maxPerFrame:2,sliceHeight:512});
     }catch(error){
       if(signal.aborted)return;
       if(this.commandPrefetch===prefetch)this.commandPrefetch=null;

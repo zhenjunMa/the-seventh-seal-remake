@@ -78,6 +78,25 @@ export function forestStageFrameIndices(stage,now){
     return animation?animation.frames[(first+Math.floor(now/animation.interval_raw))%animation.frames.length]:first;
   });
 }
+// Resolve the exact source rectangles drawn by the first stage frame. The
+// battle entry can promote only the atlas pages these rectangles touch instead
+// of waiting for every stage animation frame and unrelated shared artwork.
+export function forestStageFrameSources(stage,frames=forestStageFrameIndices(stage,0)){
+  const sources=[];
+  const add=(layer,frame,rect)=>{
+    const asset=layer.frames[frame];
+    if(!asset)return;
+    const [sx,sy,sw,sh]=rect??[0,0,layer.source.width,layer.source.height];
+    sources.push({path:asset.path,sx,sy,sw,sh});
+    if(asset.intrinsic)sources.push({path:asset.intrinsic.path,sx,sy,sw,sh});
+  };
+  const composition=backgroundComposition(stage);
+  add(composition[0].layer,frames[0],composition[0].row.source_rect);
+  const ground=stage.default_composition.ground;
+  add(stage.layers.find(layer=>layer.id===ground.layer_id),ground.frame??0,ground.source_rect);
+  for(let index=1;index<composition.length;index++)add(composition[index].layer,frames[index],composition[index].row.source_rect);
+  return sources;
+}
 export function drawForestStageBackground(ctx,stage,images,now,colorFade=null,cameraX=0,frames=forestStageFrameIndices(stage,now)){
   const composition=backgroundComposition(stage);
   drawForestStageLayer(ctx,stage,images,composition[0].row,frames[0],colorFade);

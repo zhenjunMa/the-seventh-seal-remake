@@ -272,15 +272,19 @@ export function createBattleController({host, sessions = createBattleSessions()}
     const partyIds=value.party.map(role=>role.id);
     const bindingSource=effectiveBattleSkillRoles(host.partySkills,value);
     const slotsByRole=partyIds.map(id=>[id,techniqueSlots(value,bindingSource,id)]);
-    const key=JSON.stringify([hdImagesEnabled(),giantAtlasExpanded,partyIds,slotsByRole,value.technique_combinations??null]);
+    const assetKey=JSON.stringify([hdImagesEnabled(),partyIds,slotsByRole,value.technique_combinations??null]);
+    const key=JSON.stringify([giantAtlasExpanded,assetKey]);
     if(partyWheelWarm?.key===key)return partyWheelWarm.warm;
-    partyWheelWarm?.warm.release();partyWheelWarm=null;
-    const upload=(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{textureBudget:warmTextureBudget(),priority:'party',maxPerFrame:1});
+    // A budget-only change grows the working set; it must not evict the warm
+    // pages already decoded and uploaded for the same party build.
+    const preserve=partyWheelWarm?.assetKey===assetKey;
+    partyWheelWarm?.warm.release({evict:!preserve});partyWheelWarm=null;
+    const upload=(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{textureBudget:warmTextureBudget(),priority:'party',maxPerFrame:3,sliceHeight:512});
     const wheelBudget=giantAtlasExpanded?1024*1024*1024:partyWheelBudget;
     const warm=createEnemyWarm({pool:battleResources,label:'party-wheel',budget:wheelBudget,upload,batchSize:1,reserveHeadroom:fieldEnemyBudget,
       onReady:stats=>actions.log({type:'battle-party-wheel-prefetch-ready',owner:'party-wheel',...stats}),
       onError:error=>actions.log({type:'battle-resource-prefetch-failed',owner:'party-wheel',error:error.message})});
-    partyWheelWarm={key,warm};
+    partyWheelWarm={key,assetKey,warm};
     syncWarmRetainer();
     const input=(async()=>{
       await waitForEntryFrame();
@@ -585,10 +589,11 @@ export function createBattleController({host, sessions = createBattleSessions()}
         signal?.throwIfAborted();if(!isCurrent())throw new Error('剧情战斗入场会话已失效');
         await start(signal);signal?.throwIfAborted();
         if(!isCurrent())throw new Error('剧情战斗入场会话已失效');
-        const previewImages=current().battleView?.entryPreviewImages?.();
-        if(previewImages?.size)await prepareEntryImages(previewImages,signal,{priority:'entry',maxPerFrame:3,sliceHeight:512});
+        const snapshot=current().battle.presentationSnapshot(),now=current().battleView.resourceTime?.()??0;
+        const previewPages=current().battleView?.entryPreviewPages?.(snapshot);
+        if(previewPages?.size)await prepareEntryImages(previewPages,signal,{priority:'entry',maxPerFrame:4,sliceHeight:512});
         signal?.throwIfAborted();if(!isCurrent())throw new Error('剧情战斗入场会话已失效');
-        showBattle();const snapshot=current().battle.presentationSnapshot(),now=current().battleView.resourceTime?.()??0;
+        showBattle();
         current().battleView.draw(snapshot,now,{entryPreview:true});
         current().battleMenu.draw(now,current().battleView.actorPositions());current().battleMenu.paintTo(host.engine?.battle.surface.canvas);
         host.engine?.battle.surface.endFrame();

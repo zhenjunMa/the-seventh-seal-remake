@@ -106,6 +106,6 @@ export function createEnemyWarm({pool,label,budget,upload,batchSize,reserveEntry
     },
     bitmaps(){syncBitmaps();return new Set(bitmapSet);},
     hasBitmap(bitmap){return Boolean(bitmap&&bitmapSet.has(bitmap));},
-    release(){controller.abort();bitmapSet.clear();scope.release({evict:true});},
+    release({evict=true}={}){controller.abort();bitmapSet.clear();scope.release({evict});},
   };
 }
