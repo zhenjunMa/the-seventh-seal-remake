@@ -671,8 +671,34 @@ export class BattleView {
       descriptors:this.assetDescriptors,pairs:this.lifecyclePairs,actors,skills,inventory}):null;
     if(!staged){this.images=await this._prepareImages(this.assetDescriptors,actors,onProgress,isCurrent);return;}
     const previous=this.entryLease;
-    this.entryLease=await this._loadAssets(this.assetPlan.assets(this.assetPlan.base),'battle-base',{onProgress,isCurrent,prefetchedResources});
+    const streamed=new Set(),signal=this.resourceController?.signal;
+    const onPageReady=this.onPageReady?bitmap=>{
+      if(!isCurrent()||signal?.aborted||streamed.has(bitmap))return;
+      streamed.add(bitmap);
+      void this.onPageReady(bitmap,signal,{priority:'entry',maxPerFrame:2,sliceHeight:512}).catch(()=>{});
+    }:null;
+    this.entryLease=await this._loadAssets(this.assetPlan.assets(this.assetPlan.base),'battle-base',{onProgress,onPageReady,isCurrent,prefetchedResources,concurrency:6});
     previous?.release();this.images=new Map(this.entryLease.images);this.entryImageCount=this.entryLease.images.size;
+    if(this.onResourcesPrepared&&!signal?.aborted){
+      void this.onResourcesPrepared(this.entryLease.images,signal,{priority:'entry',maxPerFrame:2,sliceHeight:512}).catch(()=>{});
+    }
+  }
+  entryPreviewImages(){
+    const images=new Map();
+    if(!this.assetPlan||!this.entryLease?.images)return images;
+    const paths=new Set();
+    for(const asset of this.assetDescriptors)if(asset.owners?.includes('shared'))paths.add(asset.path);
+    for(const id of new Set(this.assetPlan.actors.values())){
+      const role=this.assetPlan.roles.get(id);
+      if(!role)continue;
+      if(role.shadow)paths.add(role.shadow.sheet);
+      this.assetPlan.sequence(role,{segments:role.idle_sequence?.segments??[role.idle]},paths);
+    }
+    for(const path of paths){
+      const image=this.entryLease.images.get(path)??this.images.get(path);
+      if(image)images.set(path,image);
+    }
+    return images;
   }
 
   async _loadAssets(assets,label,{onProgress=()=>{},onPageReady=null,isCurrent=()=>true,signal,prefetchedResources,concurrency}={}){
@@ -737,9 +763,9 @@ export class BattleView {
     const signal=this.resourceController?.signal;
     let reusable=(queued?.lease&&!queued.lease.closed)?queued:(focused?.key===key&&focused.lease&&!focused.lease.closed)?focused:null;
     const pending=reusable?null:(queued??(focused?.key===key?focused:null));
-    // Prefetch is already decoding/uploading this command. Wait for that
-    // work instead of starting a duplicate load that competes with playback.
-    if(pending?.ready){await pending.ready;signal?.throwIfAborted();}
+    // Wait only for in-flight decoding (not background sliced GPU upload) so
+    // playback can immediately promote remaining textures to urgent upload.
+    if(pending?.decoded){await pending.decoded;signal?.throwIfAborted();}
     if(!reusable){
       reusable=(queued?.lease&&!queued.lease.closed)?queued:(focused?.key===key&&focused.lease&&!focused.lease.closed)?focused:null;
     }
@@ -805,7 +831,9 @@ export class BattleView {
     }
   }
   startCommandPrefetch(command,key){
-    const prefetch={key,actorId:command.actor_id,controller:new AbortController(),lease:null,ready:null};
+    let resolveDecoded;
+    const decoded=new Promise(resolve=>{resolveDecoded=resolve;});
+    const prefetch={key,actorId:command.actor_id,controller:new AbortController(),lease:null,decoded,resolveDecoded,ready:null};
     prefetch.ready=this.loadCommandPrefetch(command,prefetch);
     return prefetch;
   }
@@ -820,19 +848,22 @@ export class BattleView {
       const onPageReady=this.onPageReady?bitmap=>{
         if(signal.aborted||streamed.has(bitmap))return;
         streamed.add(bitmap);
-        void this.onPageReady(bitmap,signal,{maxPerFrame:1}).catch(()=>{});
+        void this.onPageReady(bitmap,signal,{priority:'command',maxPerFrame:2}).catch(()=>{});
       }:null;
       const lease=await this._loadAssets(plan.assets(paths),'battle-lookahead',{signal,concurrency:2,onPageReady});
       if(signal.aborted){lease.release();return;}
       lease.unpin=this.pinResources?.(lease.images);
       prefetch.lease=lease;
-      await this.onResourcesPrepared?.(lease.images,signal,{maxPerFrame:1});
+      prefetch.resolveDecoded();
+      await this.onResourcesPrepared?.(lease.images,signal,{priority:'command',maxPerFrame:2});
     }catch(error){
       if(signal.aborted)return;
       if(this.commandPrefetch===prefetch)this.commandPrefetch=null;
       // Keep the queued key so frame updates don't retry a failed guess.
       this.cancelCommandPrefetch(prefetch);
       if(error.name!=='AbortError')this.onResourceError?.(error);
+    }finally{
+      prefetch.resolveDecoded();
     }
   }
   resourceSnapshot(){return {staged:Boolean(this.assetPlan),entry_images:this.entryImageCount??this.images.size,scopes:this.resourceScopes.size};}

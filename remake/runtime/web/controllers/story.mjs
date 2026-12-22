@@ -258,12 +258,6 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
               }
             }
           }else if(mapId==='MTEST'&&slot===12){
-            const warmOwner=actions.warmScriptedBattle?.({
-              group:buildSecretTestBossGroup(SECRET_TEST_BOSSES[0]),
-              party:state.world.value.party,
-              signal:playback.signal,
-              prefetch:true,
-            });
             const choices=[...SECRET_TEST_BOSSES,{index:SECRET_TEST_BOSSES.length,text:'离开',exit:true}];
             const idx=await present({
               speaker:'小妖精',text:'要挑战哪一位头目？',style:1,
@@ -271,7 +265,6 @@ export function createStoryController({state, actions, $, canvas, focusTarget=ca
               choices,
             });
             const boss=SECRET_TEST_BOSSES.find(row=>row.index===idx);
-            if(!boss)warmOwner?.release?.();
             if(boss){
               const draft=state.world.snapshot();
               const group=buildSecretTestBossGroup(boss);

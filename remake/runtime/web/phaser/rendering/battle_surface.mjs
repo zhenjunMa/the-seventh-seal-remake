@@ -33,6 +33,25 @@ function imageSources(images){
   return sources;
 }
 
+const UPLOAD_PRIORITIES={urgent:0,entry:1,command:2,party:3,background:4};
+function uploadPriority(priority,urgent){
+  if(urgent)return 0;
+  if(Number.isInteger(priority))return Math.max(0,priority);
+  return UPLOAD_PRIORITIES[priority]??4;
+}
+function tierBudget(entry){
+  if(entry.urgent||entry.priority===0){
+    return {perFrame:Math.max(1,entry.urgentMaxPerFrame),budgetMs:Math.max(1,entry.urgentBudgetMs)};
+  }
+  if(entry.priority===1){
+    return {perFrame:Math.max(2,entry.maxPerFrame),budgetMs:6};
+  }
+  if(entry.priority===2){
+    return {perFrame:Math.max(2,entry.maxPerFrame),budgetMs:4.5};
+  }
+  return {perFrame:Math.max(1,entry.maxPerFrame),budgetMs:3};
+}
+
 // A narrow compatibility boundary for the source-backed battle presentation.
 // Commands become pooled Phaser Sprites, Graphics and Text, rather than a
 // full-frame Canvas upload. Source atlas regions and native clocks stay intact.
@@ -40,6 +59,7 @@ export class BattleSurface {
   constructor(scene){
     this.scene=scene;this.textures=new TextureCache(scene);
     this.pools=objectPools();this.gradients=new Map();this.actors=new Map();
+    this.uploadQueue=new Map();this.uploadSeq=0;this.uploadTask=null;this.uploadClock=null;
     this.canvas={width:640,height:480,getContext:()=>this};this.supportsNativeAppearance=true;this.beginFrame();
   }
   beginFrame({stage=false,actorOwner=null}={}){
@@ -132,68 +152,133 @@ export class BattleSurface {
   setAtlasBudgetOverride(bytes){
     this.textures.setAtlasBudgetOverride(bytes);
   }
-  async prepareBitmap(source,{signal,clock,textureBudget=Infinity,maxPerFrame=1,urgent=false,urgentMaxPerFrame=3,urgentBudgetMs=6,sliceHeight=256}={}){
-    signal?.throwIfAborted();
-    if(!source||source.width>this.textures.maxSize||source.height>this.textures.maxSize||this.textures.sources.has(source))return false;
-    const bytes=source.width*source.height*4;
-    if(Number.isFinite(textureBudget)&&this.textures.snapshot().bytes+bytes>textureBudget)return false;
-    const perFrame=urgent?Math.max(1,urgentMaxPerFrame):Math.max(1,maxPerFrame);
-    const budgetMs=urgent?Math.max(1,urgentBudgetMs):4;
-    let uploaded=false;
-    while(!this.textures.sources.has(source)){
-      if(clock){
-        for(;;){
-          if(this.uploadFrame!==clock.time){this.uploadFrame=clock.time;this.uploadTime=0;this.uploadCount=0;}
-          if((urgent||!clock.paused)&&this.uploadCount<perFrame&&(this.uploadCount===0||this.uploadTime<budgetMs))break;
-          await new Promise((resolve,reject)=>clock.requestFrame(resolve,{signal,onCancel:reject}));
-          signal?.throwIfAborted();
-        }
-      }
-      if(this.textures.sources.has(source))break;
-      const started=performance.now();
-      const done=urgent?(this.textures.texture(source),true):this.textures.uploadSlice(source,{sliceHeight});
-      const elapsed=performance.now()-started;
-      uploaded=true;
-      this.onUploadSample?.({elapsed,urgent,sliced:!urgent,width:source.width,height:source.height,done});
-      if(clock){
-        this.uploadCount=(this.uploadCount??0)+1;
-        this.uploadTime=(this.uploadTime??0)+elapsed;
-      }
-      if(done)break;
+  _recomputeUploadEntry(entry){
+    let priority=Infinity,urgent=false,textureBudget=0,maxPerFrame=1,urgentMaxPerFrame=3,urgentBudgetMs=6,sliceHeight=256;
+    for(const waiter of entry.waiters){
+      if(waiter.priority<priority)priority=waiter.priority;
+      if(waiter.urgent)urgent=true;
+      if(waiter.textureBudget>textureBudget)textureBudget=waiter.textureBudget;
+      if(waiter.maxPerFrame>maxPerFrame)maxPerFrame=waiter.maxPerFrame;
+      if(waiter.urgentMaxPerFrame>urgentMaxPerFrame)urgentMaxPerFrame=waiter.urgentMaxPerFrame;
+      if(waiter.urgentBudgetMs>urgentBudgetMs)urgentBudgetMs=waiter.urgentBudgetMs;
+      if(waiter.sliceHeight>sliceHeight)sliceHeight=waiter.sliceHeight;
     }
-    return uploaded;
+    entry.priority=priority;entry.urgent=urgent;entry.textureBudget=textureBudget;
+    entry.maxPerFrame=maxPerFrame;entry.urgentMaxPerFrame=urgentMaxPerFrame;
+    entry.urgentBudgetMs=urgentBudgetMs;entry.sliceHeight=sliceHeight;
   }
-  async prepareEntryImages(images,{signal,clock,textureBudget=Infinity,maxPerFrame=1,urgent=false,urgentMaxPerFrame=3,urgentBudgetMs=6,sliceHeight=256}={}){
-    let remaining=Number.isFinite(textureBudget)?textureBudget-this.textures.snapshot().bytes:Infinity;
-    const perFrame=urgent?Math.max(1,urgentMaxPerFrame):Math.max(1,maxPerFrame);
-    const budgetMs=urgent?Math.max(1,urgentBudgetMs):4;
-    for(const source of imageSources(images)){
-      signal?.throwIfAborted();
-      if(source.width>this.textures.maxSize||source.height>this.textures.maxSize||this.textures.sources.has(source))continue;
+  _detachUploadWaiter(entry,waiter){
+    if(!entry.waiters.delete(waiter))return;
+    waiter.signal?.removeEventListener('abort',waiter.onAbort);
+    if(!entry.waiters.size)this.uploadQueue.delete(entry.source);
+    else this._recomputeUploadEntry(entry);
+  }
+  _settleUploadEntry(entry,value){
+    this.uploadQueue.delete(entry.source);
+    for(const waiter of [...entry.waiters]){
+      waiter.signal?.removeEventListener('abort',waiter.onAbort);
+      waiter.resolve(value);
+    }
+    entry.waiters.clear();
+  }
+  _rejectUploadEntry(entry,error){
+    this.uploadQueue.delete(entry.source);
+    for(const waiter of [...entry.waiters]){
+      waiter.signal?.removeEventListener('abort',waiter.onAbort);
+      waiter.reject(error);
+    }
+    entry.waiters.clear();
+  }
+  _pickNextUploadEntry(clock){
+    let best=null;
+    for(const entry of this.uploadQueue.values()){
+      if(this.textures.sources.has(entry.source))return entry;
+      if(!entry.urgent&&clock?.paused)continue;
+      if(!best||entry.priority<best.priority||(entry.priority===best.priority&&entry.seq<best.seq))best=entry;
+    }
+    return best;
+  }
+  _pumpUploads(clock){
+    if(clock&&this.uploadFrame!==clock.time){this.uploadFrame=clock.time;this.uploadTime=0;this.uploadCount=0;}
+    while(this.uploadQueue.size){
+      const entry=this._pickNextUploadEntry(clock);
+      if(!entry)break;
+      const source=entry.source;
+      if(this.textures.sources.has(source)){this._settleUploadEntry(entry,false);continue;}
       const bytes=source.width*source.height*4;
-      if(bytes>remaining)continue;
-      // Cap uploads per frame: WebGL command buffers return before GPU staging finishes.
-      while(!this.textures.sources.has(source)){
-        if(clock){
-          for(;;){
-            if(this.uploadFrame!==clock.time){this.uploadFrame=clock.time;this.uploadTime=0;this.uploadCount=0;}
-            if((urgent||!clock.paused)&&this.uploadCount<perFrame&&(this.uploadCount===0||this.uploadTime<budgetMs))break;
-            await new Promise((resolve,reject)=>clock.requestFrame(resolve,{signal,onCancel:reject}));
-            signal?.throwIfAborted();
-          }
+      const currentBytes=this.textures.snapshot().bytes;
+      for(const waiter of [...entry.waiters]){
+        if(Number.isFinite(waiter.textureBudget)&&currentBytes+bytes>waiter.textureBudget){
+          this._detachUploadWaiter(entry,waiter);
+          waiter.resolve(false);
         }
-        if(this.textures.sources.has(source))break;
+      }
+      if(!entry.waiters.size)continue;
+      if(clock){
+        const {perFrame,budgetMs}=tierBudget(entry);
+        const count=this.uploadCount??0,time=this.uploadTime??0;
+        if(count>=perFrame||(count>0&&time>=budgetMs))break;
+      }
+      try{
         const started=performance.now();
-        const done=urgent?(this.textures.texture(source),true):this.textures.uploadSlice(source,{sliceHeight});
+        const done=entry.urgent?(this.textures.texture(source),true):this.textures.uploadSlice(source,{sliceHeight:entry.sliceHeight});
         const elapsed=performance.now()-started;
-        this.onUploadSample?.({elapsed,urgent,sliced:!urgent,width:source.width,height:source.height,done});
+        this.onUploadSample?.({elapsed,urgent:entry.urgent,sliced:!entry.urgent,width:source.width,height:source.height,done});
         if(clock){
           this.uploadCount=(this.uploadCount??0)+1;
           this.uploadTime=(this.uploadTime??0)+elapsed;
         }
-        if(done){remaining-=bytes;break;}
+        if(done)this._settleUploadEntry(entry,true);
+      }catch(error){
+        this._rejectUploadEntry(entry,error);
       }
     }
+    if(this.uploadQueue.size&&clock&&!clock.closed)this._scheduleUploadPump(clock);
+  }
+  _scheduleUploadPump(clock){
+    if(!clock||clock.closed||this.uploadTask)return;
+    this.uploadClock=clock;
+    this.uploadTask=clock.requestFrame(()=>{
+      this.uploadTask=null;
+      this._pumpUploads(clock);
+    },{onCancel:()=>{this.uploadTask=null;}});
+  }
+  prepareBitmap(source,{signal,clock,textureBudget=Infinity,priority=null,maxPerFrame=1,urgent=false,urgentMaxPerFrame=3,urgentBudgetMs=6,sliceHeight=256}={}){
+    if(signal?.aborted)return Promise.reject(signal.reason);
+    if(!source||source.width>this.textures.maxSize||source.height>this.textures.maxSize||this.textures.sources.has(source))return Promise.resolve(false);
+    const bytes=source.width*source.height*4;
+    if(Number.isFinite(textureBudget)&&this.textures.snapshot().bytes+bytes>textureBudget)return Promise.resolve(false);
+    const level=uploadPriority(priority,urgent);
+    return new Promise((resolve,reject)=>{
+      let entry=this.uploadQueue.get(source);
+      if(!entry){
+        entry={source,waiters:new Set(),seq:++this.uploadSeq,priority:level,urgent:Boolean(urgent),textureBudget,maxPerFrame,urgentMaxPerFrame,urgentBudgetMs,sliceHeight};
+        this.uploadQueue.set(source,entry);
+      }
+      const waiter={resolve,reject,signal,priority:level,urgent:Boolean(urgent),textureBudget,maxPerFrame,urgentMaxPerFrame,urgentBudgetMs,sliceHeight,onAbort:null};
+      waiter.onAbort=()=>{
+        this._detachUploadWaiter(entry,waiter);
+        reject(signal.reason);
+      };
+      signal?.addEventListener('abort',waiter.onAbort,{once:true});
+      entry.waiters.add(waiter);
+      this._recomputeUploadEntry(entry);
+      if(!clock){
+        this._pumpUploads(null);
+      }else{
+        if(urgent||!clock.paused)this._pumpUploads(clock);
+        if(this.uploadQueue.size)this._scheduleUploadPump(clock);
+      }
+    });
+  }
+  async prepareEntryImages(images,{signal,clock,textureBudget=Infinity,priority=null,maxPerFrame=1,urgent=false,urgentMaxPerFrame=3,urgentBudgetMs=6,sliceHeight=256}={}){
+    signal?.throwIfAborted();
+    const tasks=[];
+    for(const source of imageSources(images)){
+      if(source.width>this.textures.maxSize||source.height>this.textures.maxSize||this.textures.sources.has(source))continue;
+      tasks.push(this.prepareBitmap(source,{signal,clock,textureBudget,priority,maxPerFrame,urgent,urgentMaxPerFrame,urgentBudgetMs,sliceHeight}));
+    }
+    if(tasks.length)await Promise.all(tasks);
   }
   take(kind){
     const {cursor,pools}=this.actorLayer??this;
@@ -303,6 +388,9 @@ export class BattleSurface {
   strokeText(value,x,y){this.text(value,x,y,true);}
   fillText(value,x,y){this.text(value,x,y,false);}
   destroy(){
+    this.uploadTask?.cancel?.(new Error('战斗画面已销毁'));this.uploadTask=null;
+    const error=new Error('战斗画面已销毁');
+    for(const entry of [...this.uploadQueue.values()])this._rejectUploadEntry(entry,error);
     this.clearActors();destroyObjects(this.pools);
     this.pools=objectPools();this.textures.destroy();this.gradients.clear();
   }
