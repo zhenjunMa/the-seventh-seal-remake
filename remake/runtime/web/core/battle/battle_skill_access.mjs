@@ -94,10 +94,17 @@ export function isBattleSkillLearned(world,skill){
   const progress=role.skill_progress?validateBattleSkillProgress(role.skill_progress):null;
   return Boolean(skill.learned_raw||progress?.learned_indices.includes(skill.original_skill_index));
 }
+const requiredLevels=new Map();
 export function requiredSkillLevel(skill){
-  need(/^(?:[0-9a-f]{2}){1053}$/.test(skill?.fixed_raw_hex),'技能源记录缺失');
-  const bytes=Uint8Array.from(skill.fixed_raw_hex.match(/../g),part=>parseInt(part,16));
-  return new DataView(bytes.buffer).getInt32(0x143,true);
+  const hex=skill?.fixed_raw_hex;
+  let level=typeof hex==='string'?requiredLevels.get(hex):undefined;
+  if(level!==undefined)return level;
+  need(typeof hex==='string'&&/^(?:[0-9a-f]{2}){1053}$/.test(hex),'技能源记录缺失');
+  const bytes=Uint8Array.from(hex.match(/../g),part=>parseInt(part,16));
+  level=new DataView(bytes.buffer).getInt32(0x143,true);
+  if(requiredLevels.size>=4096)requiredLevels.clear();
+  requiredLevels.set(hex,level);
+  return level;
 }
 export function battleSkillEligibility(world,skill){
   const role=world.party.find(row=>row.id===skill.actor_id),required_level=requiredSkillLevel(skill);

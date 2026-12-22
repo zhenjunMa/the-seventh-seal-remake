@@ -9,8 +9,18 @@ const int=(n,name)=>{need(Number.isInteger(n)&&n>=-2147483648&&n<=2147483647,`In
 const add=(a,b)=>(a+b)|0,sub=(a,b)=>(a-b)|0,mul=Math.imul;
 const address=n=>`0x${n.toString(16).padStart(8,'0')}`;
 const status=(actor,n)=>int(actor.status_by_address?.[address(n)],address(n));
+const skillViews=new Map();
 function rawView(hex,length){need(typeof hex==='string'&&new RegExp(`^(?:[a-f0-9]{2}){${length}}$`,'i').test(hex),'Original revival bytes missing');const bytes=Uint8Array.from(hex.match(/../g),n=>parseInt(n,16));return {bytes,view:new DataView(bytes.buffer)};}
-function skillView(skill){return rawView(skill?.fixed_raw_hex,0x41d);}
+function skillView(skill){
+  const hex=skill?.fixed_raw_hex;
+  let parsed=typeof hex==='string'?skillViews.get(hex):undefined;
+  if(!parsed){
+    parsed=rawView(hex,0x41d);
+    if(skillViews.size>=4096)skillViews.clear();
+    skillViews.set(hex,parsed);
+  }
+  return parsed;
+}
 export const REVIVAL_EVIDENCE=Object.freeze({
   status:'ev_b60df993ec40db6a7f8b4b4488d483bd2320a75965aa221003ad34b6e42ba996',
   block:'ev_b490a029bb41b81885476717865d491d1c0847a945d94183e9c48524f92bf387',

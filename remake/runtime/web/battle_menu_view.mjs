@@ -200,7 +200,21 @@ export class BattleMenuView{
   }
   syncWheel(){
     const slots=this.slots();this.commandSlots=slots;
-    this.wheelButtons.forEach((b,i)=>{const slot=slots[i],skill=slot?.skill;b.hidden=this.stage!=='wheel';b.setAttribute('aria-label',slot?.name??'空快捷栏');b.dataset.skill=skill?.id??'';const supported=[0,1].includes(slot?.type)?Boolean(skill)&&this.battle.canChoose(skill.id):slot?.type===2?[Boolean(this.skills().length),Boolean(this.battle.itemData&&this.battle.items().length),typeof this.battle.chooseDefend==='function',typeof this.battle.chooseEscape==='function'][slot.index_one_based-1]:false;b.setAttribute('aria-disabled',String(!this.available()||!supported));});
+    const available=this.available(),wheel=this.stage==='wheel';
+    let hasSkills=null,hasItems=null;
+    this.wheelButtons.forEach((b,i)=>{
+      const slot=slots[i],skill=slot?.skill;
+      b.hidden=!wheel;b.setAttribute('aria-label',slot?.name??'空快捷栏');b.dataset.skill=skill?.id??'';
+      let supported=false;
+      if([0,1].includes(slot?.type))supported=Boolean(skill)&&this.battle.canChoose(skill.id);
+      else if(slot?.type===2){
+        if(slot.index_one_based===1)supported=hasSkills??=(this.skills().length>0);
+        else if(slot.index_one_based===2)supported=hasItems??=Boolean(this.battle.itemData&&this.battle.items().length);
+        else if(slot.index_one_based===3)supported=typeof this.battle.chooseDefend==='function';
+        else if(slot.index_one_based===4)supported=typeof this.battle.chooseEscape==='function';
+      }
+      b.setAttribute('aria-disabled',String(!available||!supported));
+    });
   }
   selectActor(id){if(!this.available(id)){this.reject('此角色尚不能输入新指令。');return;}if(id===this.snapshot.player_id)return;this.remember();this.battle.selectPlayer(id);this.cue('menuSelect');}
   cycleActor(direction=1){const ids=this.snapshot.actors.filter(actor=>actor.side==='player'&&this.available(actor.id)).map(actor=>actor.id);if(!ids.length)return;const current=ids.indexOf(this.snapshot.player_id);this.selectActor(ids[current<0?(direction<0?ids.length-1:0):(current+direction+ids.length)%ids.length]);}

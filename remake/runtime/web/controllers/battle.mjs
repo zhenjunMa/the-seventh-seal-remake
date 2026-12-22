@@ -28,9 +28,10 @@ export function createBattleController({host, sessions = createBattleSessions()}
   const current = () => sessions.current;
   const captureTransition = kind => host.presentation.capture(kind);
   let sharedView,sharedWarm,lookahead,skillTestRules,scriptedBattleWarm,fieldEnemyWarm,partyWheelWarm;
+  let giantAtlasExpanded=false;
   const GIANT_BOSS_IDS=new Set(['033','034']);
   const defaultResourceBudget=battleResources.budgetBytes;
-  const warmTextureBudget=()=>(hdImagesEnabled()?768:384)*1024*1024;
+  const warmTextureBudget=()=>(giantAtlasExpanded?1280:hdImagesEnabled()?768:384)*1024*1024;
   const warmPageBudget=192*1024*1024;
   const warmHudBudget=warmPageBudget/4;
   const scriptedEntryBudget=()=>battleResources.budgetBytes-warmHudBudget;
@@ -198,9 +199,13 @@ export function createBattleController({host, sessions = createBattleSessions()}
     sharedWarm?.signal.abort();sharedWarm?.scope.release();sharedWarm=null;
   }
   function applyGiantBossBudget(enabled){
-    const expand=Boolean(enabled&&hdImagesEnabled());
-    battleResources.budgetBytes=expand?2560*1024*1024:defaultResourceBudget;
-    host.engine?.battle?.surface?.setAtlasBudgetOverride?.(expand?2048*1024*1024:null);
+    giantAtlasExpanded=Boolean(enabled);
+    // Giant bosses use 2K sheets even in original art. The baseline 640 MiB
+    // atlas only fits the idle battle; a multi-part combo pushes the working
+    // set past it, evicting still-needed pages that drawImage must then
+    // re-upload synchronously. The decoded-pixel budget needs the same room.
+    battleResources.budgetBytes=enabled?2560*1024*1024:defaultResourceBudget;
+    host.engine?.battle?.surface?.setAtlasBudgetOverride?.(enabled?2048*1024*1024:null);
   }
   function syncWarmRetainer(){
     host.engine?.battle?.surface?.setWarmRetainer?.(bitmap=>{
@@ -252,7 +257,8 @@ export function createBattleController({host, sessions = createBattleSessions()}
     if(partyWheelWarm?.key===key)return partyWheelWarm.warm;
     partyWheelWarm?.warm.release();partyWheelWarm=null;
     const upload=(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{textureBudget:warmTextureBudget()});
-    const warm=createEnemyWarm({pool:battleResources,label:'party-wheel',budget:partyWheelBudget,upload,batchSize:1,reserveHeadroom:fieldEnemyBudget,
+    const wheelBudget=giantAtlasExpanded?1024*1024*1024:partyWheelBudget;
+    const warm=createEnemyWarm({pool:battleResources,label:'party-wheel',budget:wheelBudget,upload,batchSize:1,reserveHeadroom:fieldEnemyBudget,
       onReady:stats=>actions.log({type:'battle-party-wheel-prefetch-ready',owner:'party-wheel',...stats}),
       onError:error=>actions.log({type:'battle-resource-prefetch-failed',owner:'party-wheel',error:error.message})});
     partyWheelWarm={key,warm};
@@ -499,10 +505,21 @@ export function createBattleController({host, sessions = createBattleSessions()}
     if(!owner)current().battleMenu?.dispose();
     const [uiManifest,resultManifest]=await playbackTask(Promise.all([battleResources.manifest('data/battle_ui.json'),showResultReport?battleResources.manifest('data/battle_result.json'):null]),signal);check();
     const bindingSource=newParty?effectiveBattleSkillRoles(host.partySkills,world.value):null;
+    // Bindings and names stay fixed for this battle. Building them per draw
+    // repeatedly cloned the combination table and dominated action frames.
+    const bindingsCache=new Map();
+    const bindingsFor=id=>{
+      let rows=bindingsCache.get(id);
+      if(!rows){
+        rows=techniqueSlots(world.value,bindingSource,id).map(slot=>({...slot,name:slot.type===1?battle.skills[battleTechniqueId(id,slot.index_one_based)]?.name:techniqueSlotName(bindingSource,id,slot)}));
+        bindingsCache.set(id,rows);
+      }
+      return rows;
+    };
     const hud=$('battleHud'),root=owner?hud.ownerDocument.createElement('div'):hud,view=current().battleView;
     const menu=new BattleMenuView({root,manifest:uiManifest,battle,gpu:Boolean(host.engine?.battle.surface),autoReturnOnDefeat:Boolean(owner)||!current().skillTestSession&&!current().battleSampleMode,
       getCursorHeight:id=>view.actorCursorHeight(id),
-      getSettings:()=>host.menu.settings(),getBindings:newParty?id=>techniqueSlots(world.value,bindingSource,id).map(slot=>({...slot,name:slot.type===1?battle.skills[battleTechniqueId(id,slot.index_one_based)]?.name:techniqueSlotName(bindingSource,id,slot)})):null,
+      getSettings:()=>host.menu.settings(),getBindings:newParty?bindingsFor:null,
       playCue:(...args)=>host.audio?.playCue(...args),onReturn:actions.guarded(returnFromBattle),onStage:stage=>{if(current().battle===battle)battle.setCommandStage?.(stage);},textRenderer:host.menu.textRenderer,memory:current().battleCursorMemory,resultManifest,onResultEvent:actions.log,
       now:view.resourceTime??(()=>host.engine?.battle.clock.time??performance.now()),deferResult:true,
       prepareResources:work=>view.withResources(work,false),onResourcesPrepared:()=>{},

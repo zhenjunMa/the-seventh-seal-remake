@@ -6,9 +6,20 @@ import {runtimeContent} from '../content/content_registry.mjs';
 import {applyNativeSupportStatus} from './battle_status.mjs';
 import {recoverSkill,REVIVAL_EVIDENCE} from './battle_revival.mjs';
 const need=(ok,message)=>{if(!ok)throw new TypeError(message);};
+// Source records are immutable bytes. Menu availability asks the same target
+// question for every party member on every tick, so reuse the decoded view.
+const sourceCache=new Map();
 function source(skill){
-  need(typeof skill?.fixed_raw_hex==='string'&&/^(?:[a-f0-9]{2}){1053}$/i.test(skill.fixed_raw_hex),'原辅助技能源记录缺失');
-  const bytes=Uint8Array.from(skill.fixed_raw_hex.match(/../g),value=>parseInt(value,16));return {bytes,view:new DataView(bytes.buffer)};
+  const hex=skill?.fixed_raw_hex;
+  let parsed=typeof hex==='string'?sourceCache.get(hex):undefined;
+  if(!parsed){
+    need(typeof hex==='string'&&/^(?:[a-f0-9]{2}){1053}$/i.test(hex),'原辅助技能源记录缺失');
+    const bytes=Uint8Array.from(hex.match(/../g),value=>parseInt(value,16));
+    parsed={bytes,view:new DataView(bytes.buffer)};
+    if(sourceCache.size>=4096)sourceCache.clear();
+    sourceCache.set(hex,parsed);
+  }
+  return parsed;
 }
 export function nativeSupportSkillSupported(skill){
   try{

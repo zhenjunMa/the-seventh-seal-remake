@@ -3,7 +3,7 @@
  * Existing attack choreography and the 65 ms attack clock remain adapters.
  */
 
-import {compileNativeSequence,directSequence,nativeSpriteEffects,recordBytes} from './core/battle/skill_sequence.mjs';
+import {compileNativeSequence,composeNativeSequence,directSequence,nativeSpriteEffects,recordBytes} from './core/battle/skill_sequence.mjs';
 import {nativeSkillSelectionFields} from './core/content/native_skill_loading.mjs';
 import {nativeEntryOffset} from './core/battle/battle_entry.mjs';
 import {battleDefinitions} from './core/battle/battle_definition_cache.mjs';
@@ -236,6 +236,19 @@ export function compileActionTimeline(meta, layers, roleId,skillId=null,alternat
 function commandResourceKey({actor_id, skill_id, item_id}) {
   return JSON.stringify([actor_id, skill_id, item_id]);
 }
+// Command prefetch runs before the controller has built an action result.
+// Rebuild the same compiled combination plan actionAssets() will later use
+// so prefetched frames/effects include those selected by the actual plan.
+function compiledCommandPlan(plan,meta,layers,alternateLayers,command){
+  const skill=plan.skills?.[command.skill_id];
+  if(skill?.battle_handler!=='combination')return null;
+  const members=(skill.component_skill_ids??[]).filter(Boolean).map(id=>plan.skills[id]);
+  if(!members.length||members.some(member=>!Array.isArray(member?.actions)||!member.actions.length))return null;
+  try{
+    const sequence=composeNativeSequence(members,members.map(member=>member.original_skill_index??member.index));
+    return compileNativeSequence(meta,plan.actors.get(command.actor_id),sequence,[layers,...(alternateLayers?.values?.()??[])]);
+  }catch{return null;}
+}
 
 async function loadJson(path, expectedHash) {
   if (!urlAllowed(path)) throw new Error('战斗清单路径无效');
@@ -418,11 +431,14 @@ export class BattleView {
 
   async partyWheelWarmPaths(partyActors,skills,commands=[]){
     const ids=[...new Set(partyActors.map(actor=>actor.resource_id??actor.id))];
-    const {meta,itemMeta,lifecycleMeta,assetDescriptors,lifecyclePairs}=await this.loadDefinition(ids);
+    const {meta,itemMeta,lifecycleMeta,assetDescriptors,lifecyclePairs,layers,alternateLayers}=await this.loadDefinition(ids);
     const plan=new BattleAssetPlan({meta,itemMeta,lifecycleMeta,descriptors:assetDescriptors,pairs:lifecyclePairs,actors:partyActors,skills,inventory:[]});
     const resolved=[];
     for(const command of commands){
-      try{resolved.push({paths:[...plan.skill(command.actor_id,command.skill_id)]});}
+      try{
+        const compiled=compiledCommandPlan(plan,meta,layers,alternateLayers,command);
+        resolved.push({paths:[...plan.action({actor_id:command.actor_id,skill_id:command.skill_id},compiled)]});
+      }
       catch{}
     }
     return {base:plan.base,commands:resolved};
@@ -710,11 +726,23 @@ export class BattleView {
     }
     return this.areResourcesUploaded(images);
   }
+  commandWarmPaths(command){
+    if(!this.assetPlan)return new Set();
+    const compiled=compiledCommandPlan(this.assetPlan,this.meta,this.layers,this.alternateLayers,command);
+    return this.assetPlan.action({actor_id:command.actor_id,skill_id:command.skill_id},compiled);
+  }
   async prepareAction(result){
     if(!this.assetPlan)return null;
     const key=commandResourceKey(result), queued=this.queuedPrefetches.get(key), focused=this.commandPrefetch;
     const signal=this.resourceController?.signal;
-    const reusable=(queued?.lease&&!queued.lease.closed)?queued:(focused?.key===key&&focused.lease&&!focused.lease.closed)?focused:null;
+    let reusable=(queued?.lease&&!queued.lease.closed)?queued:(focused?.key===key&&focused.lease&&!focused.lease.closed)?focused:null;
+    const pending=reusable?null:(queued??(focused?.key===key?focused:null));
+    // Prefetch is already decoding/uploading this command. Wait for that
+    // work instead of starting a duplicate load that competes with playback.
+    if(pending?.ready){await pending.ready;signal?.throwIfAborted();}
+    if(!reusable){
+      reusable=(queued?.lease&&!queued.lease.closed)?queued:(focused?.key===key&&focused.lease&&!focused.lease.closed)?focused:null;
+    }
     let lease=null;
     if(reusable){
       lease=reusable.lease;
@@ -777,8 +805,8 @@ export class BattleView {
     }
   }
   startCommandPrefetch(command,key){
-    const prefetch={key,actorId:command.actor_id,controller:new AbortController(),lease:null};
-    void this.loadCommandPrefetch(command,prefetch);
+    const prefetch={key,actorId:command.actor_id,controller:new AbortController(),lease:null,ready:null};
+    prefetch.ready=this.loadCommandPrefetch(command,prefetch);
     return prefetch;
   }
   async loadCommandPrefetch(command,prefetch){
@@ -787,7 +815,7 @@ export class BattleView {
       // Command input yields before resolving the asset plan or uploading textures.
       await Promise.resolve();
       signal.throwIfAborted();
-      const paths=command.item_id!==undefined?plan.item(command.actor_id,command.item_id):plan.skill(command.actor_id,command.skill_id);
+      const paths=command.item_id!==undefined?plan.item(command.actor_id,command.item_id):this.commandWarmPaths(command);
       const streamed=new Set();
       const onPageReady=this.onPageReady?bitmap=>{
         if(signal.aborted||streamed.has(bitmap))return;

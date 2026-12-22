@@ -9,6 +9,11 @@ const clone=structuredClone;
 // Native source strings are immutable values. Bounded decoding reuse avoids
 // parsing all 113 skill/action byte arrays again at every animation contact.
 const decodedSourceBytes=new Map();
+// Target availability is derived only from the skill bytes and the target
+// role's source skill table. Command/target previews ask the same questions
+// for every rendered frame, so keep the result per reaction dataset, skill
+// object and role instead of rebuilding the role's skill sets each time.
+const targetAvailability=new WeakMap();
 const validatedDefinitions=new WeakMap();
 const hexPatterns={0x41d:/^(?:[0-9a-f]{2}){1053}$/i,0xb0:/^(?:[0-9a-f]{2}){176}$/i};
 function requireValue(ok,message){if(!ok)throw new TypeError(message);}
@@ -26,8 +31,7 @@ function roleFor(data,actor){const r=data.roles[actor?.resource_id??actor?.id];r
  * The recovered actor-Z modes2/3 retain their source records. Camera modes
  * remain a separate executor and must still fail before command dispatch.
  */
-export function nativeReactionTargetAvailability({skill,target,data}){
-  if(!data||!skill?.fixed_raw_hex||['native-support','native-revival'].includes(skill.battle_handler))return {available:true};
+function computeNativeReactionTargetAvailability(skill,target,data){
   const role=roleFor(data,target),ids=new Set(role.skills.map(source=>fixed(source)[0])),blocked=new Set();
   for(const action of skill.actions??[]){
     const raw=bytes(action.raw_hex,0xb0,'contact action'),view=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
@@ -48,6 +52,19 @@ export function nativeReactionTargetAvailability({skill,target,data}){
     }
   }
   return blocked.size?{available:false,reason:'这招对该目标的击退效果暂不可用。',code:'source-vertical-reaction',source_skill_indices:[...blocked]}:{available:true};
+}
+export function nativeReactionTargetAvailability({skill,target,data}){
+  if(!data||!skill?.fixed_raw_hex||['native-support','native-revival'].includes(skill.battle_handler))return {available:true};
+  let byRole=targetAvailability.get(data)?.get(skill);
+  if(!byRole){
+    let bySkill=targetAvailability.get(data);
+    if(!bySkill)targetAvailability.set(data,bySkill=new WeakMap());
+    byRole=new Map();bySkill.set(skill,byRole);
+  }
+  const roleKey=target?.resource_id??target?.id;
+  let available=byRole.get(roleKey);
+  if(!available){available=computeNativeReactionTargetAvailability(skill,target,data);byRole.set(roleKey,available);}
+  return available;
 }
 function actorFlags(actor){
   const a=actor.status_flags_raw,b=actor.status_by_address?.['0x0521f52a'];
