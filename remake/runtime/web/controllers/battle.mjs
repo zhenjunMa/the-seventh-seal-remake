@@ -78,6 +78,17 @@ export function createBattleController({host, sessions = createBattleSessions()}
       if(snapshot.phase==='defeat'&&!current().scriptedBattleSession.returnPending)queueMicrotask(actions.guarded(returnFromBattle));
     }else if(!current().skillTestSession&&snapshot.phase==='defeat'&&!current().battleSampleMode)queueMicrotask(actions.guarded(returnFromBattle));
   }
+  let deferredBattleUpdate=null,batchingBattleUpdates=false;
+  function queueBattleUpdate(snapshot){
+    if(batchingBattleUpdates){deferredBattleUpdate={battle:current().battle,snapshot};return;}
+    updateBattle(snapshot);
+  }
+  function flushDeferredBattleUpdate(snapshot=null){
+    if(!batchingBattleUpdates)return;
+    batchingBattleUpdates=false;
+    const pending=deferredBattleUpdate;deferredBattleUpdate=null;
+    if(pending&&current().battle===pending.battle)updateBattle(snapshot??pending.snapshot);
+  }
   function battleKey(key,repeat=false){if(current().battleEntryPending||host.phase==='battle-entry')return true;return current().battleMenu?.key(key,repeat)??false;}
   function battleKeyUp(key){current().battleMenu?.keyup(key);}
   function updateBattleFrame(now,elapsed=null){
@@ -85,6 +96,9 @@ export function createBattleController({host, sessions = createBattleSessions()}
     try{
       now=current().battleView?.resourceTime?.()??now;
       if(elapsed===0)return {snapshot:current().battle?.presentationSnapshot(),now};
+      // Both fixed steps of a 2x frame still advance the simulation. Defer
+      // their notifications and sync the DOM/menu once at render time.
+      batchingBattleUpdates=true;
       const waiting=current().battleResourceWaits?.size;
       if(!waiting)current().battle?.advanceClock(now);
       const snapshot=current().battle?.presentationSnapshot();
@@ -112,9 +126,10 @@ export function createBattleController({host, sessions = createBattleSessions()}
   function renderBattleFrame(frame){
     if(!frame)return;
     try{
-      attachPerfSampler();
       const started=performance.now(),gapMs=lastRenderAt?started-lastRenderAt:0;
       lastRenderAt=started;
+      attachPerfSampler();
+      flushDeferredBattleUpdate(frame.snapshot);
       const surface=host.engine?.battle?.surface;
       const removedBefore=surface?.textures?.stats?.removed??0;
       current().battleView?.draw(frame.snapshot,frame.now);
@@ -150,6 +165,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
     }catch(error){failBattleFrame(error);}
   }
   function failBattleFrame(error){
+    batchingBattleUpdates=false;deferredBattleUpdate=null;
     current().battlePresentationError=error.message;current().battleView?.stop(error.message);
     current().battle?.interrupt(error);actions.status(error.message,true);
   }
@@ -491,7 +507,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
         if(current().battle===battle)view.showBattleFeedback(targetId,feedback,at);
       },
       resourcesForWorld:newParty?partyResourcesForWorld:resourcesForWorld,consumeResources:newParty?consumePartyMp:consumeBattleMp,
-      notify:snapshot=>{if(current().battle===battle)updateBattle(snapshot);},log,itemData:newParty?current().itemData:null,
+      notify:snapshot=>{if(current().battle===battle)queueBattleUpdate(snapshot);},log,itemData:newParty?current().itemData:null,
       playItem:async(event,hooks)=>{actions.status(`${event.name} → ${battle.actor(event.target_id).name}`);const played=await play('playItem',event,{...hooks,onFrame:step=>actionSound(event,step),onEffectFrame:step=>effectSound(event,step)});log({type:'battle-item-presentation',action_id:event.action_id,item_id:event.item_id,observations:played.observations});}});
     view.nativeControl=battle;
     view.nativeControlIsCurrent=()=>current().battle===battle;
