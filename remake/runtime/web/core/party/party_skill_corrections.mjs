@@ -52,6 +52,21 @@ export function correctPartySkill(skill){
       type_raw:3,type_flags_u32_0x32:flags,target_side_raw:1,battle_handler:'native-support',
       play_support_contact_effect:true};
   }
+  if(skill.actor_id==='005'&&(skill.original_skill_index??skill.index)===33&&skill.fixed_raw_hex?.startsWith('50')){
+    // 连奥义．崩壁原记录漏填标志位高位与升级熟练度门槛，保持来源记录不变并在运行时副本补齐。
+    const bytes=fixedBytes(skill),view=new DataView(bytes.buffer);
+    let changed=false;
+    if((view.getUint32(0x32,true)&0x1100)===0){
+      view.setUint32(0x32,view.getUint32(0x32,true)|0x1100,true);
+      changed=true;
+    }
+    if(view.getInt32(0x2f7,true)===0){
+      view.setInt32(0x2f7,1300,true);
+      changed=true;
+    }
+    if(!changed)return skill;
+    return {...skill,fixed_raw_hex:fixedHex(bytes),type_flags_u32_0x32:view.getUint32(0x32,true)};
+  }
   if(!hasPartySkillTypeCorrection(skill))return skill;
   const bytes=fixedBytes(skill);
   if((bytes[0x32]&15)!==0)return skill;

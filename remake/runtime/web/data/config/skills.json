@@ -1244,6 +1244,20 @@
         "side": "player"
       },
       "parameters": {
+        "mp_cost": 20,
+        "physical_multiplier_percent": {
+          "minimum": 160,
+          "maximum_exclusive": 165
+        },
+        "element_power": [
+          300,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "preparation_delay_raw": 1500,
         "required_role_level": 35
       }
     },

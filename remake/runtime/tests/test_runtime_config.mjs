@@ -140,10 +140,21 @@ test('shipped profile covers all admitted skills and changes only the configured
   assert.deepEqual(d.audit.differences.filter(row=>row.field==='required_role_level'),levelChanges);
   assert.deepEqual(d.audit.differences.filter(row=>row.field!=='required_role_level'),[
     {section:'skills',id:'003_51',field:'mid_combo_playback_speed',original:1,current:2.5},
+    {section:'skills',id:'005_33',field:'mp_cost',original:0,current:20},
+    {section:'skills',id:'005_33',field:'physical_multiplier_percent',original:{minimum:0,maximum_exclusive:0},current:{minimum:160,maximum_exclusive:165}},
+    {section:'skills',id:'005_33',field:'element_power',original:[0,0,0,0,0,0],current:[300,0,0,0,0,0]},
+    {section:'skills',id:'005_33',field:'preparation_delay_raw',original:800,current:1500},
   ]);
   for(const [id,s]of Object.entries(data.party_skills.skills)){
-    const expected=Buffer.from(s.fixed_raw_hex,'hex'),level=config.skills.entries[id].parameters.required_role_level;
-    if(level!==undefined)expected.writeInt32LE(level,0x143);
+    const expected=Buffer.from(s.fixed_raw_hex,'hex'),p=config.skills.entries[id].parameters;
+    if(p.mp_cost!==undefined)expected.writeInt32LE(-p.mp_cost,0x14f);
+    if(p.physical_multiplier_percent!==undefined){
+      expected.writeInt32LE(p.physical_multiplier_percent.minimum,0xcb);
+      expected.writeInt32LE(p.physical_multiplier_percent.maximum_exclusive,0xcf);
+    }
+    if(p.element_power!==undefined)p.element_power.forEach((value,index)=>expected.writeInt32LE(value,0x105+index*4));
+    if(p.preparation_delay_raw!==undefined)expected.writeInt32LE(p.preparation_delay_raw,0x2e);
+    if(p.required_role_level!==undefined)expected.writeInt32LE(p.required_role_level,0x143);
     assert.equal(d.party_skills.skills[id].fixed_raw_hex,expected.toString('hex'));
   }
   for(const [id,s]of Object.entries(base.skills))assert.equal(d.combat.skills[id].fixed_raw_hex,s.fixed_raw_hex);
