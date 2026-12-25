@@ -298,6 +298,7 @@ export class BattleView {
     this.destroyed = false;
     this.generation = 0;
     this.resourceScopes=new Set();this.queuedPrefetches=new Map();this.compiledSequences=new WeakMap();this.compiledPlanCache=new Map();this.preparedAssets=new WeakMap();this.retiredLeases=[];
+    this.loadingStatusPaths=new Set();this.statusAssetsVersion=0;
   }
 
   get run(){return this.playbackRuntime.run;}
@@ -764,6 +765,7 @@ export class BattleView {
         if(!isCurrent())return;
         const lease=await this._loadAssets(plan.assets(batch.paths),batch.label,{onPageReady,isCurrent,signal,concurrency:6,regionFilters:batch.regionFilters});
         if(!isCurrent()){lease.release();return;}
+        if(plan.startingStatuses?.size)this.statusAssetsVersion++;
         if(this.onResourcesPrepared&&!signal.aborted){
           void this.onResourcesPrepared(lease.images,signal,{priority:'entry',maxPerFrame:3,sliceHeight:512}).catch(()=>{});
         }
@@ -778,10 +780,13 @@ export class BattleView {
   warmDeferredBase({afterEntry=null,afterDeaths=null}={}){
     const plan=this.assetPlan,signal=this.resourceController?.signal;
     if(!plan||!signal||signal.aborted||this.destroyed)return null;
-    const reactions=plan.deferredReactions?.size?[['battle-deferred-reactions',plan.deferredReactions]]:[];
+    const reactions=[
+      ['battle-starting-statuses',plan.startingStatuses],
+      ['battle-deferred-reactions',plan.deferredReactions],
+    ].filter(([,paths])=>paths?.size);
     const immediate=[
-      ['battle-deferred-responses',plan.deferredResponses],
       ['battle-deferred-statuses',plan.deferredStatuses],
+      ['battle-deferred-responses',plan.deferredResponses],
     ].filter(([,paths])=>paths?.size);
     const late=plan.deferredDeaths?.size?[['battle-deferred-deaths',plan.deferredDeaths]]:[];
     if(!reactions.length&&!immediate.length&&!late.length)return null;
@@ -796,8 +801,11 @@ export class BattleView {
       const onPageReady=makeOnPageReady(priority,maxPerFrame);
       for(const [label,paths] of batches){
         if(!isCurrent())return;
-        const lease=await this._loadAssets(plan.assets(paths),label,{onPageReady,isCurrent,signal,concurrency});
+        const missing=[...paths].filter(path=>!this.images.has(path));
+        if(!missing.length)continue;
+        const lease=await this._loadAssets(plan.assets(missing),label,{onPageReady,isCurrent,signal,concurrency});
         if(!isCurrent()){lease.release();return;}
+        if(label.includes('status'))this.statusAssetsVersion++;
         if(this.onResourcesPrepared&&!signal.aborted){
           void this.onResourcesPrepared(lease.images,signal,{priority,maxPerFrame,sliceHeight:512}).catch(()=>{});
         }
@@ -814,6 +822,40 @@ export class BattleView {
         await run(late,{concurrency:2,priority:'background',maxPerFrame:1});
       }
     })().catch(error=>{
+      if(signal.aborted||error?.name==='AbortError')return;
+      this.onResourceError?.(error);
+    });
+  }
+  _ensureStatusAssets(statuses){
+    const plan=this.assetPlan,signal=this.resourceController?.signal;
+    if(!plan||!signal||signal.aborted||this.destroyed||!statuses.length)return;
+    const missing=[];
+    for(const {effect} of statuses){
+      for(const layer of ['main','intrinsic']){
+        const path=effect?.[`${layer}_sheet`];
+        if(!path||this.images.has(path)||this.loadingStatusPaths.has(path))continue;
+        if(!plan.descriptors.has(path))continue;
+        this.loadingStatusPaths.add(path);
+        missing.push(path);
+      }
+    }
+    if(!missing.length)return;
+    const generation=this.generation,isCurrent=()=>!this.destroyed&&!signal.aborted&&generation===this.generation;
+    const streamed=new Set();
+    const onPageReady=this.onPageReady?bitmap=>{
+      if(!isCurrent()||streamed.has(bitmap))return;
+      streamed.add(bitmap);
+      void this.onPageReady(bitmap,signal,{priority:'party',maxPerFrame:2,sliceHeight:512}).catch(()=>{});
+    }:null;
+    void (async()=>{
+      const lease=await this._loadAssets(plan.assets(missing),'battle-status-demand',{onPageReady,isCurrent,signal,concurrency:2});
+      if(!isCurrent()){lease.release();return;}
+      this.statusAssetsVersion++;
+      if(this.onResourcesPrepared&&!signal.aborted){
+        void this.onResourcesPrepared(lease.images,signal,{priority:'party',maxPerFrame:2,sliceHeight:512}).catch(()=>{});
+      }
+    })().catch(error=>{
+      for(const path of missing)this.loadingStatusPaths.delete(path);
       if(signal.aborted||error?.name==='AbortError')return;
       this.onResourceError?.(error);
     });
@@ -1074,6 +1116,7 @@ export class BattleView {
 
   cancelPreparation(reason='战斗准备已取消'){
     this.resourceController?.abort(abortError(reason));++this.generation;this.clearCommandPrefetches();this.appearanceRasters?.clear();
+    this.loadingStatusPaths.clear();
     for(const lease of [...this.resourceScopes])lease.release();
   }
 
@@ -1607,13 +1650,14 @@ export class BattleView {
     for(const entry of entries){
       const {id,role,actor,slot,nativeZ,segment,frame,pair,alpha,acting,appearanceScan,geometry}=entry;
       const statuses=!entryPreview&&alpha>0&&this.statusMeta?visibleBattleStatuses(actor,this.statusMeta):[];
+      if(statuses.length)this._ensureStatusAssets(statuses);
       if(ctx.retainActor){
         const {scaleX,scaleY,anchorX,anchorY,rasterWidth,rasterHeight}=geometry;
         const scan=appearanceScan;
         const state=this.lifecycle?.particleEffect(id)?.draw||(this.assetPlan&&!this._hasPoseImage(role,segment.action_index,frame,pair))?null:[
           this.images,this.stageMeta,role,segment.action_index,frame,pair?.main.path,pair?.intrinsic.active,pair?.intrinsic.path,
           slot[0],slot[1],nativeZ,alpha,scaleX,scaleY,anchorX,anchorY,rasterWidth,rasterHeight,
-          scan?.mode,scan?.min_x,scan?.render_calls,...statuses.flatMap(({effect,frame})=>[effect,frame]),
+          scan?.mode,scan?.min_x,scan?.render_calls,...statuses.flatMap(({effect,frame})=>[effect,frame]),statuses.length?this.statusAssetsVersion:0,
         ];
         ctx.retainActor(id,state,()=>this._drawActor(entry,statuses));
       }else this._drawActor(entry,statuses);

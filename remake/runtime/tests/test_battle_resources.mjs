@@ -349,8 +349,15 @@ test('BattleAssetPlan.opening isolates stage and frame0 poses while entryStreamB
     {id:'033',skills:[{skill_id_raw:11,chr_skill_index:4,segments:[],timeline:[]}]},
   ]};
   const pairs=new Map([0,1,2,10,11,20,21,30].map(sf=>[`001:${sf}`,framePair('001',sf)]));
-  const allDescriptors=[...descriptors,{path:'/assets/033/shadow.png',owners:['033']},{path:'/assets/033/action_00.png',owners:['033']}];
-  const plan=new BattleAssetPlan({meta:{roles:[role,boss],effects:[]},lifecycleMeta,descriptors:allDescriptors,pairs,actors:[{id:'001'},{id:'033'}],skills:{},inventory:[]});
+  const allDescriptors=[...descriptors,{path:'/assets/033/shadow.png',owners:['033']},{path:'/assets/033/action_00.png',owners:['033']},
+    {path:'/assets/battle_status/039/main.png',owners:['shared']},{path:'/assets/battle_status/039/intrinsic.png',owners:['shared']},
+    {path:'/assets/battle_status/002/main.png',owners:['shared']}];
+  const dummySkill={id:'001_0',actor_id:'001',fixed_raw_hex:'00'.repeat(0x41d)};
+  const plan=new BattleAssetPlan({meta:{roles:[role,boss],effects:[]},lifecycleMeta,descriptors:allDescriptors,pairs,
+    actors:[{id:'001'},{id:'033',equipment_passives:[{effect_id_raw:39,mode_raw:7}]}],skills:{'001_0':dummySkill},inventory:[]});
+  assert.ok(plan.startingStatuses.has('/assets/battle_status/039/intrinsic.png'),'boss equipment passive status 039 is tracked as starting status');
+  assert.ok(plan.deferredStatuses.has('/assets/battle_status/039/intrinsic.png'),'boss equipment passive status 039 survives status filtering');
+  assert.equal(plan.deferredStatuses.has('/assets/battle_status/002/main.png'),false,'unused status 002 stays filtered out');
   assert.ok(plan.opening.has('/assets/stage.png'));
   // Living actor with multi-frame sprite entries defers idle out of opening;
   // appearance-only boss includes frame-0-filtered idle sheet in opening.
@@ -375,6 +382,7 @@ test('BattleAssetPlan.opening isolates stage and frame0 poses while entryStreamB
   const streamed=new Set(batches.flatMap(b=>[...b.paths]));
   assert.ok(streamed.has('/assets/001/f11.png'),'selected entry frame 1 is streamed');
   assert.ok(streamed.has('/assets/001/f0.png')&&streamed.has('/assets/001/f1.png'),'deferred idle frames are streamed');
+  assert.ok(streamed.has('/assets/battle_status/039/intrinsic.png'),'starting passive status 039 is streamed during entry');
   assert.equal(streamed.has('/assets/001/f21.png'),false,'unselected entry variant is skipped');
 });
 

@@ -31,13 +31,29 @@ export class BattleAssetPlan {
     this.pairs = pairs ?? new Map(layers.flatMap(bank => bank.frames.map(pair => [`${bank.role_id}:${pair.source_frame}`, pair])));
     this.itemIds = new Set(inventory.filter(item => item.quantity > 0).map(item => String(item.id)));
     const activeStatusIds = new Set();
+    const startingStatusIds = new Set();
+    const recordStartingStatus = (id, mode = 0) => {
+      if (Number.isInteger(id) && id > 0 && mode !== 6) {
+        activeStatusIds.add(id);
+        startingStatusIds.add(id);
+      }
+    };
     for (const actor of actors ?? []) {
       for (const effect of actor.native_status_effects ?? []) {
-        if (Number.isInteger(effect?.id_raw) && effect.id_raw > 0) activeStatusIds.add(effect.id_raw);
+        recordStartingStatus(effect?.id_raw, effect?.mode_raw);
+      }
+      for (const passive of actor.equipment_passives ?? []) {
+        recordStartingStatus(passive?.effect_id_raw, passive?.mode_raw);
+      }
+      for (const slot of actor.native_status_slots ?? []) {
+        const raw = slot?.raw_hex;
+        if (typeof raw !== 'string' || raw.length < 24 || raw.slice(2, 4) === '00') continue;
+        recordStartingStatus(parseInt(raw.slice(2, 4), 16), parseInt(raw.slice(22, 24), 16));
       }
     }
     const statusSkills = Object.values(skills ?? {});
     for (const skill of statusSkills) {
+      if (Number.isInteger(skill?.effect_id_raw) && skill.effect_id_raw > 0) activeStatusIds.add(skill.effect_id_raw);
       const hex = skill?.fixed_raw_hex;
       if (typeof hex !== 'string' || hex.length !== 0x41d * 2) continue;
       for (const offset of [0x16c, 0x232]) {
@@ -49,12 +65,15 @@ export class BattleAssetPlan {
     this.base = new Set();
     this.opening = new Set();
     this.deferredReactions = new Set();
+    this.startingStatuses = new Set();
     this.deferredStatuses = new Set();
     for (const asset of descriptors) {
       if (!asset.owners.includes('shared')) continue;
       const statusMatch = asset.path.match(/^\/assets\/battle_status\/(\d{3})\//);
       if (statusMatch) {
-        if (!filterStatuses || activeStatusIds.has(Number(statusMatch[1]))) this.deferredStatuses.add(asset.path);
+        const statusId = Number(statusMatch[1]);
+        if (startingStatusIds.has(statusId)) this.startingStatuses.add(asset.path);
+        if (!filterStatuses || activeStatusIds.has(statusId)) this.deferredStatuses.add(asset.path);
       } else if (/^\/assets\/battle_ui\/fight_(?:var_textb?|miss_text)\//.test(asset.path)) {
         this.base.add(asset.path);
         this.deferredReactions.add(asset.path);
@@ -272,6 +291,10 @@ export class BattleAssetPlan {
         }
         batch3Frames.set(roleId, f3);
       }
+    }
+    if (this.startingStatuses.size) {
+      const target = batch3Paths.size ? batch3Paths : batch1Paths;
+      for (const path of this.startingStatuses) target.add(path);
     }
     const emitted = new Set();
     const lastShadowCount = new Map(
