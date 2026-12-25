@@ -299,8 +299,15 @@ export function applyNativePeriodicResourceBlock({actor,effect_raw_hex,global_05
     const maximum=(base+(divisor?idiv(Math.imul(base,100),divisor):0))|0;
     delta=idiv(Math.imul(maximum,get(0x43)),100);
   }
-  out.raw_hp=(integer(out.raw_hp,'raw_hp')+delta)|0;
-  const dead=out.raw_hp<=0;if(dead){out.raw_hp=0;out.state_raw=4;}
+  // Original 41BFB0 checked raw_hp <= 0 without linked equipment HP (0x04f99088),
+  // killing equipped party members while displayed HP was still positive.
+  // Align lethal threshold and clamp with 5005C0 direct damage (effective HP).
+  const hpBonus=integer(out.resource_bonuses?.hp_current??0,'hp_current bonus');
+  const nextRawHp=(integer(out.raw_hp,'raw_hp')+delta)|0;
+  const effectiveAfter=(nextRawHp+hpBonus)|0;
+  const dead=effectiveAfter<=0;
+  out.raw_hp=dead?(-hpBonus)|0:nextRawHp;
+  if(dead)out.state_raw=4;
   syncResources(out);
   // 41C231 / 41C49F enqueue the negated fixed HP field only for surviving actors.
   const damageNumber=(-get(0x23))|0;
