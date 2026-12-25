@@ -111,6 +111,16 @@ def verify_inputs(target='mac'):
             if page and not (WEB / page['path'].lstrip('/')).is_file():
                 raise ValueError(f'{name} 引用的纹理页缺失：{page["path"]}，请重新导出素材。')
 
+    minimap_index = WEB / 'content/minimaps/index.json'
+    if minimap_index.is_file():
+        regions = json.loads(minimap_index.read_bytes()).get('regions', {})
+        for region in regions.values():
+            image_rel = region.get('image')
+            if image_rel and not (WEB / image_rel.lstrip('/')).is_file():
+                raise ValueError(
+                    f'小地图缩略图缺失：{image_rel}，请先运行 python remake/runtime/tools/export_minimaps.py。'
+                )
+
 
 def file_digest(path):
     with path.open('rb') as stream:
