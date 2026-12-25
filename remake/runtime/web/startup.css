@@ -2,6 +2,7 @@
 .startup-viewport{position:absolute;left:50%;top:50%;width:640px;height:480px;transform:translate(-50%,-50%) scale(var(--startup-scale,1));transform-origin:center;background:#000}
 #startupCanvas{position:absolute;inset:0;width:640px;height:480px;image-rendering:pixelated}
 .startup-video{position:absolute;left:0;top:0;width:640px;height:480px;object-fit:contain;background:#000}
+.startup-video-source{width:2px;height:2px;opacity:.01;background:transparent;pointer-events:none}
 #startupButtons button,#startupOptions button{position:absolute;border:0;border-radius:0;background:transparent;padding:0;min-width:0;opacity:1;color:transparent;box-shadow:none}
 #startupButtons button:hover,#startupOptions button:hover{background:transparent}
 #startupButtons button:focus-visible,#startupOptions button:focus-visible{outline:none}

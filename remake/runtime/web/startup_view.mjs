@@ -90,6 +90,9 @@ export class StartupView {
     this.readSaves=getSaves??(()=>{const summary=getSave?.();return summary?[{slot:'manual',label:'普通存档',summary}]:[];});
     this.root=$('startMenu');this.canvas=$('startupCanvas');this.ctx=manifest?drawingContext(this.canvas):null;
     this.video=$('startupVideo');this.pressVideo=$('startupPressVideo');
+    this.videoCanvas=$('startupVideoCanvas');
+    this.videoCtx=this.videoCanvas?.getContext?.('2d',{alpha:false})??null;
+    this.videoFrameCancel=null;
     this.bonusVideo=$('startupBonusVideo');
     this.helpView=new StartupHelpView({$,loadText:loadHelpText,onChangeHd,onChangeQuestGuide,onChangeWindowedMode,getSaveLocation,onChooseSaveLocation,onResetSaveLocation,refreshSaveLocation});
     this.extraCategories=extras.filter(({key})=>key==='music'||media.extras?.[key]?.length);
@@ -137,8 +140,84 @@ export class StartupView {
       video.load();
     }
   }
+  cancelVideoPresentation(){
+    if(this.videoFrameCancel){this.videoFrameCancel();this.videoFrameCancel=null;}
+  }
+  clearVideoCanvas(){
+    if(!this.videoCtx)return;
+    this.videoCtx.fillStyle='#000';
+    this.videoCtx.fillRect(0,0,640,480);
+  }
+  drawVideoFrame(video){
+    const ctx=this.videoCtx;
+    if(!ctx||!video)return false;
+    const width=video.videoWidth,height=video.videoHeight;
+    if(!width||!height)return false;
+    const scale=Math.min(640/width,480/height);
+    const drawWidth=Math.round(width*scale),drawHeight=Math.round(height*scale);
+    const x=Math.round((640-drawWidth)/2),y=Math.round((480-drawHeight)/2);
+    if(x>0||y>0||drawWidth<640||drawHeight<480){ctx.fillStyle='#000';ctx.fillRect(0,0,640,480);}
+    ctx.drawImage(video,0,0,width,height,x,y,drawWidth,drawHeight);
+    return true;
+  }
+  presentVideo(video,epoch,{onFirstFrame=null}={}){
+    this.cancelVideoPresentation();
+    if(!video)return;
+    let active=true,presented=false;
+    let rvfcHandle=null,rafHandle=null;
+    const finishFirst=()=>{
+      if(presented)return;
+      presented=true;
+      onFirstFrame?.();
+    };
+    const stop=()=>{
+      active=false;
+      if(rvfcHandle!==null&&typeof video.cancelVideoFrameCallback==='function'){
+        video.cancelVideoFrameCallback(rvfcHandle);
+        rvfcHandle=null;
+      }
+      if(rafHandle!==null&&typeof cancelAnimationFrame==='function'){
+        cancelAnimationFrame(rafHandle);
+        rafHandle=null;
+      }
+    };
+    this.videoFrameCancel=stop;
+    const paint=()=>{
+      if(!active||this.sequence.epoch!==epoch)return false;
+      if(!this.drawVideoFrame(video))return false;
+      finishFirst();
+      return true;
+    };
+    if(typeof video.requestVideoFrameCallback==='function'){
+      const onFrame=()=>{
+        rvfcHandle=null;
+        if(!active||this.sequence.epoch!==epoch)return;
+        paint();
+        if(active&&this.sequence.epoch===epoch)rvfcHandle=video.requestVideoFrameCallback(onFrame);
+      };
+      rvfcHandle=video.requestVideoFrameCallback(onFrame);
+    }else if(typeof requestAnimationFrame==='function'){
+      const onRaf=()=>{
+        rafHandle=null;
+        if(!active||this.sequence.epoch!==epoch)return;
+        if(video.readyState>=(video.HAVE_CURRENT_DATA??2))paint();
+        if(active&&this.sequence.epoch===epoch)rafHandle=requestAnimationFrame(onRaf);
+      };
+      rafHandle=requestAnimationFrame(onRaf);
+    }else if(onFirstFrame){
+      const reveal=()=>{
+        if(!active||this.sequence.epoch!==epoch)return;
+        video.onloadeddata=null;
+        paint();
+        finishFirst();
+      };
+      video.onloadeddata=reveal;
+      if(video.readyState>=(video.HAVE_CURRENT_DATA??2))reveal();
+    }
+  }
   changeStage({stage,epoch}) {
     if(this.bonusPlayback){this.bonusPlayback=null;this.stopMedia(this.bonusVideo);}
+    this.cancelVideoPresentation();
     if(stage!=='openpress'){
       this.stopMedia(this.video);
       this.stopMedia(this.pressVideo);
@@ -146,11 +225,12 @@ export class StartupView {
     const waitingForMenu=stage==='menu'&&!this.ctx;
     this.pending=false;this.rotation=null;this.root.hidden=stage==='closed'||waitingForMenu;
     this.root.dataset.stage=waitingForMenu?'menu-loading':stage;
-    if(stage==='closed')return;
-    if(waitingForMenu){this.onStage('menu-loading');return;}
+    if(stage==='closed'){if(this.videoCanvas)this.videoCanvas.hidden=true;return;}
+    if(waitingForMenu){if(this.videoCanvas)this.videoCanvas.hidden=true;this.onStage('menu-loading');return;}
     this.onStage(stage);
     this.resize();this.root.focus({preventScroll:true});
     const isMenu=stage==='menu';this.canvas.hidden=!isMenu;
+    if(this.videoCanvas)this.videoCanvas.hidden=isMenu;
     this.$('startupButtons').hidden=!isMenu;this.$('startupOptions').hidden=true;
     this.helpView.show(null);
     if(isMenu){
@@ -171,17 +251,15 @@ export class StartupView {
     video.onended=()=>this.sequence.complete(epoch);
     video.onerror=()=>{if(this.sequence.epoch!==epoch)return;this.log({type:'startup-media-error',stage,error:video.error?.message});this.sequence.fail(epoch);};
     if(stage==='openpress'){
+      // Keep the final preopenpress frame on the shared canvas until openpress
+      // presents its first live frame, avoiding both black drops and Windows
+      // hardware video overlay switches.
+      this.drawVideoFrame(this.video);
       if(!video.src)video.src=clip.url;
       if(video.error){video.onerror();return;}
-      // Keep the ended transition on top until the loop has a decoded frame.
-      const reveal=()=>{
-        if(this.sequence.epoch!==epoch)return;
-        video.onloadeddata=null;
-        this.stopMedia(this.video);
-      };
-      video.onloadeddata=reveal;
-      if(video.readyState>=video.HAVE_CURRENT_DATA)reveal();
+      this.presentVideo(video,epoch,{onFirstFrame:()=>this.stopMedia(this.video)});
     }else{
+      this.clearVideoCanvas();
       video.src=clip.url;
       if(stage==='gametitle')video.onloadedmetadata=()=>{
         video.onloadedmetadata=null;
@@ -192,6 +270,7 @@ export class StartupView {
         this.pressVideo.src=clips.openpress.url;
         this.pressVideo.hidden=false;
       }
+      this.presentVideo(video,epoch);
     }
     this.announce(stage==='gametitle'?'片头电影，Esc跳过':stage==='preopenpress'?'启动提示过渡':'按空格进入主菜单');
     this.log({type:'startup-media-enter',stage,source:clip.source,url:clip.url,loop:video.loop});
