@@ -19,6 +19,11 @@ from urllib.request import urlopen
 import zipfile
 
 from PIL import Image
+
+_TOOLS_DIR = str(Path(__file__).resolve().parent)
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+
 from export_game_font import publish_font
 from release_hd_assets import build_hd_assets, build_original_packs
 
@@ -36,7 +41,10 @@ WIN_PYTHON_ZIP = 'python-3.12.9-embed-amd64.zip'
 WIN_PYTHON_URL = f'https://www.python.org/ftp/python/3.12.9/{WIN_PYTHON_ZIP}'
 WIN_PYTHON_SHA256 = '615861fb801e8b04c847598db4e1e46e4b046295017caa37cb5486dde72b5865'
 WIN_PILLOW_WHL = 'pillow-12.3.0-cp312-cp312-win_amd64.whl'
-WIN_PILLOW_URL = 'https://files.pythonhosted.org/packages/py3/p/pillow/' + WIN_PILLOW_WHL
+WIN_PILLOW_URL = (
+    'https://files.pythonhosted.org/packages/45/89/'
+    'da2f7971a317f83d807fdd4065c0af40208e59e692cc43d315a71a0e96d1/' + WIN_PILLOW_WHL
+)
 WIN_PILLOW_SHA256 = 'a2b55dd6b2a4c4b7d87ffa56bdb33fdc5fdb9a462173861a7bc097f17d91cb09'
 APP_NAME = '第七封印'
 BUNDLE_ID = 'com.seventhseal.remake'
