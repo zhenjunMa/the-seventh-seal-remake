@@ -47,7 +47,11 @@ import {applyNativeRevival, revivalTargetEligibility} from './battle_revival.mjs
 import {applyNativeSupport, supportTargetEligibility} from './battle_support.mjs';
 import {skillGrowthSource, recordNativeSkillPractice} from './battle_skill_growth.mjs';
 import {requiredSkillLevel} from './battle_skill_access.mjs';
-import {nativeEffectContextForTarget} from './combat_rules.mjs';
+import {
+  resolveAction as nativeResolveAction,
+  applyNativeDamage as nativeApplyDamage,
+  nativeEffectContextForTarget,
+} from './combat_rules.mjs';
 import {
   nativeVerticalState,
   createNativeVertical,
@@ -67,6 +71,32 @@ import {
 import {retainDefinition} from '../content/immutable_definition.mjs';
 
 const copy = (value) => structuredClone(value);
+const decodedFixedBytes = new Map();
+function fixedBytes(hex) {
+  let bytes = decodedFixedBytes.get(hex);
+  if (!bytes) {
+    bytes = Uint8Array.from(hex.match(/../g), (x) => parseInt(x, 16));
+    if (decodedFixedBytes.size >= 4096) decodedFixedBytes.clear();
+    decodedFixedBytes.set(hex, bytes);
+  }
+  return bytes;
+}
+function cloneCommandEntry(command) {
+  return command ? {...command} : command;
+}
+function cloneSchedulerSnapshot(scheduler) {
+  if (!scheduler) return scheduler;
+  const out = {...scheduler};
+  if (scheduler.pending !== undefined) out.pending = cloneCommandEntry(scheduler.pending);
+  if (Array.isArray(scheduler.queued_commands)) out.queued_commands = scheduler.queued_commands.map(cloneCommandEntry);
+  return out;
+}
+function cloneCommandOrder(order) {
+  if (!order) return order;
+  const out = {};
+  for (const [id, list] of Object.entries(order)) out[id] = Array.isArray(list) ? [...list] : list;
+  return out;
+}
 // 41BFB0 can request category4 death at rawHP0 while linked equipment keeps
 // effective/display HP positive. 4FFE90 and 519DD0 advance death through5/7;
 // 4FFA30 excludes the completed category7 actor, regardless of that HP bonus.
@@ -168,7 +198,7 @@ export class BattleController {
       test_exit_requested,
     } = state;
     const mode = (state.source.runtime_configuration ?? state.source.skill_configuration)?.mode;
-    return copy({
+    return {
       id,
       phase,
       round,
@@ -177,13 +207,13 @@ export class BattleController {
       enemy_id,
       error,
       outcome,
-      scheduler,
-      rewards,
+      scheduler: cloneSchedulerSnapshot(scheduler),
+      rewards: rewards ? copy(rewards) : rewards,
       test_mode,
       test_exit_requested,
-      chain: state.reward_ledger?.chain ?? null,
-      lifecycle_events: state.lifecycle_events ?? [],
-      pending_outcome: state.pending_outcome ?? null,
+      chain: state.reward_ledger?.chain ? {...state.reward_ledger.chain} : null,
+      lifecycle_events: (state.lifecycle_events ?? []).map((event) => ({...event})),
+      pending_outcome: state.pending_outcome ? {...state.pending_outcome} : null,
       ready_player_ids: this.readyPlayerIds(),
       command_available: this.canCommand(),
       input_busy:
@@ -191,7 +221,10 @@ export class BattleController {
         this.activeActions?.has(player_id) ||
         (this.running && scheduler?.active_actor_id === player_id),
       action_busy: this.running,
-      source: {runtime_configuration: {mode}, player_command_order: state.source.player_command_order},
+      source: {
+        runtime_configuration: {mode},
+        player_command_order: cloneCommandOrder(state.source.player_command_order),
+      },
       actors: state.actors.map(
         ({
           id,
@@ -217,21 +250,21 @@ export class BattleController {
           id,
           name,
           side,
-          hp,
-          mp,
+          hp: {current: hp.current, maximum: hp.maximum},
+          mp: {current: mp.current, maximum: mp.maximum},
           alive,
-          charge,
+          charge: charge ? {...charge} : charge,
           state_raw,
           party_slot_zero_based,
           life_epoch,
-          idle_pose,
+          idle_pose: idle_pose ? {...idle_pose} : idle_pose,
           native_active,
           native_x_raw,
           native_z_raw,
           native_vertical_render_z_raw,
           status_flags_raw,
-          current_skill_kind_raw:parseInt(current_skill?.fixed_raw_hex?.slice(0,2)??'00',16),
-          native_status_effects:native_status_effects??[],
+          current_skill_kind_raw: parseInt(current_skill?.fixed_raw_hex?.slice(0, 2) ?? '00', 16),
+          native_status_effects: native_status_effects ? native_status_effects.map((e) => ({...e})) : [],
           defending: Boolean(defense_half_raw),
           escaped: state_raw === 11,
         }),
@@ -243,7 +276,7 @@ export class BattleController {
             source_frame: this.impactSummary.last.presentation?.source_frame,
           }
         : null,
-    });
+    };
   }
   recordImpact(entry, historyIndex) {
     const summary = (this.impactSummary ??= {count: 0, last: null, index: -1});
@@ -1213,7 +1246,7 @@ export class BattleController {
                 : {actor: pulsed, trace: []};
             },
           });
-          Object.assign(actor, update.actor);
+          if (update.ticks > 0) Object.assign(actor, update.actor);
           for (const feedback of update.periodic_feedback) this.onPeriodicFeedback?.(actor.id, feedback, now);
           for (const response of update.periodic_reactions ?? [])
             if (this.lifecycleEnabled && response.skill) {
@@ -1872,17 +1905,15 @@ export class BattleController {
       // 5055D0 retains the source index in each carrier. A later owner idle,
       // reaction or command never changes an already allocated effect's skill
       // and its contact must not restore the owner's previous CHR record.
-      const source = copy(
-          step.independent_carrier
-            ? descriptor
-              ? descriptor.skill
-              : plan.kind === 'single'
-                ? selected
-                : this.sequenceSkill(striker, step.source_skill_index)
-            : striker.current_skill,
-        ),
+      const source = step.independent_carrier
+          ? descriptor
+            ? descriptor.skill
+            : plan.kind === 'single'
+              ? selected
+              : this.sequenceSkill(striker, step.source_skill_index)
+          : striker.current_skill,
         before = copy({attacker: striker, target: victim ?? null}),
-        fixed = Uint8Array.from(source.fixed_raw_hex.match(/../g), (x) => parseInt(x, 16));
+        fixed = fixedBytes(source.fixed_raw_hex);
       const isRevival = source.battle_handler === 'native-revival',
         isSupport = source.battle_handler === 'native-support';
       if (!isRevival && !isSupport)
@@ -1890,9 +1921,7 @@ export class BattleController {
           !step.effect_contact || source.effect_context?.effect_token === step.effect_token,
           '法术特效接触来源缺失',
         );
-      const targetFixed = victim
-        ? Uint8Array.from(victim.current_skill.fixed_raw_hex.match(/../g), (x) => parseInt(x, 16))
-        : null;
+      const targetFixed = victim ? fixedBytes(victim.current_skill.fixed_raw_hex) : null;
       let result;
       if (isSupport) {
         if (!victim || victim.side !== striker.side || !supportTargetEligibility(victim, source).available)
@@ -1990,8 +2019,8 @@ export class BattleController {
         };
       else
         result = this.resolveAction({
-          attacker: copy(striker),
-          target: copy(victim),
+          attacker: this.resolveAction === nativeResolveAction ? striker : copy(striker),
+          target: this.resolveAction === nativeResolveAction ? victim : copy(victim),
           skill: source,
           rng: this.rng,
           context: {
@@ -2031,7 +2060,11 @@ export class BattleController {
             if (command) this.cancelQueuedCommand(command, 'actor-status');
           }
         }
-        const applied = this.applyDamage(copy(victim), copy(result), this.nativeContext());
+        const applied = this.applyDamage(
+          this.applyDamage === nativeApplyDamage ? victim : copy(victim),
+          this.applyDamage === nativeApplyDamage ? result : copy(result),
+          this.nativeContext(),
+        );
         actorShape(applied);
         requireValue(
           applied.hp.current <= victim.hp.current && applied.id === victim.id,
@@ -2111,19 +2144,21 @@ export class BattleController {
         reaction_descriptor: reaction?.skill ? copy(reaction) : null,
         interrupt_actor_id: lethal || reaction?.skill || reaction?.kind === 'idle' ? victim?.id : null,
       };
+      const afterSnapshot = copy({attacker: striker, target: victim ?? null});
+      const stepSnapshot = copy(step);
       const contact = {
         key: step.contact_key,
-        source: copy(step),
+        source: stepSnapshot,
         result: presented,
         before,
-        after: copy({attacker: striker, target: victim ?? null}),
+        after: afterSnapshot,
       };
       seen.set(step.contact_key, presented);
       entry.contacts.push(contact);
       entry.result = copy(result);
       this.recordImpact(entry, historyIndex);
-      entry.presentation = copy(step);
-      entry.after = copy({attacker: striker, target: victim ?? null});
+      entry.presentation = stepSnapshot;
+      entry.after = afterSnapshot;
       this.log({
         type: 'battle-impact',
         battle_id: this.state.id,
@@ -2151,7 +2186,7 @@ export class BattleController {
               trace: copy(reaction.trace),
             }
           : null,
-        presentation: copy(step),
+        presentation: stepSnapshot,
       });
       this.publish();
       return presented;
@@ -2160,7 +2195,7 @@ export class BattleController {
       if (step.carrier_target_ids) return step.carrier_target_ids;
       const source =
           plan.kind === 'single' ? selected : this.sequenceSkill(attacker, step.source_skill_index),
-        fixed = Uint8Array.from(source.fixed_raw_hex.match(/../g), (x) => parseInt(x, 16));
+        fixed = fixedBytes(source.fixed_raw_hex);
       if (!fixed[0x24]) return [target.id];
       return this.state.actors
         .filter((actor) =>

@@ -16,6 +16,7 @@ import {BattlePlayback} from './core/battle/battle_playback.mjs';
 import {createDeathParticleSurface} from './death_particles.mjs';
 import {battleViewport,battleActorPositions,battleActorCategory} from './core/battle/battle_layout.mjs';
 import {battleResources,drawBattleImage} from './core/battle/battle_resources.mjs';
+import {isBitmapCpuReleased} from './core/resources/bitmap_residency.mjs';
 import {imageRegions} from './core/resources/image_regions.mjs';
 import {runtimeContent,requireRegisteredRoles} from './core/content/content_registry.mjs';
 import {validateBattleStatusView,battleStatusAssets,drawBattleStatuses,visibleBattleStatuses} from './battle_status_view.mjs';
@@ -849,14 +850,14 @@ export class BattleView {
     return pages;
   }
 
-  async _loadAssets(assets,label,{onProgress=()=>{},onPageReady=null,isCurrent=()=>true,signal,prefetchedResources,concurrency,regionFilters}={}){
+  async _loadAssets(assets,label,{onProgress=()=>{},onPageReady=null,isCurrent=()=>true,signal,prefetchedResources,concurrency,regionFilters,keepCpu=true}={}){
     signal?.throwIfAborted();
     const scope=this.resourcePool?.createScope(label);let closed=false;
     const lease={images:null,unpin:null,get closed(){return closed;},release:()=>{if(closed)return;closed=true;lease.unpin?.();lease.unpin=null;scope?.release();this.resourceScopes.delete(lease);}};
     this.resourceScopes.add(lease);
     signal?.addEventListener('abort',lease.release,{once:true});
     try{
-      lease.images=scope?await scope.prepare(assets,{...prefetchedResources,onProgress,onPageReady,isCurrent,concurrency,regionFilters}):await this._prepareImages(assets,null,onProgress,()=>!closed&&isCurrent());
+      lease.images=scope?await scope.prepare(assets,{...prefetchedResources,onProgress,onPageReady,isCurrent,concurrency,regionFilters,keepCpu}):await this._prepareImages(assets,null,onProgress,()=>!closed&&isCurrent());
       if(closed||!isCurrent())throw abortError();
       for(const [path,image]of lease.images)this.images.set(path,image);
       return lease;
@@ -923,12 +924,12 @@ export class BattleView {
       reusable.lease=null;
       for(const [path,image]of lease.images)this.images.set(path,image);
     }else{
-      lease=await this._loadAssets(this.actionAssets(result),'battle-action',{signal});
+      lease=await this._loadAssets(this.actionAssets(result),'battle-action',{signal,keepCpu:false});
     }
     try{
       lease.unpin??=this.pinResources?.(lease.images);
       if(!this.areResourcesUploaded?.(lease.images)){
-        await this.onResourcesPrepared?.(lease.images,signal,{urgent:true});
+        await this.onResourcesPrepared?.(lease.images,signal,{urgent:true,releaseCpu:true});
       }
       signal?.throwIfAborted();
       if(queued&&this.queuedPrefetches.get(key)===queued){
@@ -996,14 +997,14 @@ export class BattleView {
       const onPageReady=this.onPageReady?bitmap=>{
         if(signal.aborted||streamed.has(bitmap))return;
         streamed.add(bitmap);
-        void this.onPageReady(bitmap,signal,{priority:'command',maxPerFrame:2,sliceHeight:512}).catch(()=>{});
+        void this.onPageReady(bitmap,signal,{priority:'command',maxPerFrame:2,sliceHeight:512,releaseCpu:true}).catch(()=>{});
       }:null;
-      const lease=await this._loadAssets(plan.assets(paths),'battle-lookahead',{signal,concurrency:2,onPageReady});
+      const lease=await this._loadAssets(plan.assets(paths),'battle-lookahead',{signal,concurrency:2,onPageReady,keepCpu:false});
       if(signal.aborted){lease.release();return;}
       lease.unpin=this.pinResources?.(lease.images);
       prefetch.lease=lease;
       prefetch.resolveDecoded();
-      await this.onResourcesPrepared?.(lease.images,signal,{priority:'command',maxPerFrame:2,sliceHeight:512});
+      await this.onResourcesPrepared?.(lease.images,signal,{priority:'command',maxPerFrame:2,sliceHeight:512,releaseCpu:true});
     }catch(error){
       if(signal.aborted)return;
       if(this.commandPrefetch===prefetch)this.commandPrefetch=null;
@@ -1346,10 +1347,19 @@ export class BattleView {
   _particleEffect(actorId,roleId,mode,event,appearance=false){
     if(!globalThis.document?.createElement)return null; // headless timing adapter
     const role=this.meta.roles.find(r=>r.id===roleId),pose=this.lastActorPoses.get(actorId);
-    const fallback=appearance?role.idle:role.reaction,action=role.actions.find(a=>a.index===(pose?.action_index??fallback.action_index));
-    const frame=pose?.action_frame??(appearance?fallback.frames[0]:fallback.frames.at(-1)),pair=this.lifecyclePairs.get(`${roleId}:${action.first_frame+frame}`);
-    const image=this.images.get(pair?'/'+pair.main.path:action.sheet);
-    if(!image)return null;
+    const fallback=appearance?role.idle:role.reaction;
+    let action=role.actions.find(a=>a.index===(pose?.action_index??fallback.action_index));
+    let frame=pose?.action_frame??(appearance?fallback.frames[0]:fallback.frames.at(-1));
+    let pair=this.lifecyclePairs.get(`${roleId}:${action.first_frame+frame}`);
+    let image=this.images.get(pair?'/'+pair.main.path:action.sheet);
+    const unreadable=img=>!img||(img.packed&&img.regions.some(r=>isBitmapCpuReleased(img.pool?.pages?.get(r[4])?.bitmap)));
+    if(unreadable(image)){
+      action=role.actions.find(a=>a.index===fallback.action_index)??action;
+      frame=appearance?fallback.frames[0]:fallback.frames.at(-1);
+      pair=this.lifecyclePairs.get(`${roleId}:${action.first_frame+frame}`);
+      image=this.images.get(pair?'/'+pair.main.path:action.sheet);
+    }
+    if(unreadable(image))return null;
     const {scaleX,scaleY,anchorX,anchorY}=this._spriteGeometry(role,this._slots(null)[actorId]?.[1]);
     const source=document.createElement('canvas');source.width=Math.ceil(role.frame_width*scaleX);source.height=Math.ceil(role.frame_height*scaleY);
     const c=source.getContext('2d',{willReadFrequently:true});c.imageSmoothingEnabled=false;

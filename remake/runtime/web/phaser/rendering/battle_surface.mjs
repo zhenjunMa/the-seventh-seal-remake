@@ -1,6 +1,7 @@
 import {TextureCache} from './texture_cache.mjs';
 import {pixelSprite} from './pixel_sprite.mjs';
 import {drawImageRegion} from '../../core/resources/image_regions.mjs';
+import {bitmapSize} from '../../core/resources/bitmap_residency.mjs';
 
 const properties=['globalAlpha','globalCompositeOperation','fillStyle','strokeStyle','lineWidth','font','textAlign','textBaseline','lineJoin','nativeColorSubtract','nativeAppearance'];
 const rgba=value=>{
@@ -137,14 +138,21 @@ export class BattleSurface {
     this.textures.trimTo(textureBudget,keepTexture);
   }
   prepareImages(images){
-    for(const source of imageSources(images))if(source.width<=this.textures.maxSize&&source.height<=this.textures.maxSize)this.textures.texture(source);
+    for(const source of imageSources(images)){
+      if(this.textures.sources.has(source)){this.textures.texture(source);continue;}
+      const {width,height}=bitmapSize(source);
+      if(width<=this.textures.maxSize&&height<=this.textures.maxSize)this.textures.texture(source);
+    }
   }
   imagesPrepared(images){
     for(const image of images.values()){
       if(image.packed&&image.regions.some(region=>!image.pool.pages.get(region[4])?.bitmap))return false;
     }
-    return [...imageSources(images)].every(source=>source.width>this.textures.maxSize||
-      source.height>this.textures.maxSize||this.textures.sources.has(source));
+    return [...imageSources(images)].every(source=>{
+      if(this.textures.sources.has(source))return true;
+      const {width,height}=bitmapSize(source);
+      return width>this.textures.maxSize||height>this.textures.maxSize;
+    });
   }
   pinImages(images){
     return images?this.textures.pin(imageSources(images)):()=>{};
@@ -162,7 +170,7 @@ export class BattleSurface {
     if(this.uploadQueue.size&&this.uploadClock&&!this.uploadClock.closed)this._scheduleUploadPump(this.uploadClock);
   }
   _recomputeUploadEntry(entry){
-    let priority=Infinity,urgent=false,textureBudget=0,maxPerFrame=1,urgentMaxPerFrame=3,urgentBudgetMs=6,sliceHeight=256;
+    let priority=Infinity,urgent=false,textureBudget=0,maxPerFrame=1,urgentMaxPerFrame=3,urgentBudgetMs=6,sliceHeight=256,releaseCpu=false;
     for(const waiter of entry.waiters){
       if(waiter.priority<priority)priority=waiter.priority;
       if(waiter.urgent)urgent=true;
@@ -171,10 +179,11 @@ export class BattleSurface {
       if(waiter.urgentMaxPerFrame>urgentMaxPerFrame)urgentMaxPerFrame=waiter.urgentMaxPerFrame;
       if(waiter.urgentBudgetMs>urgentBudgetMs)urgentBudgetMs=waiter.urgentBudgetMs;
       if(waiter.sliceHeight>sliceHeight)sliceHeight=waiter.sliceHeight;
+      if(waiter.releaseCpu)releaseCpu=true;
     }
     entry.priority=priority;entry.urgent=urgent;entry.textureBudget=textureBudget;
     entry.maxPerFrame=maxPerFrame;entry.urgentMaxPerFrame=urgentMaxPerFrame;
-    entry.urgentBudgetMs=urgentBudgetMs;entry.sliceHeight=sliceHeight;
+    entry.urgentBudgetMs=urgentBudgetMs;entry.sliceHeight=sliceHeight;entry.releaseCpu=releaseCpu;
   }
   _detachUploadWaiter(entry,waiter){
     if(!entry.waiters.delete(waiter))return;
@@ -215,8 +224,9 @@ export class BattleSurface {
       if(!entry)break;
       const source=entry.source;
       if(this.textures.sources.has(source)){this._settleUploadEntry(entry,false);continue;}
-      const bytes=source.width*source.height*4;
-      const currentBytes=this.textures.snapshot().bytes;
+      const {width,height}=bitmapSize(source);
+      const bytes=width*height*4;
+      const currentBytes=this.textures.totalBytes;
       for(const waiter of [...entry.waiters]){
         if(Number.isFinite(waiter.textureBudget)&&currentBytes+bytes>waiter.textureBudget){
           this._detachUploadWaiter(entry,waiter);
@@ -232,10 +242,10 @@ export class BattleSurface {
       try{
         const started=performance.now();
         // Keep uploads sliced even during transition so large 2K textures never
-        // stall the 60fps transition animation; entry uses larger 1024px slices.
-        const done=this.textures.uploadSlice(source,{sliceHeight:entry.sliceHeight});
+        // stall the 60fps transition animation; entry uses larger 512px slices.
+        const done=this.textures.uploadSlice(source,{sliceHeight:entry.sliceHeight,releaseCpu:entry.releaseCpu});
         const elapsed=performance.now()-started;
-        this.onUploadSample?.({elapsed,urgent:entry.urgent,sliced:!entry.urgent,width:source.width,height:source.height,done});
+        this.onUploadSample?.({elapsed,urgent:entry.urgent,sliced:!entry.urgent,width,height,done});
         if(clock){
           this.uploadCount=(this.uploadCount??0)+1;
           this.uploadTime=(this.uploadTime??0)+elapsed;
@@ -255,19 +265,21 @@ export class BattleSurface {
       this._pumpUploads(clock);
     },{onCancel:()=>{this.uploadTask=null;}});
   }
-  prepareBitmap(source,{signal,clock,textureBudget=Infinity,priority=null,maxPerFrame=1,urgent=false,urgentMaxPerFrame=3,urgentBudgetMs=6,sliceHeight=256}={}){
+  prepareBitmap(source,{signal,clock,textureBudget=Infinity,priority=null,maxPerFrame=1,urgent=false,urgentMaxPerFrame=3,urgentBudgetMs=6,sliceHeight=256,releaseCpu=false}={}){
     if(signal?.aborted)return Promise.reject(signal.reason);
-    if(!source||source.width>this.textures.maxSize||source.height>this.textures.maxSize||this.textures.sources.has(source))return Promise.resolve(false);
-    const bytes=source.width*source.height*4;
-    if(Number.isFinite(textureBudget)&&this.textures.snapshot().bytes+bytes>textureBudget)return Promise.resolve(false);
+    if(!source||this.textures.sources.has(source))return Promise.resolve(false);
+    const {width,height}=bitmapSize(source);
+    if(width>this.textures.maxSize||height>this.textures.maxSize)return Promise.resolve(false);
+    const bytes=width*height*4;
+    if(Number.isFinite(textureBudget)&&this.textures.totalBytes+bytes>textureBudget)return Promise.resolve(false);
     const level=uploadPriority(priority,urgent);
     return new Promise((resolve,reject)=>{
       let entry=this.uploadQueue.get(source);
       if(!entry){
-        entry={source,waiters:new Set(),seq:++this.uploadSeq,priority:level,urgent:Boolean(urgent),textureBudget,maxPerFrame,urgentMaxPerFrame,urgentBudgetMs,sliceHeight};
+        entry={source,waiters:new Set(),seq:++this.uploadSeq,priority:level,urgent:Boolean(urgent),textureBudget,maxPerFrame,urgentMaxPerFrame,urgentBudgetMs,sliceHeight,releaseCpu:Boolean(releaseCpu)};
         this.uploadQueue.set(source,entry);
       }
-      const waiter={resolve,reject,signal,priority:level,urgent:Boolean(urgent),textureBudget,maxPerFrame,urgentMaxPerFrame,urgentBudgetMs,sliceHeight,onAbort:null};
+      const waiter={resolve,reject,signal,priority:level,urgent:Boolean(urgent),textureBudget,maxPerFrame,urgentMaxPerFrame,urgentBudgetMs,sliceHeight,releaseCpu:Boolean(releaseCpu),onAbort:null};
       waiter.onAbort=()=>{
         this._detachUploadWaiter(entry,waiter);
         reject(signal.reason);
@@ -283,12 +295,14 @@ export class BattleSurface {
       }
     });
   }
-  async prepareEntryImages(images,{signal,clock,textureBudget=Infinity,priority=null,maxPerFrame=1,urgent=false,urgentMaxPerFrame=3,urgentBudgetMs=6,sliceHeight=256}={}){
+  async prepareEntryImages(images,{signal,clock,textureBudget=Infinity,priority=null,maxPerFrame=1,urgent=false,urgentMaxPerFrame=3,urgentBudgetMs=6,sliceHeight=256,releaseCpu=false}={}){
     signal?.throwIfAborted();
     const tasks=[];
     for(const source of imageSources(images)){
-      if(source.width>this.textures.maxSize||source.height>this.textures.maxSize||this.textures.sources.has(source))continue;
-      tasks.push(this.prepareBitmap(source,{signal,clock,textureBudget,priority,maxPerFrame,urgent,urgentMaxPerFrame,urgentBudgetMs,sliceHeight}));
+      if(this.textures.sources.has(source))continue;
+      const {width,height}=bitmapSize(source);
+      if(width>this.textures.maxSize||height>this.textures.maxSize)continue;
+      tasks.push(this.prepareBitmap(source,{signal,clock,textureBudget,priority,maxPerFrame,urgent,urgentMaxPerFrame,urgentBudgetMs,sliceHeight,releaseCpu}));
     }
     if(tasks.length)await Promise.all(tasks);
   }
@@ -323,7 +337,8 @@ export class BattleSurface {
   clearRect(){}
   drawImage(source,...args){
     if(source.packed){drawImageRegion(this,source,...args);return;}
-    let sx=0,sy=0,sw=source.width,sh=source.height,dx,dy,dw=sw,dh=sh;
+    const {width:srcW,height:srcH}=bitmapSize(source);
+    let sx=0,sy=0,sw=srcW,sh=srcH,dx,dy,dw=sw,dh=sh;
     if(args.length===2)[dx,dy]=args;
     else if(args.length===4)[dx,dy,dw,dh]=args;
     else if(args.length===8)[sx,sy,sw,sh,dx,dy,dw,dh]=args;
@@ -332,7 +347,7 @@ export class BattleSurface {
     const target=this.rectangle(dx,dy,dw,dh),visible=intersect(target,this.clipRect);
     if(sw<=0||sh<=0||visible.width<=0||visible.height<=0)return;
     // Clip both against the source dimensions and the active logical viewport.
-    const bounds=intersect({x:sx,y:sy,width:sw,height:sh},{x:0,y:0,width:source.width,height:source.height});
+    const bounds=intersect({x:sx,y:sy,width:sw,height:sh},{x:0,y:0,width:srcW,height:srcH});
     const area=intersect(visible,{x:target.x+(bounds.x-sx)*target.width/sw,y:target.y+(bounds.y-sy)*target.height/sh,
       width:bounds.width*target.width/sw,height:bounds.height*target.height/sh});
     if(area.width<=0||area.height<=0)return;

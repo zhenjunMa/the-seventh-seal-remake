@@ -316,9 +316,20 @@ export function applyNativePeriodicResourceBlock({actor,effect_raw_hex,global_05
 }
 export function tickNativeStatuses({actor,threshold,now,data,rng,onPeriodicEffect,global_055ee004=0,content=runtimeContent}){
   validateForestStatusData(data,content);integer(threshold,'native status threshold');integer(now,'native elapsed time');
-  let records=slots(actor,data);const out=clone(actor),trace=[],expired=[],periodic_reactions=[],periodic_feedback=[];let ticks=0,cancel_command=false,death_requested=false;
-  const controlling=flags(out)&0xe0;
+  let records=slots(actor,data);
+  const controlling=flags(actor)&0xe0;
   const controlledIndex=controlling?records.findIndex(record=>record.raw[1]&&record.raw[0xb]!==6&&(record.view.getUint32(0xb8,true)&0xe0)):-1;
+  let hasDue=false;
+  for(let index=0;index<records.length;index++){
+    if(controlling&&index!==controlledIndex)continue;
+    const b=records[index];if(!b.raw[1]||b.raw[0xb]===6)continue;
+    const metadata=effectMetadata(data,b.raw[1]);
+    if(((now-b.view.getInt32(0x17,true))|0)>=metadata.interval_ms){hasDue=true;break;}
+  }
+  if(!hasDue){
+    return {actor:actor.native_status_effects?actor:presentStatuses({...actor}),ticks:0,expired:[],cancel_command:false,death_requested:false,periodic_reactions:[],periodic_feedback:[],trace:[],evidence:data.evidence['0x509e10']};
+  }
+  const out=clone(actor),trace=[],expired=[],periodic_reactions=[],periodic_feedback=[];let ticks=0,cancel_command=false,death_requested=false;
   for(let index=0;index<records.length;index++){
     if(controlling&&index!==controlledIndex)continue;
     let b=records[index];if(!b.raw[1]||b.raw[0xb]===6)continue;

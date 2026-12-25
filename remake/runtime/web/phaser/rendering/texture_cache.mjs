@@ -1,8 +1,8 @@
-import {bitmapResident,onBitmapEvicted} from '../../core/resources/bitmap_residency.mjs';
+import {bitmapResident,bitmapSize,markBitmapUploaded,releaseBitmapCpu,onBitmapEvicted} from '../../core/resources/bitmap_residency.mjs';
 import {imageRegions,isHdBitmap,markHdBitmap} from '../../core/resources/image_regions.mjs';
 import {hdImagesEnabled} from '../../core/resources/hd_images.mjs';
 const DEFAULT_ATLAS_BUDGET_SD=640*1024*1024;
-const DEFAULT_ATLAS_BUDGET_HD=1152*1024*1024;
+const DEFAULT_ATLAS_BUDGET_HD=1536*1024*1024;
 let serial=0;
 const cutKey=(left,top,width,height)=>`${left},${top},${width},${height}`;
 
@@ -39,7 +39,7 @@ function clampTexture(gl,texture){
 export class TextureCache {
   constructor(scene,{idleFrames=120,budgetBytes=64*1024*1024,atlasBudgetBytes=null,maxFrames=512}={}){
     Object.assign(this,{scene,idleFrames,budgetBytes,atlasBudgetBytes,maxFrames});this.sources=new WeakMap();this.entries=new Set();this.frame=0;
-    this.byTexture=new WeakMap();this.pins=new Map();this.warmRetainer=null;this.atlasBudgetOverride=null;
+    this.byTexture=new WeakMap();this.pins=new Map();this.warmRetainer=null;this.atlasBudgetOverride=null;this.cpuReleasePolicy=null;this.totalBytes=0;
     const gl=scene.game?.renderer?.gl;this.maxSize=Math.min(4096,gl?gl.getParameter(gl.MAX_TEXTURE_SIZE):2048);
     this.cuts=new WeakMap();this.cutOwners=new WeakMap();
     this.staging=new Map();this.sliceCanvas=null;this.sliceCtx=null;
@@ -51,7 +51,10 @@ export class TextureCache {
       if(entry.used===this.frame)entry.releaseBitmap=retain();
       else this.remove(entry);
     });
-    this.stats={created:0,removed:0,frames_created:0,uploads:0,uploaded_bytes:0,sliced_uploads:0};
+    this.stats={created:0,removed:0,frames_created:0,uploads:0,sync_uploads:0,uploaded_bytes:0,sliced_uploads:0,cpu_released:0,cpu_released_bytes:0};
+  }
+  setCpuReleasePolicy(policy){
+    this.cpuReleasePolicy=policy??null;
   }
   effectiveAtlasBudget(){
     if(this.atlasBudgetBytes!==null&&this.atlasBudgetBytes!==undefined)return this.atlasBudgetBytes;
@@ -79,7 +82,7 @@ export class TextureCache {
     this.staging.delete(source);
     this.scene.game?.renderer?.deleteTexture?.(stage.glTexture);
   }
-  uploadSlice(source,{sliceHeight=256,complete=false}={}){
+  uploadSlice(source,{sliceHeight=256,complete=false,releaseCpu=false}={}){
     if(!source)throw new Error('Phaser 素材尚未准备');
     if(this.sources.has(source))return true;
     const renderer=this.scene.game?.renderer,gl=renderer?.gl;
@@ -87,7 +90,7 @@ export class TextureCache {
       typeof document==='undefined'||source.gpuRasterRevision!==undefined||
       source.width>this.maxSize||source.height>this.maxSize||
       (!this.staging.has(source)&&(source.height<=sliceHeight||source.width*source.height*4<=2*1024*1024))){
-      this.texture(source);
+      this.texture(source,{fromSlice:true});
       return true;
     }
     let stage=this.staging.get(source);
@@ -100,55 +103,82 @@ export class TextureCache {
     }
     const y=stage.y,h=complete?stage.height-y:Math.min(sliceHeight,stage.height-y);
     if(h>0){
-      if(!this.sliceCanvas){
-        this.sliceCanvas=document.createElement('canvas');
-        this.sliceCtx=this.sliceCanvas.getContext('2d');
-      }
-      if(this.sliceCanvas.width!==stage.width||this.sliceCanvas.height!==h){
-        this.sliceCanvas.width=stage.width;
-        this.sliceCanvas.height=h;
-      }
-      this.sliceCtx.globalCompositeOperation='copy';
-      this.sliceCtx.drawImage(source,0,y,stage.width,h,0,0,stage.width,h);
+      const directWebgl2=typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext
+        &&typeof gl.UNPACK_ROW_LENGTH==='number'&&typeof gl.UNPACK_SKIP_ROWS==='number';
       gl.activeTexture(gl.TEXTURE0);
       const previousBinding=gl.getParameter(gl.TEXTURE_BINDING_2D);
       gl.bindTexture(gl.TEXTURE_2D,stage.glTexture.webGLTexture);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
-      gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,gl.RGBA,gl.UNSIGNED_BYTE,this.sliceCanvas);
-      gl.bindTexture(gl.TEXTURE_2D,previousBinding);
+      if(directWebgl2){
+        try{
+          gl.pixelStorei(gl.UNPACK_ROW_LENGTH,stage.width);
+          gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,0);
+          gl.pixelStorei(gl.UNPACK_SKIP_ROWS,y);
+          gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,stage.width,h,gl.RGBA,gl.UNSIGNED_BYTE,source);
+        }finally{
+          gl.pixelStorei(gl.UNPACK_ROW_LENGTH,0);
+          gl.pixelStorei(gl.UNPACK_SKIP_ROWS,0);
+          gl.bindTexture(gl.TEXTURE_2D,previousBinding);
+        }
+      }else{
+        if(!this.sliceCanvas){
+          this.sliceCanvas=document.createElement('canvas');
+          this.sliceCtx=this.sliceCanvas.getContext('2d');
+        }
+        if(this.sliceCanvas.width!==stage.width||this.sliceCanvas.height!==h){
+          this.sliceCanvas.width=stage.width;
+          this.sliceCanvas.height=h;
+        }
+        this.sliceCtx.globalCompositeOperation='copy';
+        this.sliceCtx.drawImage(source,0,y,stage.width,h,0,0,stage.width,h);
+        gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,gl.RGBA,gl.UNSIGNED_BYTE,this.sliceCanvas);
+        gl.bindTexture(gl.TEXTURE_2D,previousBinding);
+      }
       stage.y+=h;
       this.stats.uploaded_bytes+=stage.width*h*4;
       this.stats.sliced_uploads++;
     }
     if(stage.y<stage.height)return false;
     this.staging.delete(source);
-    stage.glTexture.pixels=source;
+    markBitmapUploaded(source,stage.width,stage.height);
+    const shouldReleaseCpu=Boolean(releaseCpu&&typeof source.close==='function'&&this.cpuReleasePolicy?.canRelease?.(source));
+    stage.glTexture.pixels=shouldReleaseCpu?null:source;
     const key=`seal:${++serial}`;
     const texture=this.scene.textures.addGLTexture(key,stage.glTexture);
     if(!texture){renderer.deleteTexture(stage.glTexture);throw new Error(`Phaser 无法建立纹理：${key}`);}
     texture.setFilter(stage.filter);
-    const entry={key,texture,source,filter:stage.filter,used:this.frame,revision:source.gpuRasterRevision,frames:new Map(),bytes:stage.bytes};
-    this.sources.set(source,entry);this.entries.add(entry);this.byTexture.set(texture,entry);
+    const entry={key,texture,source,width:stage.width,height:stage.height,filter:stage.filter,used:this.frame,revision:source.gpuRasterRevision,frames:new Map(),bytes:stage.bytes,bitmapReleased:false};
+    this.sources.set(source,entry);this.entries.add(entry);this.byTexture.set(texture,entry);this.totalBytes+=stage.bytes;
     this.stats.created++;this.stats.uploads++;
+    if(shouldReleaseCpu&&releaseBitmapCpu(source)){
+      entry.bitmapReleased=true;
+      this.stats.cpu_released++;
+      this.stats.cpu_released_bytes+=stage.bytes;
+      this.cpuReleasePolicy?.onReleased?.(source);
+    }
     return true;
   }
-  texture(source){
+  texture(source,{fromSlice=false}={}){
     if(!source)throw new Error('Phaser 素材尚未准备');
-    if(source.width>this.maxSize||source.height>this.maxSize)throw new Error('纹理超过分页上限，请通过区域缓存加载');
     if(this.staging.has(source))this.uploadSlice(source,{complete:true});
     let entry=this.sources.get(source);
     if(entry&&source.gpuRasterRevision!==undefined&&(entry.texture.source[0].width!==source.width||entry.texture.source[0].height!==source.height)){this.remove(entry);entry=null;}
     const filter=(source.gpuPixelScale??1)>1||isHdBitmap(source)?0:1;
     if(!entry){
+      const {width,height}=bitmapSize(source);
+      if(width>this.maxSize||height>this.maxSize)throw new Error('纹理超过分页上限，请通过区域缓存加载');
       const key=`seal:${++serial}`;
       const texture=source.gpuRasterRevision!==undefined?this.scene.textures.addCanvas(key,source):this.scene.textures.addImage(key,source);
       if(!texture)throw new Error(`Phaser 无法建立纹理：${key}`);
       // LINEAR (0) for HD textures; NEAREST (1) preserves original pixel art.
       texture.setFilter(filter);
       clampTexture(this.scene.game?.renderer?.gl,texture);
-      entry={key,texture,source,filter,used:this.frame,revision:source.gpuRasterRevision,frames:new Map(),bytes:source.width*source.height*4};this.sources.set(source,entry);this.entries.add(entry);this.byTexture.set(texture,entry);this.stats.created++;
-      this.stats.uploads++;this.stats.uploaded_bytes+=entry.bytes;
+      const bytes=width*height*4;
+      entry={key,texture,source,width,height,filter,used:this.frame,revision:source.gpuRasterRevision,frames:new Map(),bytes,bitmapReleased:false};
+      this.sources.set(source,entry);this.entries.add(entry);this.byTexture.set(texture,entry);this.totalBytes+=bytes;
+      this.stats.created++;this.stats.uploads++;this.stats.uploaded_bytes+=bytes;
+      if(!fromSlice&&source.gpuRasterRevision===undefined)this.stats.sync_uploads++;
     }else if(entry.filter!==filter){entry.texture.setFilter(filter);entry.filter=filter;}
     if(source.gpuRasterRevision!==undefined&&entry.revision!==source.gpuRasterRevision){
       entry.texture.refresh();entry.texture.setFilter(filter);clampTexture(this.scene.game?.renderer?.gl,entry.texture);
@@ -242,7 +272,7 @@ export class TextureCache {
         managed.sort((a,b)=>rank(a)-rank(b)||a.used-b.used);
         for(const entry of managed){
           if(atlasBytes<=atlasBudget)break;
-          if(entry.used>=this.frame||this.isPinned(entry.source))continue;
+          if(entry.used>=this.frame||this.isPinned(entry.source)||entry.bitmapReleased)continue;
           this.remove(entry);atlasBytes-=entry.bytes;
         }
       }
@@ -257,11 +287,13 @@ export class TextureCache {
     this.sources.delete(entry.source);
     this.entries.delete(entry);
     this.byTexture.delete(entry.texture);
+    this.totalBytes=Math.max(0,this.totalBytes-entry.bytes);
     const owner=this.cutOwners.get(entry.source);owner?.cuts.delete(owner.key);
+    if(entry.bitmapReleased)this.cpuReleasePolicy?.onTextureRemoved?.(entry.source);
     entry.releaseBitmap?.();
     this.stats.removed++;
   }
-  snapshot(){return {...this.stats,resident:this.entries.size,bytes:[...this.entries].reduce((sum,e)=>sum+e.bytes,0)};}
+  snapshot(){return {...this.stats,resident:this.entries.size,bytes:this.totalBytes};}
   trimTo(bytes,keep=()=>false){
     const candidates=[...this.entries].filter(entry=>!keep(entry.source));
     let total=candidates.reduce((sum,entry)=>sum+entry.bytes,0);
@@ -273,6 +305,6 @@ export class TextureCache {
   destroy(){
     for(const source of [...this.staging.keys()])this.abortStaging(source);
     if(this.sliceCanvas){this.sliceCanvas.width=0;this.sliceCanvas.height=0;this.sliceCanvas=null;this.sliceCtx=null;}
-    this.pins.clear();this.warmRetainer=null;this.atlasBudgetOverride=null;this.unsubscribe();this.trimTo(0);
+    this.pins.clear();this.warmRetainer=null;this.atlasBudgetOverride=null;this.unsubscribe();this.trimTo(0);this.cpuReleasePolicy=null;
   }
 }

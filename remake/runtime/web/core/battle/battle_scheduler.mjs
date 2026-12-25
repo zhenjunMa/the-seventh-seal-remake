@@ -2,9 +2,35 @@
 // remain explicit policies; this module does not claim the full native AI.
 import {clearCommandDefense} from './battle_commands.mjs';
 const clone=structuredClone;
+const validatedRecordMeta=new Map();
+const skillChargeCache=new Map();
 const fail=(ok,message)=>{if(!ok)throw new Error(message);};
 const raw=(actor,address)=>{const n=actor.raw_by_address?.[address];fail(Number.isInteger(n),'充能原属性缺失');return n|0;};
 const status=(actor,address)=>{const n=actor.status_by_address?.[address];fail(Number.isInteger(n),'充能原状态缺失');return n|0;};
+function readI32LE(hex,offset){
+  const i=offset*2;
+  return (parseInt(hex.slice(i,i+2),16)|(parseInt(hex.slice(i+2,i+4),16)<<8)|(parseInt(hex.slice(i+4,i+6),16)<<16)|(parseInt(hex.slice(i+6,i+8),16)<<24))|0;
+}
+function chargeSkillMeta(hex){
+  let meta=skillChargeCache.get(hex);
+  if(!meta){
+    const rawType=parseInt(hex.slice(0,2),16);
+    meta={type:rawType>127?rawType-256:rawType,min:readI32LE(hex,0xe3),max:readI32LE(hex,0xe7),delay:readI32LE(hex,0x2e)};
+    if(skillChargeCache.size>=4096)skillChargeCache.clear();
+    skillChargeCache.set(hex,meta);
+  }
+  return meta;
+}
+function recordPoseMeta(rawHex){
+  let meta=validatedRecordMeta.get(rawHex);
+  if(!meta){
+    fail(typeof rawHex==='string'&&/^(?:[a-f0-9]{2}){176}$/i.test(rawHex),'原待机动作记录缺失');
+    meta={class_raw:parseInt(rawHex.slice(0x24*2,0x24*2+2),16),action_mask_raw:parseInt(rawHex.slice(0x78*2,0x78*2+2),16)};
+    if(validatedRecordMeta.size>=4096)validatedRecordMeta.clear();
+    validatedRecordMeta.set(rawHex,meta);
+  }
+  return meta;
+}
 export function validateScheduler(data){
   fail(data?.schema==='seventh-seal-battle-scheduler'&&data.version===1&&data.mode_raw===0,'行动调度版本不兼容');
   const debug=data.configuration?.mode==='debug';
@@ -44,11 +70,10 @@ export function idlePoseAt(segments,elapsed){
   for(const segment of segments){
     const length=segment.frames.length*segment.interval_raw;
     if(at<length){
-      const raw=segment.raw_hex;
-      fail(typeof raw==='string'&&/^(?:[a-f0-9]{2}){176}$/i.test(raw),'原待机动作记录缺失');
+      const {class_raw,action_mask_raw}=recordPoseMeta(segment.raw_hex);
       return {chr_record_index:segment.chr_record_index,action_index:segment.action_index,
         action_frame:segment.frames[Math.floor(at/segment.interval_raw)],
-        class_raw:parseInt(raw.slice(0x24*2,0x24*2+2),16),action_mask_raw:parseInt(raw.slice(0x78*2,0x78*2+2),16)};
+        class_raw,action_mask_raw};
     }
     at-=length;
   }
@@ -79,9 +104,9 @@ export function setIdleSkill(actor,data,now=0){
 export function chargeActor(actor,rng,onSourceEnd=null){
   const c=actor.charge;fail(c,'行动槽未初始化');
   if(actor.hp.current===0||actor.immune_raw||actor.state_raw>7||actor.state_raw===7)return 0;
-  const bytes=Uint8Array.from(actor.current_skill.fixed_raw_hex.match(/../g),x=>parseInt(x,16)),view=new DataView(bytes.buffer);
-  const type=view.getInt8(0),min=(type===4||type===7)?view.getInt32(0xe3,true):raw(actor,'0x0524a729');
-  const max=(type===4||type===7)?view.getInt32(0xe7,true):raw(actor,'0x0524a72d');
+  const meta=chargeSkillMeta(actor.current_skill.fixed_raw_hex);
+  const type=meta.type,min=(type===4||type===7)?meta.min:raw(actor,'0x0524a729');
+  const max=(type===4||type===7)?meta.max:raw(actor,'0x0524a72d');
   let speed;
   if(!min||!max)speed=80;
   else {speed=min;if(min!==max){const n=rng();fail(Number.isInteger(n)&&n>=0&&n<=32767,'充能随机值无效');speed=(speed+n%(max-min))|0;}}
@@ -148,19 +173,19 @@ export function selectReady(actors,scheduler,{enemy_passive=false}={}){
   return {actor_id:selected===null?null:actors[selected].id,candidates:candidates.map(i=>actors[i].id),priority_before:priorityBefore,priority_after:scheduler.side_priority};
 }
 export function dispatchCharge(actor,skill,scheduler){
-  const skillList=Array.isArray(skill)?skill:[skill],rawDelays=skillList.map(s=>{const bytes=Uint8Array.from(s.fixed_raw_hex.match(/../g),x=>parseInt(x,16)),view=new DataView(bytes.buffer);return view.getInt32(0x2e,true);});
+  const skillList=Array.isArray(skill)?skill:[skill],rawDelays=skillList.map(s=>chargeSkillMeta(s.fixed_raw_hex).delay);
   fail(rawDelays.every(n=>n>=0),'负值技能准备量尚未接入');const rawDelay=rawDelays[0],effectiveDelay=rawDelays.reduce((sum,n)=>(sum+(n||scheduler.default_preparation_delay||800))|0,0);
-  const before=clone(actor.charge);
+  const before={...actor.charge};
   // 0x501CC0 resets gauge and adds skill debt (zero becomes800), THEN
   // 0x503F38/FB3 subtracts threshold. Overshoot is not retained for this path.
   actor.charge.gauge=(-scheduler.threshold)|0;actor.charge.delay=(actor.charge.delay+effectiveDelay)|0;
   scheduler.active_actor_id=actor.id;
-  return {before,after:clone(actor.charge),skill_delay_raw:rawDelay,skill_delays_raw:rawDelays,effective_delay:effectiveDelay};
+  return {before,after:{...actor.charge},skill_delay_raw:rawDelay,skill_delays_raw:rawDelays,effective_delay:effectiveDelay};
 }
 export function dispatchItemCharge(actor,scheduler){
-  const before=clone(actor.charge);
+  const before={...actor.charge};
   // 0x50E7A0 zeroes the item user's gauge; the item branch at 0x503F38
   // subtracts threshold without 0x501CC0's skill preparation debt.
   actor.charge.gauge=(-scheduler.threshold)|0;scheduler.active_actor_id=actor.id;
-  return {before,after:clone(actor.charge),effective_delay:0,command_kind:'item'};
+  return {before,after:{...actor.charge},effective_delay:0,command_kind:'item'};
 }

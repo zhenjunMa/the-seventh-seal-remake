@@ -1,4 +1,4 @@
-import {ownBitmap,bitmapResident,onBitmapEvicted,evictBitmap} from '../resources/bitmap_residency.mjs';
+import {ownBitmap,bitmapOwner,bitmapResident,isBitmapCpuReleased,onBitmapEvicted,evictBitmap} from '../resources/bitmap_residency.mjs';
 import {loadHdImage} from '../resources/hd_images.mjs';
 import {hdAnimation,knownHdAnimation,selectAnimationRegions} from '../resources/hd_animations.mjs';
 import {imageDefinitionJson} from '../resources/image_catalog.mjs';
@@ -13,10 +13,40 @@ const safe=path=>/^\/assets\/battle_packs\/[a-f0-9]{24}\.(?:png|webp)$/.test(pat
 export {bitmapResident as battleBitmapResident,onBitmapEvicted as onBattleBitmapEvicted};
 
 export class BattleResources {
-  constructor({read=fetch.bind(globalThis),decode=blob=>createImageBitmap(blob),budgetBytes=1920*1024*1024}={}){
+  constructor({read=fetch.bind(globalThis),decode=blob=>createImageBitmap(blob),budgetBytes=1920*1024*1024,verifyHashes=null}={}){
     Object.assign(this,{read,decode,budgetBytes});this.pages=new Map();this.pending=new Map();this.requests=new Map();this.scopes=new Map();this.leases=new Map();this.preparations=new Map();this.clock=0;
-    this.stats={page_requests:0,page_decodes:0,page_hits:0,evictions:0,request_ms:0,verify_ms:0,decode_ms:0,peak_decoded_bytes:0};
+    this.verifyHashes=verifyHashes;
+    this.keepCpuPages=new Set();
+    this.stats={page_requests:0,page_decodes:0,page_hits:0,evictions:0,request_ms:0,verify_ms:0,decode_ms:0,peak_decoded_bytes:0,cpu_released_pages:0};
     this.failedAnimationPages=new Set();
+  }
+  shouldVerifyHashes(){
+    if(typeof this.verifyHashes==='boolean')return this.verifyHashes;
+    return globalThis.document?.documentElement?.dataset?.release!=='1';
+  }
+  canReleaseCpu(bitmap){
+    const owner=bitmapOwner(bitmap);
+    if(!owner||owner.pool!==this)return false;
+    const entry=this.pages.get(owner.index);
+    return Boolean(entry&&entry.bitmap===bitmap&&!this.keepCpuPages.has(owner.index));
+  }
+  markCpuReleased(bitmap){
+    const owner=bitmapOwner(bitmap);
+    if(!owner||owner.pool!==this)return;
+    const entry=this.pages.get(owner.index);
+    if(entry&&entry.bitmap===bitmap&&entry.cpuBytes>0){
+      entry.cpuBytes=0;
+      this.stats.cpu_released_pages++;
+    }
+  }
+  dropReleasedBitmap(bitmap){
+    const owner=bitmapOwner(bitmap);
+    if(!owner||owner.pool!==this)return;
+    const entry=this.pages.get(owner.index);
+    if(entry&&entry.bitmap===bitmap&&isBitmapCpuReleased(bitmap)){
+      this.pages.delete(owner.index);
+      this.keepCpuPages.delete(owner.index);
+    }
   }
   async catalog(){
     if(!this.catalogPromise)this.catalogPromise=(async()=>{
@@ -84,34 +114,56 @@ export class BattleResources {
     need(selected.every((row,index)=>row?.party?.id===roleIds[index]&&row.lifecycle?.id===roleIds[index]),'角色定义与名单不符');
     return {shared,selected};
   }
-  async page(index,hdPage){
-    if(this.pages.has(index)){const entry=this.pages.get(index);entry.used=++this.clock;this.stats.page_hits++;return entry.bitmap;}
+  async page(index,hdPage,{keepCpu=false}={}){
+    if(this.pages.has(index)){
+      const entry=this.pages.get(index);
+      if(!keepCpu||!isBitmapCpuReleased(entry.bitmap)){
+        if(keepCpu)this.keepCpuPages.add(index);
+        entry.used=++this.clock;this.stats.page_hits++;return entry.bitmap;
+      }
+      // Caller requires CPU-readable pixels (e.g. 2D canvas HUD/particles) for
+      // a page whose CPU bitmap was released after GPU upload; reload cleanly.
+      this.evictPage(index,entry);
+    }
+    if(keepCpu)this.keepCpuPages.add(index);
     if(this.pending.has(index)&&!this.requests.get(index)?.signal.aborted)return this.pending.get(index);
     const page=hdPage??this.data.pages[index];
     const controller=new AbortController();this.requests.set(index,controller);
     const promise=(async()=>{
       let started=performance.now();this.stats.page_requests++;const response=await this.read(page.path,{cache:'force-cache',signal:controller.signal});
-      need(response.ok,'图集读取失败');const bytes=await response.arrayBuffer();
-      this.stats.request_ms+=performance.now()-started;started=performance.now();
-      need(await sha(bytes)===page.sha256,'图集指纹不符');this.stats.verify_ms+=performance.now()-started;started=performance.now();
-      const bitmap=await this.decode(new Blob([bytes],{type:page.path.endsWith('.webp')?'image/webp':'image/png'}));this.stats.decode_ms+=performance.now()-started;
+      need(response.ok,'图集读取失败');
+      let blob;
+      if(!this.shouldVerifyHashes()&&typeof response.blob==='function'){
+        blob=await response.blob();
+        this.stats.request_ms+=performance.now()-started;started=performance.now();
+      }else{
+        const bytes=await response.arrayBuffer();
+        this.stats.request_ms+=performance.now()-started;started=performance.now();
+        need(await sha(bytes)===page.sha256,'图集指纹不符');this.stats.verify_ms+=performance.now()-started;started=performance.now();
+        blob=new Blob([bytes],{type:page.path.endsWith('.webp')?'image/webp':'image/png'});
+      }
+      const bitmap=await this.decode(blob);this.stats.decode_ms+=performance.now()-started;
       if(controller.signal.aborted){bitmap.close?.();throw controller.signal.reason;}
       if(bitmap.width!==page.width||bitmap.height!==page.height){bitmap.close?.();throw new Error('战斗图集尺寸不符');}
-      this.stats.page_decodes++;this.pages.set(index,{bitmap,used:++this.clock,bytes:page.width*page.height*4});ownBitmap(bitmap,this,index);
+      const bytesCount=page.width*page.height*4;
+      this.stats.page_decodes++;this.pages.set(index,{bitmap,used:++this.clock,bytes:bytesCount,cpuBytes:bytesCount});ownBitmap(bitmap,this,index);
       this.stats.peak_decoded_bytes=Math.max(this.stats.peak_decoded_bytes,[...this.pages.values()].reduce((sum,e)=>sum+e.bytes,0));return bitmap;
     })();
     this.pending.set(index,promise);
     try{return await promise;}finally{if(this.pending.get(index)===promise){this.pending.delete(index);this.requests.delete(index);}this.prune();}
   }
-  async preparePaths(paths,{scope='battle',onProgress=()=>{},onPageReady=null,isCurrent=()=>true,upgradeStatic=true,staticImages,preparedImages,concurrency=4,regionFilters=null}={}){
+  async preparePaths(paths,{scope='battle',onProgress=()=>{},onPageReady=null,isCurrent=()=>true,upgradeStatic=true,staticImages,preparedImages,concurrency=4,regionFilters=null,keepCpu=true}={}){
     const data=await this.catalog(),required=new Set(),leased=new Set(),entries=new Map(),reused=new Set();
     need(isCurrent(),'资源准备已取消');
     for(const path of new Set(paths)){
       const key=canonical(path),entry=data.images[key];need(entry,`图片未登记到图集：${path}`);
       const prepared=preparedImages?.get(key);
-      if(prepared&&(prepared.pool!==this||prepared.regions.every(region=>this.pages.has(region[4])))){
+      if(prepared&&(prepared.pool!==this||prepared.regions.every(region=>{
+        const entry=this.pages.get(region[4]);
+        return entry&&(!keepCpu||!isBitmapCpuReleased(entry.bitmap));
+      }))){
         entries.set(path,prepared);reused.add(path);
-        if(prepared.pool===this)for(const region of prepared.regions)required.add(region[4]);
+        if(prepared.pool===this)for(const region of prepared.regions){required.add(region[4]);if(keepCpu)this.keepCpuPages.add(region[4]);}
         continue;
       }
       const filter=regionFilters?.get?.(key);
@@ -195,7 +247,7 @@ export class BattleResources {
             need(current(),'资源准备已取消');
             const {index,hdPage,optional}=tasks[next++];
             try{
-              const bitmap=await this.page(index,hdPage);
+              const bitmap=await this.page(index,hdPage,{keepCpu});
               if(bitmap&&onPageReady&&current())onPageReady(bitmap);
             }
             catch(error){if(!optional||!current())throw error;this.failedAnimationPages.add(index);}
@@ -292,7 +344,7 @@ export class BattleResources {
     this.prune();
   }
   evictPage(index,entry){
-    this.pages.delete(index);evictBitmap(entry.bitmap);this.stats.evictions++;
+    this.pages.delete(index);this.keepCpuPages.delete(index);evictBitmap(entry.bitmap);this.stats.evictions++;
   }
   prune(){
     let bytes=[...this.pages.values()].reduce((sum,e)=>sum+e.bytes,0);
@@ -305,9 +357,10 @@ export class BattleResources {
     }
   }
   snapshot(){const held=new Set([...this.scopes.values()].flatMap(set=>[...set]));
-    const bytes=[...this.pages.values()].reduce((sum,e)=>sum+e.bytes,0),active=[...this.pages].reduce((sum,[index,e])=>sum+(held.has(index)?e.bytes:0),0);
-    return {...this.stats,resident_pages:this.pages.size,decoded_bytes:bytes,active_decoded_bytes:active,inactive_cache_bytes:bytes-active,budget_bytes:this.budgetBytes};}
-  dispose(){for(const operations of this.preparations.values())for(const operation of operations)operation.cancel();for(const controller of this.requests.values())controller.abort(new Error('战斗资源已释放'));for(const entry of this.pages.values()){evictBitmap(entry.bitmap);}this.pages.clear();this.scopes.clear();}
+    let bytes=0,cpuBytes=0,active=0;
+    for(const [index,e]of this.pages){bytes+=e.bytes;cpuBytes+=e.cpuBytes??e.bytes;if(held.has(index))active+=e.bytes;}
+    return {...this.stats,resident_pages:this.pages.size,decoded_bytes:bytes,cpu_decoded_bytes:cpuBytes,active_decoded_bytes:active,inactive_cache_bytes:bytes-active,budget_bytes:this.budgetBytes};}
+  dispose(){for(const operations of this.preparations.values())for(const operation of operations)operation.cancel();for(const controller of this.requests.values())controller.abort(new Error('战斗资源已释放'));for(const entry of this.pages.values()){evictBitmap(entry.bitmap);}this.pages.clear();this.keepCpuPages.clear();this.scopes.clear();}
 }
 
 export const battleResources=new BattleResources();

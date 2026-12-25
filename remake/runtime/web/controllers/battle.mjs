@@ -70,7 +70,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
   };
   const GIANT_BOSS_IDS=new Set(['033','034']);
   const defaultResourceBudget=battleResources.budgetBytes;
-  const warmTextureBudget=()=>(giantAtlasExpanded?1280:hdImagesEnabled()?768:384)*1024*1024;
+  const warmTextureBudget=()=>(giantAtlasExpanded?2432:hdImagesEnabled()?1280:384)*1024*1024;
   const warmPageBudget=192*1024*1024;
   const warmHudBudget=warmPageBudget/4;
   const scriptedEntryBudget=()=>battleResources.budgetBytes-warmHudBudget;
@@ -157,7 +157,19 @@ export function createBattleController({host, sessions = createBattleSessions()}
       return ext?String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)):String(gl.getParameter(gl.RENDERER));
     }catch{return 'unknown';}
   }
+  let cpuPolicySurface=null;
+  function ensureCpuReleasePolicy(){
+    const surface=host.engine?.battle?.surface;
+    if(!surface||surface===cpuPolicySurface||!surface.textures?.setCpuReleasePolicy)return;
+    cpuPolicySurface=surface;
+    surface.textures.setCpuReleasePolicy({
+      canRelease:bitmap=>battleResources.canReleaseCpu(bitmap),
+      onReleased:bitmap=>battleResources.markCpuReleased(bitmap),
+      onTextureRemoved:bitmap=>battleResources.dropReleasedBitmap(bitmap),
+    });
+  }
   function attachPerfSampler(){
+    ensureCpuReleasePolicy();
     const surface=host.engine?.battle?.surface;
     if(!surface||surface.onUploadSample)return;
     surface.onUploadSample=sample=>{
@@ -197,7 +209,10 @@ export function createBattleController({host, sessions = createBattleSessions()}
             upload_urgent:uploadUrgent,
             evicted_tex:(surface?.textures?.stats?.removed??0)-removedBefore,
             vram_mb:tex?+(tex.bytes/1048576).toFixed(0):0,
+            cpu_mb:+(res.cpu_decoded_bytes/1048576).toFixed(0),
             decoded_mb:+(res.decoded_bytes/1048576).toFixed(0),
+            sync_uploads:tex?.sync_uploads??0,
+            cpu_released:tex?.cpu_released??0,
             page_decodes:res.page_decodes,
             decode_ms:+res.decode_ms.toFixed(0),
             verify_ms:+res.verify_ms.toFixed(0),
@@ -273,7 +288,7 @@ export function createBattleController({host, sessions = createBattleSessions()}
     // set past it, evicting still-needed pages that drawImage must then
     // re-upload synchronously. The decoded-pixel budget needs the same room.
     battleResources.budgetBytes=enabled?3072*1024*1024:defaultResourceBudget;
-    host.engine?.battle?.surface?.setAtlasBudgetOverride?.(enabled?2048*1024*1024:null);
+    host.engine?.battle?.surface?.setAtlasBudgetOverride?.(enabled?2688*1024*1024:null);
     if(enabled)partyWheelWarm?.warm?.setBudget?.(1024*1024*1024);
   }
   function syncWarmRetainer(){
@@ -295,11 +310,11 @@ export function createBattleController({host, sessions = createBattleSessions()}
   function startEnemyWarm(label,partyIds,enemyIds,budget,priority,{after,signal}={}){
     const field=label==='field-enemy';
     const upload=field
-      ?(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{textureBudget:warmTextureBudget(),priority:'background',maxPerFrame:1})
-      :(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{priority:'enemy',maxPerFrame:2,sliceHeight:512});
+      ?(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{textureBudget:warmTextureBudget(),priority:'background',maxPerFrame:1,releaseCpu:true})
+      :(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{priority:'enemy',maxPerFrame:2,sliceHeight:512,releaseCpu:true});
     const warm=createEnemyWarm({pool:battleResources,label,budget,upload,batchSize:field?1:2,reserveEntry:label==='scripted-enemy',
       reserveHeadroom:field?fieldEnemyBudget:0,waitIfPaused:field?waitIfBgWarmPaused:null,
-      onReady:stats=>actions.log({type:'battle-enemy-prefetch-ready',owner:label,...stats}),
+      onReady:stats=>actions.log({type:'battle-enemy-prefetch-ready',owner:label,...stats,cpu_decoded_bytes:battleResources.snapshot().cpu_decoded_bytes,gpu_textures:host.engine?.battle?.surface?.textures?.snapshot?.()??null}),
       onError:error=>actions.log({type:'battle-resource-prefetch-failed',owner:label,error:error.message})});
     const input=Promise.resolve(after).then(()=>{
       signal?.throwIfAborted();
@@ -331,10 +346,10 @@ export function createBattleController({host, sessions = createBattleSessions()}
       return partyWheelWarm.warm;
     }
     partyWheelWarm?.warm.release({evict:true});partyWheelWarm=null;
-    const upload=(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{textureBudget:warmTextureBudget(),priority:'party',maxPerFrame:3,sliceHeight:512});
+    const upload=(images,uploadSignal)=>prepareEntryImages(images,uploadSignal,{textureBudget:warmTextureBudget(),priority:'party',maxPerFrame:3,sliceHeight:512,releaseCpu:true});
     const warm=createEnemyWarm({pool:battleResources,label:'party-wheel',budget:wheelBudget,upload,batchSize:1,reserveHeadroom:fieldEnemyBudget,
       waitIfPaused:waitIfBgWarmPaused,
-      onReady:stats=>actions.log({type:'battle-party-wheel-prefetch-ready',owner:'party-wheel',...stats}),
+      onReady:stats=>actions.log({type:'battle-party-wheel-prefetch-ready',owner:'party-wheel',...stats,cpu_decoded_bytes:battleResources.snapshot().cpu_decoded_bytes,gpu_textures:host.engine?.battle?.surface?.textures?.snapshot?.()??null}),
       onError:error=>actions.log({type:'battle-resource-prefetch-failed',owner:'party-wheel',error:error.message})});
     partyWheelWarm={key:assetKey,assetKey,warm};
     syncWarmRetainer();
@@ -520,12 +535,14 @@ export function createBattleController({host, sessions = createBattleSessions()}
     return clock&&new Promise((resolve,reject)=>clock.requestFrame(resolve,{signal,onCancel:reject}));
   }
   async function prepareEntryImages(images,signal,options={}){
+    ensureCpuReleasePolicy();
     const surface=host.engine?.battle?.surface;
     if(surface?.prepareEntryImages)await surface.prepareEntryImages(images,{signal,clock:host.engine.clock,...options});
     else surface?.prepareImages?.(images);
     signal?.throwIfAborted();
   }
   function prepareBitmap(bitmap,signal,options={}){
+    ensureCpuReleasePolicy();
     const surface=host.engine?.battle?.surface;
     if(surface?.prepareBitmap)return surface.prepareBitmap(bitmap,{signal,clock:host.engine.clock,...options});
     return Promise.resolve(false);

@@ -95,10 +95,16 @@ export function selectAnimationRegions(original,plan,usable=()=>true){
 export async function readAnimationBitmap(page,read=fetch.bind(globalThis),decode=blob=>createImageBitmap(blob),signal){
   const response=await read(page.path,{cache:'force-cache',signal});
   if(!response.ok)throw new Error('高清动画纹理页读取失败：'+page.path);
-  const bytes=await response.arrayBuffer();
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
-  if(hash!==page.sha256)throw new Error('高清动画纹理页指纹不符：'+page.path);
-  const bitmap=await decode(new Blob([bytes],{type:page.path.endsWith('.webp')?'image/webp':'image/png'}));
+  let blob;
+  if(globalThis.document?.documentElement?.dataset?.release==='1'&&typeof response.blob==='function'){
+    blob=await response.blob();
+  }else{
+    const bytes=await response.arrayBuffer();
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+    if(hash!==page.sha256)throw new Error('高清动画纹理页指纹不符：'+page.path);
+    blob=new Blob([bytes],{type:page.path.endsWith('.webp')?'image/webp':'image/png'});
+  }
+  const bitmap=await decode(blob);
   if(signal?.aborted||bitmap.width!==page.width||bitmap.height!==page.height){
     bitmap.close?.();
     if(signal?.aborted)throw signal.reason;
