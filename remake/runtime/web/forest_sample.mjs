@@ -1,8 +1,26 @@
-import {retainDefinition} from './core/content/immutable_definition.mjs';
+import {freezeDefinition,isFrozenDefinition,retainDefinition} from './core/content/immutable_definition.mjs';
 import {createBattleSample} from './combat_sample.mjs';
 import {runtimeContent,requireRegisteredRoles,battleStage} from './core/content/content_registry.mjs';
 import {battleEnemyFormation} from './core/battle/battle_layout.mjs';
 const clone=value=>structuredClone(value);
+const cloneSkill=skill=>skill&&typeof skill==='object'&&Object.isFrozen(skill.actions)?{...skill}:clone(skill);
+const mergedSchedulers=new WeakMap();
+function mergeSchedulerData(schedulerData,partySkills){
+  if(!partySkills?.idle_skills)return retainDefinition(schedulerData);
+  if(isFrozenDefinition(schedulerData)&&isFrozenDefinition(partySkills)){
+    let byParty=mergedSchedulers.get(schedulerData);
+    if(!byParty){byParty=new WeakMap();mergedSchedulers.set(schedulerData,byParty);}
+    let merged=byParty.get(partySkills);
+    if(!merged){
+      merged=freezeDefinition({...schedulerData,idle_skills:{...schedulerData.idle_skills,...partySkills.idle_skills},
+        low_hp_skills:{...schedulerData.low_hp_skills,...partySkills.low_hp_skills}});
+      byParty.set(partySkills,merged);
+    }
+    return merged;
+  }
+  return retainDefinition({...schedulerData,idle_skills:{...schedulerData.idle_skills,...partySkills.idle_skills},
+    low_hp_skills:{...schedulerData.low_hp_skills,...partySkills.low_hp_skills}});
+}
 export function createForestSample(world,base,data,group,config,schedulerData=null,aiData=null,rewardData=null,reactionData=null,statusData=null){
   return assembleForestSample(createBattleSample(world,base,config),data,group,schedulerData,aiData,rewardData,reactionData,statusData);
 }
@@ -11,8 +29,8 @@ export function assembleForestSample(sample,data,group,schedulerData=null,aiData
   requireRegisteredRoles([...new Set(group.members.map(member=>member.id))],{side:'enemy'},content);
   if(group.stage)battleStage(group.stage,content);
   const actors=sample.actors.filter(a=>a.side==='player').map(clone),playerIds=new Set(actors.map(a=>a.id));
-  const skills=Object.fromEntries(Object.entries(sample.skills).filter(([,s])=>playerIds.has(s.actor_id)).map(([id,s])=>[id,clone(s)])),enemy_skill_ids={};
-  if(!sample.source.party_new_game)for(const [id,skill] of Object.entries(data.player_skills??{}))skills[id]=clone(skill);
+  const skills=Object.fromEntries(Object.entries(sample.skills).filter(([,s])=>playerIds.has(s.actor_id)).map(([id,s])=>[id,cloneSkill(s)])),enemy_skill_ids={};
+  if(!sample.source.party_new_game)for(const [id,skill] of Object.entries(data.player_skills??{}))skills[id]=cloneSkill(skill);
   // 5173B0 disables enemies beyond the category-dependent formation capacity.
   // Selection already consumed its native draws; preserve the original member
   // indices and order for every retained actor, command, and source record.
@@ -24,8 +42,8 @@ export function assembleForestSample(sample,data,group,schedulerData=null,aiData
     if(!admitted.has(index))return;
     const resource=data.actors[member.id],rawSkill=data.skills[member.id+'_attack'];
     if(!resource||!rawSkill)throw new Error('森林角色或行动尚未接入');
-    const actor=clone(resource),id=`enemy-${index}`,skill=clone(rawSkill),skillId=`${member.id}_attack_${index}`;
-    Object.assign(actor,{id,resource_id:member.id});Object.assign(skill,{id:skillId,actor_id:id});actor.current_skill=clone(skill);
+    const actor=clone(resource),id=`enemy-${index}`,skill=cloneSkill(rawSkill),skillId=`${member.id}_attack_${index}`;
+    Object.assign(actor,{id,resource_id:member.id});Object.assign(skill,{id:skillId,actor_id:id});actor.current_skill=cloneSkill(skill);
     actors.push(actor);skills[skillId]=skill;enemy_skill_ids[id]=skillId;
   });
   const result={actors,skills,order:actors.map(a=>a.id),enemy_skill_ids,source:{...sample.source,encounter:clone(group),
@@ -35,10 +53,7 @@ export function assembleForestSample(sample,data,group,schedulerData=null,aiData
   if(sample.skill_data)result.skill_data=sample.skill_data;
   if(schedulerData){
     const partySkills=sample.skill_data;
-    result.scheduler_data=retainDefinition(partySkills?.idle_skills
-      ? {...schedulerData,idle_skills:{...schedulerData.idle_skills,...partySkills.idle_skills},
-        low_hp_skills:{...schedulerData.low_hp_skills,...partySkills.low_hp_skills}}
-      : schedulerData);
+    result.scheduler_data=mergeSchedulerData(schedulerData,partySkills);
     result.source.scope='Native fresh forest gauge/dispatch with live ready-player command input; fixed enemy command and first contact.';
     result.source.order={policy:'native mode0 gauge scheduler',evidence:clone(schedulerData.evidence),preview_policy:clone(schedulerData.policy)};
     result.source.limitations=['One saved player; full 1-6 source-generated enemies. Native scalar charging/dispatch; frame clock and ready-player input. Full enemy selection/combinations, contacts, native visual clocks and rewards deferred.'];
@@ -48,7 +63,7 @@ export function assembleForestSample(sample,data,group,schedulerData=null,aiData
     result.enemy_ai_data=retainDefinition(aiData);result.complete_contacts=true;result.enemy_skill_tables={};
     for(const actor of actors.filter(a=>a.side==='enemy')){
       const role=aiData.roles[actor.resource_id];if(!role)throw new Error('原敌方技能表缺失');const table={};
-      for(const index of role.learned_indices){const skill=clone(role.skills[index]),id=`${actor.id}_skill_${index}`;Object.assign(skill,{id,actor_id:actor.id});skills[id]=skill;table[index]=id;}
+      for(const index of role.learned_indices){const skill=cloneSkill(role.skills[index]),id=`${actor.id}_skill_${index}`;Object.assign(skill,{id,actor_id:actor.id});skills[id]=skill;table[index]=id;}
       result.enemy_skill_tables[actor.id]=table;
     }
     result.source.enemy_selection={policy:'native weighted selection / combination branch / target selection',evidence:clone(aiData.evidence)};

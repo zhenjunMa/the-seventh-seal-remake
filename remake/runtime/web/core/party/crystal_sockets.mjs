@@ -14,8 +14,10 @@ const need = (ok, message) => { if (!ok) throw new Error(message); };
 const key = v => typeof v === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(v)
   && !['__proto__', 'constructor', 'prototype'].includes(v);
 const bytes = raw => {
-  need(/^(?:[0-9a-f]{2}){229}$/.test(raw ?? ''), '晶石原始实例无效');
-  return Uint8Array.from(raw.match(/../g), h => parseInt(h, 16));
+  need(typeof raw === 'string' && raw.length === 458 && /^(?:[0-9a-f]{2}){229}$/.test(raw), '晶石原始实例无效');
+  const out = new Uint8Array(229);
+  for (let i = 0; i < 229; i++) out[i] = parseInt(raw.slice(i * 2, i * 2 + 2), 16);
+  return out;
 };
 const slotsFor = (world, roleId) => world.crystal_sockets?.roles?.[roleId] ?? Array(6).fill(null);
 const definitionFor = (data, row) => data?.definitions?.[String(row.id)];
@@ -64,39 +66,41 @@ export function crystalSocketCandidates(inventory, itemData, {includeDisabled = 
     .map(row => ({...copy(row), socket_enabled:canSocketCrystal(definitionFor(itemData, row))}));
 }
 
-export function crystalSocketCount(world, attributes, itemData, roleId) {
+export function crystalSocketCount(world, attributes, itemData, roleId, {equippedRows} = {}) {
   need(world.party.some(role => role.id === roleId), '角色不在队伍中');
-  const weapon = equipmentRows(world, attributes, itemData, roleId).find(row => {
+  const rows = equippedRows ?? equipmentRows(world, attributes, itemData, roleId);
+  const weapon = rows.find(row => {
     const def = itemData?.definitions?.[String(row.item_id)];
     return def?.type_raw_24 === 1;
   });
   if (!weapon) return 0;
   const def = itemData.definitions[String(weapon.item_id)];
-  need(/^(?:[0-9a-f]{2}){959}$/.test(def.raw_hex ?? ''), '法器定义无效');
+  need(typeof def.raw_hex === 'string' && def.raw_hex.length === 1918 && /^(?:[0-9a-f]{2}){959}$/.test(def.raw_hex), '法器定义无效');
   const count = parseInt(def.raw_hex.slice(0x155 * 2, 0x156 * 2), 16);
   need(count <= 6, '法器孔数超出原界面范围');
   return count;
 }
 
-export function crystalSocketRows(world, attributes, itemData, roleId, {visibleOnly = false} = {}) {
-  if (world.crystal_sockets) {
+export function crystalSocketRows(world, attributes, itemData, roleId, {visibleOnly = false, equippedRows, validatedSockets = false} = {}) {
+  if (world.crystal_sockets && !validatedSockets) {
     validateCrystalSocketState(world.crystal_sockets, allPartyRoles(world));
     validateCrystalSocketDefinitions(world.crystal_sockets, itemData);
   }
-  const count = crystalSocketCount(world, attributes, itemData, roleId);
+  const count = crystalSocketCount(world, attributes, itemData, roleId, {equippedRows});
   return slotsFor(world, roleId).slice(0, visibleOnly ? count : 6).map((row, i) => ({socket_index:i + 1,
     visible:i < count, logical_quantity:row ? 1 : 0, item:row ? copy(row) : null}));
 }
 
-export function socketEquipmentRows(world, attributes, itemData, roleId) {
+export function socketEquipmentRows(world, attributes, itemData, roleId, {equippedRows, validatedSockets = false} = {}) {
   if (!slotsFor(world, roleId).some(Boolean)) return [];
   need(itemData?.schema === 'seventh-seal-chapter-items', '已镶嵌晶石的原始定义缺失');
   // 47CC30 skips the entire category when entry0 is empty. When entry0 exists,
   // every retained crystal contributes, including sockets hidden by a new weapon.
-  const weapon = equipmentRows(world, attributes, itemData, roleId).some(row =>
+  const rows = equippedRows ?? equipmentRows(world, attributes, itemData, roleId);
+  const weapon = rows.some(row =>
     itemData?.definitions?.[String(row.item_id)]?.type_raw_24 === 1);
   if (!weapon) return [];
-  return crystalSocketRows(world, attributes, itemData, roleId).filter(row => row.item).map(({socket_index, item}) => ({
+  return crystalSocketRows(world, attributes, itemData, roleId, {equippedRows: rows, validatedSockets}).filter(row => row.item).map(({socket_index, item}) => ({
     role_id:roleId, item_id:item.id, source_raw_hex:item.source_raw_hex,
     effective_raw_hex:configuredEquipmentHex(item.source_raw_hex, definitionFor(itemData, item)),
     group_index:0, entry_index:socket_index, socket_index, instance_id:item.instance_id,

@@ -37,6 +37,11 @@ export function configureHdImages(value) {
 
 export const hdImagesEnabled = () => enabled;
 
+export function warmHdImageManifest() {
+  if (!enabled) return null;
+  return readManifest();
+}
+
 function readManifest() {
   manifest ??= fetch(directory + 'manifest.json', {cache: 'no-cache'})
     .then(response => response.ok ? response.json() : null)

@@ -4,11 +4,26 @@ import {configuredEquipmentHex} from '../items/item_registry.mjs';
 import {allPartyRoles} from './party_roster.mjs';
 const copy = structuredClone;
 const need = (ok, message) => { if (!ok) throw new Error(message); };
+const HEX_BYTE = Array.from({length: 256}, (_, i) => i.toString(16).padStart(2, '0'));
 const bytes = raw => {
-  need(typeof raw === 'string' && /^(?:[0-9a-f]{2}){229}$/.test(raw), '装备实例无效');
-  return Uint8Array.from(raw.match(/../g), h => parseInt(h, 16));
+  need(typeof raw === 'string' && raw.length === 458 && /^(?:[0-9a-f]{2}){229}$/.test(raw), '装备实例无效');
+  const out = new Uint8Array(229);
+  for (let i = 0; i < 229; i++) out[i] = parseInt(raw.slice(i * 2, i * 2 + 2), 16);
+  return out;
 };
-const hex = b => Array.from(b, n => n.toString(16).padStart(2, '0')).join('');
+const hex = b => { let out = ''; for (let i = 0; i < b.length; i++) out += HEX_BYTE[b[i]]; return out; };
+const definitionBytesCache = new WeakMap();
+const definitionBytes = definition => {
+  let cached = definitionBytesCache.get(definition);
+  if (!cached || cached.raw !== definition.raw_hex) {
+    need(typeof definition.raw_hex === 'string' && definition.raw_hex.length === 1918 && /^(?:[0-9a-f]{2}){959}$/.test(definition.raw_hex), '道具定义记录无效');
+    const out = new Uint8Array(959);
+    for (let i = 0; i < 959; i++) out[i] = parseInt(definition.raw_hex.slice(i * 2, i * 2 + 2), 16);
+    cached = {raw: definition.raw_hex, bytes: out, view: new DataView(out.buffer)};
+    definitionBytesCache.set(definition, cached);
+  }
+  return cached;
+};
 export const ITEM_VALUE_PAIRS = [[0x0d,0x17e],[0x11,0x186],[0x15,0x18e],[0x19,0x196],
   [0x1d,0x19e],[0x21,0x1a6],[0x25,0x1ae],[0x29,0x1b6],[0x2d,0x1ce],
   [0x31,0x1ea],[0x35,0x1f2],[0x39,0x1fa],[0x3d,0x202],[0x41,0x20a],
@@ -26,8 +41,7 @@ export function validateItemInstance(item, definition, {equipped=false}={}) {
   const b = bytes(item.source_raw_hex), v = new DataView(b.buffer);
   need(v.getUint32(0, true) === item.id, '道具编号与实例不一致');
   need(Number.isInteger(item.quantity)&&item.quantity>=1&&item.quantity<=99&&(equipped||v.getUint32(4,true)===item.quantity),'道具数量与原实例不一致');
-  need(/^(?:[0-9a-f]{2}){959}$/.test(definition.raw_hex), '道具定义记录无效');
-  const d = Uint8Array.from(definition.raw_hex.match(/../g), h=>parseInt(h,16)), dv = new DataView(d.buffer);
+  const {bytes: d, view: dv} = definitionBytes(definition);
   need(dv.getUint32(0,true) === item.id && b[9] === d[0x176], '道具实例与来源不同');
   for (const [at, from] of ITEM_VALUE_PAIRS) {
     const n = v.getInt32(at,true), lo = dv.getInt32(from,true), hi = dv.getInt32(from+4,true);

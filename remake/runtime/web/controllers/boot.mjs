@@ -31,7 +31,9 @@ import {worldMapEntry} from "../core/exploration/map_connections.mjs";
 import {createSaveStorage} from "../core/world/save_storage.mjs";
 import {SaveMenuView} from "../save_menu_view.mjs";
 import {imageDescriptor,loadImageCatalog} from '../core/resources/image_catalog.mjs';
-import {configureHdImages,hdImagesPreference} from '../core/resources/hd_images.mjs';
+import {configureHdImages,hdImagesPreference,warmHdImageManifest} from '../core/resources/hd_images.mjs';
+import {warmHdAnimationManifest} from '../core/resources/hd_animations.mjs';
+import {battleResources} from '../core/battle/battle_resources.mjs';
 import {QuestGuideView} from '../quest_guide_view.mjs';
 import {saveWindowedModePreference} from '../core/ui/window_mode.mjs';
 
@@ -323,6 +325,14 @@ export function createBootController({state, actions, $, canvas, focusTarget=can
       return {menu:()=>menu,battle:select,snapshot:options=>structuredClone(select(options))};
     })).items;
     state.scenes.setPhase(phase());
+    // Pre-warm battle pack index, HUD manifests & HD manifests in the background
+    // once boot is settled so the first battle never stalls parsing them.
+    void battleResources.catalog().then(()=>{
+      void battleResources.manifest('data/battle_ui.json').catch(()=>{});
+      void battleResources.manifest('data/battle_result.json').catch(()=>{});
+    }).catch(()=>{});
+    void warmHdAnimationManifest();
+    void warmHdImageManifest();
     actions.log({type:'boot',map_id:state.world.location.map_id,source:state.world.value.source,engine:'Phaser 3.90.0'});
   }
   return {boot,ensureGameReady};

@@ -251,10 +251,11 @@ function compiledCommandPlan(plan,meta,layers,alternateLayers,command){
   }catch{return null;}
 }
 
+const validatedBanks=new WeakMap();
+const validatedStatusViews=new WeakMap();
 async function loadJson(path, expectedHash) {
   if (!urlAllowed(path)) throw new Error('战斗清单路径无效');
-  if(path==='/data/battle_ui.json'&&!expectedHash)return battleResources.manifest(path.slice(1));
-  return battleResources.json(path,expectedHash);
+  return battleResources.manifest(path, expectedHash);
 }
 
 /** Explicit advance owns playback; draw only paints the prepared state. */
@@ -281,6 +282,7 @@ export class BattleView {
     this.lifecycleMetadataPath=lifecycleMetadataPath;this.lifecycle=null;
     this.statusMetadataPath=statusMetadataPath;this.statusMeta=null;
     this.lastActorPoses=new Map();
+    this.lastDrawnPoses=new Map();
     this.roster=[{id:'001',resource_id:'001',side:'player',skill_id:'yantu'},{id:'012',resource_id:'012',side:'enemy',skill_id:'snow_attack'}];
     this.images = new Map();
     this.meta = null;
@@ -445,17 +447,20 @@ export class BattleView {
     return {base:plan.base,commands:resolved};
   }
 
-  async prepare({actors=null,skills=null,inventory=null,staged=false,definitionRoles=null,prefetchedResources,onProgress=()=>{}}={}) {
+  async prepare({actors=null,skills=null,inventory=null,staged=false,fastOpening=false,definitionRoles=null,prefetchedResources,onProgress=()=>{}}={}) {
     if(this.destroyed)throw new Error('战斗表现已销毁');
     if(this.run||this.detachedRuns.length)throw new Error('行动播放期间不能重新准备战斗');
     this.resourceController?.abort(abortError('重新准备战斗'));this.resourceController=new AbortController();
     this.clearCommandPrefetches();
+    this.entryStreamPromise=null;
     const generation=++this.generation,isCurrent=()=>!this.destroyed&&generation===this.generation;
     const check=()=>{if(!isCurrent())throw abortError();};
+    const t0=performance.now();
     const [definition,stageMeta]=await Promise.all([
       this.loadDefinition(staged?(definitionRoles??actors?.map(actor=>actor.resource_id??actor.id)):null),
       this.loadStage(this.stageMetadataPath),
     ]);
+    const tDef=performance.now();
     check();
     if(this.definition!==definition){
       this.definition=definition;
@@ -478,7 +483,16 @@ export class BattleView {
         appearanceEffect:(actorId,roleId,mode,event)=>this._particleEffect(actorId,roleId,mode,event,true),
       });
     }
-    await this._prepareEntry({actors,skills,inventory,staged,onProgress,isCurrent,prefetchedResources});
+    const tEntryStart=performance.now();
+    await this._prepareEntry({actors,skills,inventory,staged,fastOpening,onProgress,isCurrent,prefetchedResources});
+    const tEntryEnd=performance.now();
+    const openingSet=fastOpening&&this.assetPlan?.opening?this.assetPlan.opening:this.assetPlan?.base;
+    this.lastPrepareBreakdown={
+      definition_ms:Math.round(tDef-t0),
+      setup_ms:Math.round(tEntryStart-tDef),
+      entry_assets_ms:Math.round(tEntryEnd-tEntryStart),
+      base_paths:openingSet?.size??0,
+    };
     check();
     if(!staged&&!this.ready){
       for(const role of this.meta.roles)this.timelines.set(role.id,compileActionTimeline(this.meta,this.layers,role.id,null,null,this.content));
@@ -493,21 +507,35 @@ export class BattleView {
     // while the outgoing scene is still animating.
     let sliceStarted=performance.now();
     const yieldForRender=async()=>{
-      if(typeof requestAnimationFrame!=='function'||performance.now()-sliceStarted<8)return;
-      await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+      if(typeof requestAnimationFrame!=='function'||performance.now()-sliceStarted<16)return;
+      await new Promise(resolve=>requestAnimationFrame(resolve));
       sliceStarted=performance.now();
     };
+    const mutable=value=>value&&Object.isFrozen(value)?clone(value):value;
     const {shared,selected}=bundle??{};
     const roleIds=selected&&new Set(selected.map(row=>row.party.id));
-    const meta = validateBattleViewMetadata(bundle?{
-      ...clone(shared.party),roles:selected.map(row=>clone(row.party)),roster_subset:true,
+    const shallowRole=party=>({
+      ...party,
+      actions:party.actions.map(a=>({...a})),
+      ...(party.alternate_skills?{alternate_skills:[...party.alternate_skills]}:{}),
+    });
+    const meta = bundle?{
+      ...shared.party,
+      effects:[...shared.party.effects],
+      roles:selected.map(row=>shallowRole(row.party)),
+      roster_subset:true,
       extra_layer_banks:(shared.party.extra_layer_banks??[]).filter(row=>roleIds.has(shared.bank_owners[row.path])),
-    }:await this.jsonLoader(this.metadataPath),this.content);
+    }:mutable(await this.jsonLoader(this.metadataPath));
     await yieldForRender();
-    const statusMeta=this.statusMetadataPath?validateBattleStatusView(await this.jsonLoader(this.statusMetadataPath)):null;
+    const rawStatusMeta=this.statusMetadataPath?await this.jsonLoader(this.statusMetadataPath):null;
+    let statusMeta=null;
+    if(rawStatusMeta){
+      statusMeta=validatedStatusViews.get(rawStatusMeta)??validateBattleStatusView(rawStatusMeta);
+      if(Object.isFrozen(rawStatusMeta))validatedStatusViews.set(rawStatusMeta,statusMeta);
+    }
     let itemMeta=null;
     if(this.itemMetadataPath){
-      itemMeta=await this.jsonLoader(this.itemMetadataPath);
+      itemMeta=mutable(await this.jsonLoader(this.itemMetadataPath));
       if(itemMeta?.schema!=='seventh-seal-item-presentation'||itemMeta.version!==1||!Array.isArray(itemMeta.roles)||!Array.isArray(itemMeta.effects))throw new Error('道具表现清单无效');
       addCorrectedItemPresentations(itemMeta);
       if(roleIds)itemMeta.roles=itemMeta.roles.filter(row=>roleIds.has(row.id));
@@ -516,13 +544,12 @@ export class BattleView {
         role.actions.push(...clone(row.actions));
       }
       meta.effects.push(...clone(itemMeta.effects));meta.extra_layer_banks=[...(meta.extra_layer_banks??[]),...itemMeta.roles.map(r=>r.layer_bank)];
-      validateBattleViewMetadata(meta,this.content);
       await yieldForRender();
     }
     let lifecycleMeta=null;
     const lifecycleFrames=new Map();
     if(this.lifecycleMetadataPath){
-      lifecycleMeta=bundle?{...clone(shared.lifecycle),roles:selected.map(row=>clone(row.lifecycle)).filter(Boolean)}:await this.jsonLoader(this.lifecycleMetadataPath);
+      lifecycleMeta=bundle?{...shared.lifecycle,roles:selected.map(row=>row.lifecycle).filter(Boolean)}:mutable(await this.jsonLoader(this.lifecycleMetadataPath));
       if(lifecycleMeta?.schema!=='seventh-seal-battle-lifecycle'||![1,2].includes(lifecycleMeta.version)||!Array.isArray(lifecycleMeta.roles))throw new Error('战斗入场死亡清单无效');
       await yieldForRender();
       for(const row of lifecycleMeta.roles){
@@ -534,47 +561,78 @@ export class BattleView {
             s.frames!==row.source_frame_pool_count||s.width!==s.columns*s.frame_width||s.height!==Math.ceil(s.frames/s.columns)*s.frame_height||
             !integer(s.x)||!integer(s.y)||s.x+s.frame_width>row.frame_width||s.y+s.frame_height>row.frame_height)throw new Error('战斗阴影来源或图集坐标无效');
         }
-        role.shadow=clone(row.shadow??null);
+        role.shadow=row.shadow??null;
         lifecycleFrames.set(row.layer_bank.path,{row,required:mergeNativeActionAtlases(role,row,meta.source_hashes)});
         role.victory_sequences=row.skills.filter(skill=>skill.skill_id_raw===13).map(skill=>
           skill.segments.map(segment=>({...segment,movement_source_field:'0x1e'})));
         for(const skill of row.skills.filter(s=>s.source_skill?.battle_handler==='native-revival')){
-          role.alternate_skills??=[];role.alternate_skills.push({...clone(skill),runtime_skill_id:`${row.id}_${skill.source_skill.original_skill_index}`,segments:skill.segments.map(segment=>({...clone(segment),movement_source_field:'0x1e'}))});
+          role.alternate_skills??=[];role.alternate_skills.push({...skill,runtime_skill_id:`${row.id}_${skill.source_skill.original_skill_index}`,segments:skill.segments.map(segment=>({...segment,movement_source_field:'0x1e'}))});
         }
-        meta.extra_layer_banks=[...(meta.extra_layer_banks??[]),clone(row.layer_bank)];
+        meta.extra_layer_banks=[...(meta.extra_layer_banks??[]),row.layer_bank];
         await yieldForRender();
       }
-      for(const effect of lifecycleMeta.effects)if(!meta.effects.some(e=>e.id===effect.id))meta.effects.push(clone(effect));
-      meta.missing_effects=[...new Map([...(meta.missing_effects??[]),...(lifecycleMeta.missing_effects??[])].map(row=>[row.id,clone(row)])).values()];
+      for(const effect of lifecycleMeta.effects)if(!meta.effects.some(e=>e.id===effect.id))meta.effects.push(effect);
+      meta.missing_effects=[...new Map([...(meta.missing_effects??[]),...(lifecycleMeta.missing_effects??[])].map(row=>[row.id,row])).values()];
       // 受击时也会直接播放生命周期动作。旧导出只保留了动作原记录，
       // 要在收集入场资源前补齐其中已经登记的逐帧特效。
       const registeredEffects=new Set(meta.effects.map(effect=>effect.id));
-      for(const role of lifecycleMeta.roles)for(const skill of role.skills)for(const segment of skill.segments??[]){
-        if(!segment.raw_hex)continue;
-        for(const effect of nativeSpriteEffects(recordBytes(segment.raw_hex))){
-          if(!registeredEffects.has(effect.asset_id)||effect.frame<segment.start||effect.frame>=segment.end_exclusive)continue;
-          segment.effects??=[];
-          if(!segment.effects.some(row=>row.asset_id===effect.asset_id&&row.frame===effect.frame&&row.slot===effect.slot))segment.effects.push(effect);
-        }
-      }
+      lifecycleMeta.roles=lifecycleMeta.roles.map(role=>{
+        let roleChanged=false;
+        const nextSkills=role.skills.map(skill=>{
+          let skillChanged=false;
+          const nextSegs=skill.segments?.map(segment=>{
+            if(!segment.raw_hex)return segment;
+            let extras=null;
+            for(const effect of nativeSpriteEffects(recordBytes(segment.raw_hex))){
+              if(!registeredEffects.has(effect.asset_id)||effect.frame<segment.start||effect.frame>=segment.end_exclusive)continue;
+              const list=extras??segment.effects??[];
+              if(!list.some(row=>row.asset_id===effect.asset_id&&row.frame===effect.frame&&row.slot===effect.slot)){
+                extras??=[...(segment.effects??[])];
+                extras.push(effect);
+              }
+            }
+            if(!extras)return segment;
+            skillChanged=true;roleChanged=true;
+            return {...segment,effects:extras};
+          });
+          return skillChanged?{...skill,segments:nextSegs}:skill;
+        });
+        return roleChanged?{...role,skills:nextSkills}:role;
+      });
     }
     validateBattleViewMetadata(meta,this.content);
     await yieldForRender();
-    const layers = !roleIds||roleIds.has(shared.layer_role)
-      ?validateLayers(await this.jsonLoader(meta.layers.path, meta.layers.sha256), meta):null;
+    const bankDescriptors=[meta.extra_layers,...(meta.extra_layer_banks??[])].filter(Boolean);
+    const altSkillEntries=[];
+    for(const role of meta.roles)for(const skill of role.alternate_skills??[])if(skill.layers)altSkillEntries.push([role,skill]);
+    const [rawLayers,rawBanks,rawAltLayers,ui]=await Promise.all([
+      !roleIds||roleIds.has(shared.layer_role)?this.jsonLoader(meta.layers.path,meta.layers.sha256):null,
+      Promise.all(bankDescriptors.map(descriptor=>this.jsonLoader(descriptor.path,descriptor.sha256))),
+      Promise.all(altSkillEntries.map(([,skill])=>this.jsonLoader(skill.layers.path,skill.layers.sha256))),
+      this.jsonLoader('/data/battle_ui.json'),
+    ]);
+    const layers=rawLayers?validateLayers(rawLayers,meta):null;
     const alternateLayers = new Map(),physicalLayers=new Map();
-    for(const descriptor of [meta.extra_layers,...(meta.extra_layer_banks??[])].filter(Boolean)){
-      const bank=await this.jsonLoader(descriptor.path,descriptor.sha256),role=meta.roles.find(r=>r.id===bank.role_id),lifecycle=lifecycleFrames.get(descriptor.path);
+    for(let i=0;i<bankDescriptors.length;i++){
+      const descriptor=bankDescriptors[i],bank=rawBanks[i],role=meta.roles.find(r=>r.id===bank.role_id),lifecycle=lifecycleFrames.get(descriptor.path);
       if(bank.schema!=='seventh-seal-native-layer-bank'||bank.version!==1||!role||bank.frame_width!==role.frame_width||bank.frame_height!==role.frame_height||!Array.isArray(bank.frames))throw new Error('反击本体图层清单无效');
       if(lifecycle&&(bank.role_id!==lifecycle.row.id||bank.source_frame_pool_count!==lifecycle.row.source_frame_pool_count||
           bank.anchor?.x!==role.anchor.x||bank.anchor?.y!==role.anchor.y||
           [lifecycle.row.source_chr,lifecycle.row.source_dgp].some(source=>bank.source_hashes?.[source]!==meta.source_hashes[source])))throw new Error('战斗入场死亡图层来源不一致');
-      const frames=new Set();
+      let frames=validatedBanks.get(bank);
+      if(!frames){
+        frames=new Set();
+        for(const p of bank.frames){
+          if(!integer(p.source_frame)||frames.has(p.source_frame)||lifecycle&&p.source_frame>=lifecycle.row.source_frame_pool_count||
+              [p.main,p.intrinsic].some(l=>!urlAllowed('/'+l?.path)||!/^[a-f0-9]{64}$/.test(l?.sha256)||
+                (lifecycle||l.width!==undefined)&&l.width!==role.frame_width||(lifecycle||l.height!==undefined)&&l.height!==role.frame_height))throw new Error('反击本体源帧无效');
+          frames.add(p.source_frame);
+        }
+        if(Object.isFrozen(bank))validatedBanks.set(bank,frames);
+      }else if(lifecycle){
+        for(const sf of frames)if(sf>=lifecycle.row.source_frame_pool_count)throw new Error('反击本体源帧无效');
+      }
       for(const p of bank.frames){
-        if(!integer(p.source_frame)||frames.has(p.source_frame)||lifecycle&&p.source_frame>=lifecycle.row.source_frame_pool_count||
-            [p.main,p.intrinsic].some(l=>!urlAllowed('/'+l?.path)||!/^[a-f0-9]{64}$/.test(l?.sha256)||
-              (lifecycle||l.width!==undefined)&&l.width!==role.frame_width||(lifecycle||l.height!==undefined)&&l.height!==role.frame_height))throw new Error('反击本体源帧无效');
-        frames.add(p.source_frame);
         const key=`${bank.role_id}:${p.source_frame}`,previous=physicalLayers.get(key);
         if(previous&&['main','intrinsic'].some(layer=>previous[layer].sha256!==p[layer].sha256))throw new Error('同一原始帧的本体图层冲突');
         physicalLayers.set(key,p);
@@ -583,16 +641,16 @@ export class BattleView {
       alternateLayers.set(`${bank.role_id}:bank:${descriptor.path}`,bank);
       await yieldForRender();
     }
-    for (const role of meta.roles) for (const skill of role.alternate_skills ?? []) if (skill.layers) {
-      alternateLayers.set(`${role.id}:${skill.runtime_skill_id}`,validateLayers(await this.jsonLoader(skill.layers.path,skill.layers.sha256),meta,skill.runtime_skill_id));
+    for(let i=0;i<altSkillEntries.length;i++){
+      const [role,skill]=altSkillEntries[i];
+      alternateLayers.set(`${role.id}:${skill.runtime_skill_id}`,validateLayers(rawAltLayers[i],meta,skill.runtime_skill_id));
       await yieldForRender();
-      }
+    }
     const descriptors = new Map();
     const add = (path, sha256, width, height,owner='shared') => {
       const previous=descriptors.get(path),owners=[...new Set([...(previous?.owners??[]),...(Array.isArray(owner)?owner:[owner])])];
       descriptors.set(path, {path, sha256, width, height,owners});
     };
-    const ui=await this.jsonLoader('/data/battle_ui.json');
     const damageTextAssets={damage:ui.assets.fight_var_text,healed:ui.assets.fight_var_textb,miss:ui.assets.fight_miss_text};
     for(const [kind,asset]of Object.entries(damageTextAssets)){
       if(!asset||asset.width!==(kind==='miss'?61:18)||asset.height!==(kind==='miss'?23:18)||asset.frames.length!==(kind==='miss'?1:10))throw new Error('战斗飘字素材无效');
@@ -648,7 +706,7 @@ export class BattleView {
     if(!isCurrent())throw abortError();return images;
   }
 
-  async _prepareEntry({actors,skills,inventory,staged,onProgress,isCurrent,prefetchedResources}){
+  async _prepareEntry({actors,skills,inventory,staged,fastOpening=false,onProgress,isCurrent,prefetchedResources}){
     const correctedRoles=new Set(Object.values(skills??{}).filter(skill=>{
       if(!hasPartySkillTypeCorrection(skill))return false;
       const role=this.meta.roles.find(row=>row.id===skill.actor_id);
@@ -676,15 +734,88 @@ export class BattleView {
     const onPageReady=this.onPageReady?bitmap=>{
       if(!isCurrent()||signal?.aborted||streamed.has(bitmap))return;
       streamed.add(bitmap);
-      // Keep pages decoded during preparation in the background. The first
-      // draw promotes only the pages it actually needs to the entry tier.
-      void this.onPageReady(bitmap,signal,{priority:'background',maxPerFrame:1}).catch(()=>{});
+      // Stream decoded entry pages into WebGL using 512px slices during the
+      // 1s transition so the transition animation stays smooth.
+      void this.onPageReady(bitmap,signal,{priority:'entry',maxPerFrame:4,sliceHeight:512}).catch(()=>{});
     }:null;
-    this.entryLease=await this._loadAssets(this.assetPlan.assets(this.assetPlan.base),'battle-base',{onProgress,onPageReady,isCurrent,prefetchedResources,concurrency:6});
+    const entryPaths=fastOpening?this.assetPlan.opening:this.assetPlan.base;
+    const regionFilters=fastOpening?this.assetPlan.openingRegionFilters:this.assetPlan.entryRegionFilters;
+    this.entryLease=await this._loadAssets(this.assetPlan.assets(entryPaths),'battle-base',{onProgress,onPageReady,isCurrent,prefetchedResources,concurrency:8,regionFilters});
     previous?.release();this.images=new Map(this.entryLease.images);this.entryImageCount=this.entryLease.images.size;
     if(this.onResourcesPrepared&&!signal?.aborted){
-      void this.onResourcesPrepared(this.entryLease.images,signal,{priority:'background',maxPerFrame:1}).catch(()=>{});
+      void this.onResourcesPrepared(this.entryLease.images,signal,{priority:'entry',maxPerFrame:4,sliceHeight:512}).catch(()=>{});
     }
+  }
+  startEntryStream(snapshot){
+    const plan=this.assetPlan,signal=this.resourceController?.signal;
+    if(!plan?.entryStreamBatches||!signal||signal.aborted||this.destroyed)return null;
+    const batches=plan.entryStreamBatches(snapshot);
+    if(!batches.length)return null;
+    const generation=this.generation,isCurrent=()=>!this.destroyed&&!signal.aborted&&generation===this.generation;
+    const streamed=new Set();
+    const onPageReady=this.onPageReady?bitmap=>{
+      if(!isCurrent()||streamed.has(bitmap))return;
+      streamed.add(bitmap);
+      void this.onPageReady(bitmap,signal,{priority:'entry',maxPerFrame:3,sliceHeight:512}).catch(()=>{});
+    }:null;
+    const promise=(async()=>{
+      for(const batch of batches){
+        if(!isCurrent())return;
+        const lease=await this._loadAssets(plan.assets(batch.paths),batch.label,{onPageReady,isCurrent,signal,concurrency:6,regionFilters:batch.regionFilters});
+        if(!isCurrent()){lease.release();return;}
+        if(this.onResourcesPrepared&&!signal.aborted){
+          void this.onResourcesPrepared(lease.images,signal,{priority:'entry',maxPerFrame:3,sliceHeight:512}).catch(()=>{});
+        }
+      }
+    })().catch(error=>{
+      if(signal.aborted||error?.name==='AbortError')return;
+      this.onResourceError?.(error);
+    });
+    this.entryStreamPromise=promise;
+    return promise;
+  }
+  warmDeferredBase({afterEntry=null,afterDeaths=null}={}){
+    const plan=this.assetPlan,signal=this.resourceController?.signal;
+    if(!plan||!signal||signal.aborted||this.destroyed)return null;
+    const reactions=plan.deferredReactions?.size?[['battle-deferred-reactions',plan.deferredReactions]]:[];
+    const immediate=[
+      ['battle-deferred-responses',plan.deferredResponses],
+      ['battle-deferred-statuses',plan.deferredStatuses],
+    ].filter(([,paths])=>paths?.size);
+    const late=plan.deferredDeaths?.size?[['battle-deferred-deaths',plan.deferredDeaths]]:[];
+    if(!reactions.length&&!immediate.length&&!late.length)return null;
+    const generation=this.generation,isCurrent=()=>!this.destroyed&&!signal.aborted&&generation===this.generation;
+    const streamed=new Set();
+    const makeOnPageReady=(priority,maxPerFrame)=>this.onPageReady?bitmap=>{
+      if(!isCurrent()||streamed.has(bitmap))return;
+      streamed.add(bitmap);
+      void this.onPageReady(bitmap,signal,{priority,maxPerFrame,sliceHeight:512}).catch(()=>{});
+    }:null;
+    const run=async(batches,{concurrency=2,priority='background',maxPerFrame=1}={})=>{
+      const onPageReady=makeOnPageReady(priority,maxPerFrame);
+      for(const [label,paths] of batches){
+        if(!isCurrent())return;
+        const lease=await this._loadAssets(plan.assets(paths),label,{onPageReady,isCurrent,signal,concurrency});
+        if(!isCurrent()){lease.release();return;}
+        if(this.onResourcesPrepared&&!signal.aborted){
+          void this.onResourcesPrepared(lease.images,signal,{priority,maxPerFrame,sliceHeight:512}).catch(()=>{});
+        }
+      }
+    };
+    const entryGate=afterEntry??this.entryStreamPromise;
+    return (async()=>{
+      if(entryGate)await entryGate.catch(()=>{});
+      if(!isCurrent())return;
+      if(reactions.length)await run(reactions,{concurrency:4,priority:'party',maxPerFrame:2});
+      await run(immediate,{concurrency:2,priority:'background',maxPerFrame:1});
+      if(late.length&&isCurrent()){
+        if(afterDeaths)await afterDeaths.catch(()=>{});
+        await run(late,{concurrency:2,priority:'background',maxPerFrame:1});
+      }
+    })().catch(error=>{
+      if(signal.aborted||error?.name==='AbortError')return;
+      this.onResourceError?.(error);
+    });
   }
   entryPreviewPages(snapshot){
     const pages=new Set();
@@ -694,7 +825,7 @@ export class BattleView {
       if(image.packed)for(const region of imageRegions(image,sx,sy,sw,sh))pages.add(region.bitmap);
       else pages.add(image);
     };
-    if(this.stageMeta)for(const source of forestStageFrameSources(this.stageMeta,0))add(source.path,source.sx,source.sy,source.sw,source.sh);
+    if(this.stageMeta)for(const source of forestStageFrameSources(this.stageMeta))add(source.path,source.sx,source.sy,source.sw,source.sh);
     const paths=new Set();
     for(const actor of this.roster){
       const role=this._role(actor.id);
@@ -718,14 +849,14 @@ export class BattleView {
     return pages;
   }
 
-  async _loadAssets(assets,label,{onProgress=()=>{},onPageReady=null,isCurrent=()=>true,signal,prefetchedResources,concurrency}={}){
+  async _loadAssets(assets,label,{onProgress=()=>{},onPageReady=null,isCurrent=()=>true,signal,prefetchedResources,concurrency,regionFilters}={}){
     signal?.throwIfAborted();
     const scope=this.resourcePool?.createScope(label);let closed=false;
     const lease={images:null,unpin:null,get closed(){return closed;},release:()=>{if(closed)return;closed=true;lease.unpin?.();lease.unpin=null;scope?.release();this.resourceScopes.delete(lease);}};
     this.resourceScopes.add(lease);
     signal?.addEventListener('abort',lease.release,{once:true});
     try{
-      lease.images=scope?await scope.prepare(assets,{...prefetchedResources,onProgress,onPageReady,isCurrent,concurrency}):await this._prepareImages(assets,null,onProgress,()=>!closed&&isCurrent());
+      lease.images=scope?await scope.prepare(assets,{...prefetchedResources,onProgress,onPageReady,isCurrent,concurrency,regionFilters}):await this._prepareImages(assets,null,onProgress,()=>!closed&&isCurrent());
       if(closed||!isCurrent())throw abortError();
       for(const [path,image]of lease.images)this.images.set(path,image);
       return lease;
@@ -890,7 +1021,7 @@ export class BattleView {
   }
 
   setRoster(actors,skills){
-    this.lastActorPoses.clear();this.cameraShake=null;this.colorFade=null;this.cameraPan=null;
+    this.lastActorPoses.clear();this.lastDrawnPoses.clear();this.cameraShake=null;this.colorFade=null;this.cameraPan=null;
     this.stageStarted=null;this.victoryPlayback=null;
     this.drawnSlots=null;this.presentationFrame=null;
     this.lifecycle?.reset();this.playbackRuntime.currentRun=null;this.playbackRuntime.skillCheckAt=null;
@@ -947,8 +1078,9 @@ export class BattleView {
 
   stop(reason = '战斗表现已取消') {
     this.cancelPreparation(reason);
+    this.entryStreamPromise=null;
     this.preloadedEnemyImage=null;
-    this.lastActorPoses.clear();this.cameraShake=null;this.colorFade=null;this.cameraPan=null;
+    this.lastActorPoses.clear();this.lastDrawnPoses.clear();this.cameraShake=null;this.colorFade=null;this.cameraPan=null;
     this.drawnSlots=null;this.presentationFrame=null;
     this.damageTexts=[];
     this.lifecycle?.reset();
@@ -1020,7 +1152,7 @@ export class BattleView {
       x-=leftShift*scaleX;
       y+=(1-e.riseOffset-3*ticks)*scaleY;
       c.save();c.globalAlpha=e.miss?1:1-Math.max(0,ticks-19)*20/256;
-      for(const [index,frame]of frames.entries())drawBattleImage(c,this.images.get('/'+frame.image),x+index*width*scaleX,y,width*scaleX,height*scaleY);
+      for(const [index,frame]of frames.entries()){const img=this.images.get('/'+frame.image);if(img)drawBattleImage(c,img,x+index*width*scaleX,y,width*scaleX,height*scaleY);}
       c.restore();
     }
   }
@@ -1060,6 +1192,7 @@ export class BattleView {
     if(appearanceScan&&ctx.supportsNativeAppearance)ctx.nativeAppearance={...appearanceScan,
       x:dx,y:dy,width:drawWidth,height:drawHeight,native_width:rasterWidth,native_height:rasterHeight};
     const drawActor=(image,sx,sy,sw,sh,tx,ty,tw,th)=>{
+      if(!image)return;
       if(appearanceScan&&!ctx.supportsNativeAppearance&&globalThis.document?.createElement){
         const source=this._appearanceRaster(image,sx,sy,sw,sh,rasterWidth,rasterHeight,appearanceScan);
         drawBattleImage(ctx,source,0,0,source.width,source.height,tx,ty,tw,th);
@@ -1216,6 +1349,7 @@ export class BattleView {
     const fallback=appearance?role.idle:role.reaction,action=role.actions.find(a=>a.index===(pose?.action_index??fallback.action_index));
     const frame=pose?.action_frame??(appearance?fallback.frames[0]:fallback.frames.at(-1)),pair=this.lifecyclePairs.get(`${roleId}:${action.first_frame+frame}`);
     const image=this.images.get(pair?'/'+pair.main.path:action.sheet);
+    if(!image)return null;
     const {scaleX,scaleY,anchorX,anchorY}=this._spriteGeometry(role,this._slots(null)[actorId]?.[1]);
     const source=document.createElement('canvas');source.width=Math.ceil(role.frame_width*scaleX);source.height=Math.ceil(role.frame_height*scaleY);
     const c=source.getContext('2d',{willReadFrequently:true});c.imageSmoothingEnabled=false;
@@ -1236,12 +1370,19 @@ export class BattleView {
     const scaleY=this.stageMeta?rasterHeight/role.frame_height:this.meta.policy.sprite_scale;
     // Scan the verified source sprite, never the composed battle background.
     const sourcePose={action_index:action.index,action_frame:frame,source_frame:action.first_frame+frame};
+    const pair=this.lifecyclePairs.get(`${roleId}:${action.first_frame+frame}`);
+    if(Array.isArray(pair?.main?.bounds)&&pair.main.bounds.length===4){
+      const [bMinX,bMinY,bMaxX,bMaxY]=pair.main.bounds;
+      const bounds={min_x:Math.floor(bMinX*scaleX),min_y:Math.floor(bMinY*scaleY),max_x:Math.floor(bMaxX*scaleX),max_y:Math.floor(bMaxY*scaleY),empty:bMaxY<bMinY,pose:sourcePose};
+      this.lifecycleBounds.set(key,bounds);return bounds;
+    }
     if(!globalThis.document?.createElement)return {min_x:0,min_y:0,max_x:Math.floor((role.frame_width-1)*scaleX),max_y:Math.floor((role.frame_height-1)*scaleY),empty:false,pose:sourcePose};
-    const pair=this.lifecyclePairs.get(`${roleId}:${action.first_frame+frame}`),image=this.images.get(pair?'/'+pair.main.path:action.sheet);
+    const image=this.images.get(pair?'/'+pair.main.path:action.sheet);
+    if(!image)return {min_x:0,min_y:0,max_x:Math.floor((role.frame_width-1)*scaleX),max_y:Math.floor((role.frame_height-1)*scaleY),empty:false,pose:sourcePose};
     const width=role.frame_width,height=role.frame_height,left=pair?0:frame*width;
     let minX=width,minY=height,maxX=-1,maxY=-1;
-    const regions=image?.packed?(image.originalRegions??image.regions).filter(([x,y,w])=>x<left+width&&x+w>left&&y<height):null;
-    if(regions?.every(([x,y,w,h])=>x>=left&&x+w<=left+width&&y+h<=height)){
+    const regions=image.packed?(image.originalRegions??image.regions).filter(([x,y,w])=>x<left+width&&x+w>left&&y<height):null;
+    if(regions?.length&&regions.every(([x,y,w,h])=>x>=left&&x+w<=left+width&&y+h<=height)){
       // The atlas exporter crops each actor tile to its nonzero alpha bounds.
       for(const [x,y,w,h]of regions){minX=Math.min(minX,x-left);minY=Math.min(minY,y);maxX=Math.max(maxX,x-left+w-1);maxY=Math.max(maxY,y+h-1);}
     }else{
@@ -1344,16 +1485,45 @@ export class BattleView {
     return {roots,slots,groundSlots,entries};
   }
 
+  _hasPoseImage(role,actionIndex,frame,pair){
+    const action=role.actions.find(item=>item.index===actionIndex);
+    if(!action)return false;
+    if(this.assetPlan&&!pair)pair=this.lifecyclePairs.get(`${role.id}:${action.first_frame+frame}`)??null;
+    const img=this.images.get(pair?'/'+pair.main.path:action.sheet);
+    if(!img)return false;
+    if(!pair&&img.packed&&img.filtered){
+      const sx=frame*role.frame_width,sw=role.frame_width;
+      return img.regions.some(([rx,,rw])=>rx<sx+sw&&rx+rw>sx);
+    }
+    return true;
+  }
+
   _drawActor({id,role,slot,nativeZ,segment,frame,pair,alpha,appearanceScan,geometry},statuses) {
+    if(this.assetPlan&&!this._hasPoseImage(role,segment.action_index,frame,pair)){
+      const fallback=this.lastDrawnPoses.get(id);
+      if(fallback&&this._hasPoseImage(role,fallback.action_index,fallback.frame,fallback.pair)){
+        segment={action_index:fallback.action_index};frame=fallback.frame;pair=fallback.pair;
+      }else{
+        const idleSeg=(role.idle_sequence?.segments??[role.idle])[0];
+        if(idleSeg?.frames?.length&&this._hasPoseImage(role,idleSeg.action_index,idleSeg.frames[0],null)){
+          segment={action_index:idleSeg.action_index};frame=idleSeg.frames[0];pair=null;
+        }
+      }
+    }else{
+      this.lastDrawnPoses.set(id,{action_index:segment.action_index,frame,pair});
+    }
     const ctx=this.context;
     const {scaleX,scaleY,anchorX,anchorY}=geometry;
     const altitude=Number.isFinite(nativeZ)?nativeZ*(this.stageMeta?1.125:scaleY):0;
     ctx.save();
     if(role.shadow){
-      const s=role.shadow,sourceFrame=role.actions.find(a=>a.index===segment.action_index).first_frame+frame;
-      ctx.globalAlpha=alpha;
-      drawBattleImage(ctx,this.images.get(s.sheet),(sourceFrame%s.columns)*s.frame_width,Math.floor(sourceFrame/s.columns)*s.frame_height,s.frame_width,s.frame_height,
-        slot[0]-anchorX+s.x*scaleX,slot[1]-altitude-anchorY+s.y*scaleY,s.frame_width*scaleX,s.frame_height*scaleY);
+      const s=role.shadow,shadowImg=this.images.get(s.sheet);
+      if(shadowImg){
+        const sourceFrame=role.actions.find(a=>a.index===segment.action_index).first_frame+frame;
+        ctx.globalAlpha=alpha;
+        drawBattleImage(ctx,shadowImg,(sourceFrame%s.columns)*s.frame_width,Math.floor(sourceFrame/s.columns)*s.frame_height,s.frame_width,s.frame_height,
+          slot[0]-anchorX+s.x*scaleX,slot[1]-altitude-anchorY+s.y*scaleY,s.frame_width*scaleX,s.frame_height*scaleY);
+      }
     }else if(!('shadow' in role)){
       ctx.globalAlpha=alpha*.4;ctx.fillStyle='#071315';ctx.beginPath();
       if(this.stageMeta){
@@ -1430,7 +1600,7 @@ export class BattleView {
       if(ctx.retainActor){
         const {scaleX,scaleY,anchorX,anchorY,rasterWidth,rasterHeight}=geometry;
         const scan=appearanceScan;
-        const state=this.lifecycle?.particleEffect(id)?.draw?null:[
+        const state=this.lifecycle?.particleEffect(id)?.draw||(this.assetPlan&&!this._hasPoseImage(role,segment.action_index,frame,pair))?null:[
           this.images,this.stageMeta,role,segment.action_index,frame,pair?.main.path,pair?.intrinsic.active,pair?.intrinsic.path,
           slot[0],slot[1],nativeZ,alpha,scaleX,scaleY,anchorX,anchorY,rasterWidth,rasterHeight,
           scan?.mode,scan?.min_x,scan?.render_calls,...statuses.flatMap(({effect,frame})=>[effect,frame]),

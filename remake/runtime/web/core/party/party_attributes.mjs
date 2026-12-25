@@ -3,7 +3,8 @@
 import {idiv} from '../battle/combat_rules.mjs';
 import {equipmentRows} from './equipment.mjs';
 import {partyFormationSlots} from './party_formation.mjs';
-import {socketEquipmentRows,crystalSocketRows,validateCrystalSocketDefinitions} from './crystal_sockets.mjs';
+import {socketEquipmentRows,crystalSocketRows,validateCrystalSocketState,validateCrystalSocketDefinitions} from './crystal_sockets.mjs';
+import {allPartyRoles} from './party_roster.mjs';
 import {equipmentPassiveRows} from '../items/item_passives.mjs';
 import {runtimeContent,requireRegisteredRoles} from '../content/content_registry.mjs';
 const copy = value => structuredClone(value);
@@ -11,12 +12,15 @@ const addr = n => `0x${n.toString(16).padStart(8, '0')}`;
 const need = (ok, message) => { if (!ok) throw new Error(message); };
 const i32 = (n, label) => { need(Number.isInteger(n) && n >= -0x80000000 && n <= 0x7fffffff, `${label}不是有符号原始值`); return n; };
 const u32 = (n, label) => { need(Number.isInteger(n) && n >= 0 && n <= 0xffffffff, `${label}不是原始DWORD`); return n; };
+const HEX_BYTE = Array.from({length: 256}, (_, i) => i.toString(16).padStart(2, '0'));
 const bytes = (raw, count, label) => {
-  need(typeof raw === 'string' && new RegExp(`^(?:[0-9a-f]{2}){${count}}$`).test(raw), `${label}原始记录无效`);
-  return Uint8Array.from(raw.match(/../g), b => parseInt(b, 16));
+  need(typeof raw === 'string' && raw.length === count * 2 && new RegExp(`^(?:[0-9a-f]{2}){${count}}$`).test(raw), `${label}原始记录无效`);
+  const out = new Uint8Array(count);
+  for (let i = 0; i < count; i++) out[i] = parseInt(raw.slice(i * 2, i * 2 + 2), 16);
+  return out;
 };
 const dataView = b => new DataView(b.buffer, b.byteOffset, b.byteLength);
-const hex = b => Array.from(b, n => n.toString(16).padStart(2, '0')).join('');
+const hex = b => { let out = ''; for (let i = 0; i < b.length; i++) out += HEX_BYTE[b[i]]; return out; };
 const add = (a, b) => (a + b) | 0;
 const pct = (base, amount, percent) => add(amount, idiv(Math.imul(add(base, amount), percent), 100));
 function savedHeader(role, template) {
@@ -70,16 +74,21 @@ export function createPartyActors(world, data, selectedSkills = {}, itemData = n
     && new Set(world.party.map(role => role.id)).size === world.party.length, '当前新游戏队伍未支持');
   requireRegisteredRoles(world.party.map(role=>role.id),{side:'player'},content);
   const formation=partyFormationSlots(world);
-  if(world.crystal_sockets)validateCrystalSocketDefinitions(world.crystal_sockets,itemData);
+  const validatedSockets=Boolean(world.crystal_sockets);
+  if(validatedSockets){
+    validateCrystalSocketState(world.crystal_sockets,allPartyRoles(world));
+    validateCrystalSocketDefinitions(world.crystal_sockets,itemData);
+  }
   return world.party.map((role) => {
     const template = data.actors?.[role.id]; need(template, '当前新游戏角色尚未接入');
     const {b,v,at} = savedHeader(role, template), actor = copy(template);
-    const entries = equipmentRows(world, data, itemData, role.id).concat(socketEquipmentRows(world,data,itemData,role.id));
+    const equippedRows = equipmentRows(world, data, itemData, role.id);
+    const entries = equippedRows.concat(socketEquipmentRows(world,data,itemData,role.id,{equippedRows,validatedSockets}));
     recalculateLinked(actor,v,entries);
     // 47A6A0 scans all entries even without category entry0. Numeric linking
     // instead skips hidden crystals when no weapon exists (47CC30).
-    const passiveEntries = equipmentRows(world,data,itemData,role.id).concat(itemData
-      ? crystalSocketRows(world,data,itemData,role.id).filter(row=>row.item).map(row=>({
+    const passiveEntries = equippedRows.concat(itemData
+      ? crystalSocketRows(world,data,itemData,role.id,{equippedRows,validatedSockets}).filter(row=>row.item).map(row=>({
         item_id:row.item.id,group_index:0,entry_index:row.socket_index})) : []);
     actor.equipment_passives = equipmentPassiveRows(passiveEntries,itemData);
     actor.name = role.name; actor.level = role.level; actor.party_slot_zero_based = formation.indexOf(role.id); actor.header_raw_hex = hex(b);

@@ -10,7 +10,11 @@ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const canonical=v=>JSON.stringify(Array.isArray(v)?v.map(x=>JSON.parse(canonical(x))):object(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,JSON.parse(canonical(v[k]))])):v);
 const same=(a,b)=>canonical(a)===canonical(b);
 const fields=(v,keys,label)=>fail(object(v)&&same(Object.keys(v).sort(),[...keys].sort()),`${label}字段缺失或未知`);
-const view=s=>new DataView(Uint8Array.from(s.fixed_raw_hex.match(/../g),h=>parseInt(h,16)).buffer);
+const view=s=>{
+  const raw=s.fixed_raw_hex,len=raw.length>>1,bytes=new Uint8Array(len);
+  for(let i=0;i<len;i++)bytes[i]=parseInt(raw.slice(i*2,i*2+2),16);
+  return new DataView(bytes.buffer);
+};
 const hex=v=>Array.from(new Uint8Array(v.buffer),n=>n.toString(16).padStart(2,'0')).join('');
 const sourceOnlyParameterCache=new WeakMap();
 

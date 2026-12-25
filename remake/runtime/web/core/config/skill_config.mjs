@@ -21,8 +21,10 @@ function parameters(value){
   integer(value.hp_term_bonus,'hp_term_bonus');integer(value.hp_max_term_bonus,'hp_max_term_bonus');
 }
 function sourceView(skill){
-  requireValue(typeof skill.fixed_raw_hex==='string'&&/^([0-9a-f]{2}){1053}$/i.test(skill.fixed_raw_hex),'原始技能记录无效');
-  const bytes=Uint8Array.from(skill.fixed_raw_hex.match(/../g),v=>parseInt(v,16));
+  const raw=skill.fixed_raw_hex;
+  requireValue(typeof raw==='string'&&raw.length===2106&&/^([0-9a-f]{2}){1053}$/i.test(raw),'原始技能记录无效');
+  const bytes=new Uint8Array(1053);
+  for(let i=0;i<1053;i++)bytes[i]=parseInt(raw.slice(i*2,i*2+2),16);
   return new DataView(bytes.buffer);
 }
 export function sourceSkillParameters(skill){

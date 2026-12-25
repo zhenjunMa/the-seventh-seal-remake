@@ -53,20 +53,24 @@ export class BattleResources {
     need(response.ok,'无法读取表现定义：'+path);
     return imageDefinitionJson(path,response,{[path]:digest});
   }
-  manifest(path){
+  manifest(path,expectedHash){
     const key=canonical(path);
     this.sharedManifests??=new Map();
-    if(!this.sharedManifests.has(key))this.sharedManifests.set(key,this.json(path).then(freezeDefinition).catch(error=>{
+    const check=value=>{
+      if(expectedHash&&this.data&&this.data.manifests?.[key]?.sha256!==expectedHash)throw new Error('战斗资源：来源清单与图集不一致，请重新导出');
+      return value;
+    };
+    if(!this.sharedManifests.has(key))this.sharedManifests.set(key,this.json(path,expectedHash).then(freezeDefinition).catch(error=>{
       this.sharedManifests.delete(key);throw error;
     }));
-    return this.sharedManifests.get(key);
+    return this.sharedManifests.get(key).then(check);
   }
   async rosterDefinition(roleIds){
     const {definitions}=await this.catalog();
     if(!definitions)return null;
     const read=ref=>{
       need(ref&&ref.path==='/assets/battle_definitions/'+ref.sha256+'.json','角色定义引用无效');
-      return this.readDefinition(ref.path,ref.sha256,'force-cache');
+      return this.readDefinition(ref.path,ref.sha256,'force-cache').then(freezeDefinition);
     };
     this.sharedDefinition??=read(definitions.shared).catch(error=>{this.sharedDefinition=null;throw error;});
     this.roleDefinitions??=new Map();
@@ -99,7 +103,7 @@ export class BattleResources {
     this.pending.set(index,promise);
     try{return await promise;}finally{if(this.pending.get(index)===promise){this.pending.delete(index);this.requests.delete(index);}this.prune();}
   }
-  async preparePaths(paths,{scope='battle',onProgress=()=>{},onPageReady=null,isCurrent=()=>true,upgradeStatic=true,staticImages,preparedImages,concurrency=4}={}){
+  async preparePaths(paths,{scope='battle',onProgress=()=>{},onPageReady=null,isCurrent=()=>true,upgradeStatic=true,staticImages,preparedImages,concurrency=4,regionFilters=null}={}){
     const data=await this.catalog(),required=new Set(),leased=new Set(),entries=new Map(),reused=new Set();
     need(isCurrent(),'资源准备已取消');
     for(const path of new Set(paths)){
@@ -110,7 +114,10 @@ export class BattleResources {
         if(prepared.pool===this)for(const region of prepared.regions)required.add(region[4]);
         continue;
       }
-      entries.set(path,{packed:true,path,width:entry.width,height:entry.height,regions:entry.regions,pool:this});
+      const filter=regionFilters?.get?.(key);
+      const regions=filter?entry.regions.filter(filter):entry.regions;
+      const filtered=Boolean(filter&&regions.length&&regions.length<entry.regions.length);
+      entries.set(path,{packed:true,path,width:entry.width,height:entry.height,regions:regions.length?regions:entry.regions,filtered,pool:this});
     }
     let cancelled=false;
     const claim=index=>{if(!leased.has(index)){leased.add(index);this.leases.set(index,(this.leases.get(index)??0)+1);}};
@@ -121,7 +128,7 @@ export class BattleResources {
     if(!this.preparations.has(scope))this.preparations.set(scope,new Set());this.preparations.get(scope).add(operation);
     try{
       for(const index of required)claim(index);
-      const upgrades=[];
+      const upgrades=[],upgradingPaths=new Set();
       if(upgradeStatic)for(const path of entries.keys()){
         if(reused.has(path))continue;
         const key=canonical(path);
@@ -130,38 +137,65 @@ export class BattleResources {
           hd=loadHdImage(path,data.images[key]);
           if(hd)staticImages?.set(key,hd);
         }
-        if(hd)upgrades.push(hd.then(image=>{if(image)entries.set(path,image);}));
+        if(hd){
+          upgradingPaths.add(path);
+          upgrades.push(hd.then(image=>{
+            if(!image||!current())return;
+            entries.set(path,image);
+            if(onPageReady){
+              if(image.packed)for(const r of image.regions){const e=image.pool?.pages?.get(r[4]);if(e?.bitmap)onPageReady(e.bitmap);}
+              else onPageReady(image);
+            }
+          }));
+        }
       }
-      if(upgrades.length)await Promise.all(upgrades);
-      need(current(),'资源准备已取消');
       const animations=new Map(),animationPages=new Map(),originalPages=new Set();
       const plans=[];
       for(const [path,entry] of entries){
-        if(reused.has(path)||entry.pool!==this)continue;
+        if(reused.has(path)||upgradingPaths.has(path)||entry.pool!==this)continue;
         for(const region of entry.regions)originalPages.add(region[4]);
         const plan=hdAnimation(path,data.images[canonical(path)]);
         if(plan)plans.push(plan.then(animation=>{
           if(!animation)return;
           animations.set(path,animation);
-          for(const [index,page] of animation.pages)if(!this.failedAnimationPages.has(index))animationPages.set(index,page);
+          const activeCells=entry.filtered?new Set(entry.regions.map(([x,y])=>animation.cell(x,y))):null;
+          for(const [cellIdx,frame] of animation.frames){
+            if(activeCells&&!activeCells.has(cellIdx))continue;
+            for(const [index,page] of frame.pages)if(!this.failedAnimationPages.has(index))animationPages.set(index,page);
+          }
         }));
       }
       if(plans.length)await Promise.all(plans);
       need(current(),'资源准备已取消');
-      const total=Math.max(1,originalPages.size+animationPages.size);
+      // Identify original SD pages definitely needed (paths with no usable HD
+      // replacement, e.g. shadows & intrinsic layers) so they fetch and decode
+      // in parallel with HD animation pages and static HD images instead of
+      // stalling behind them.
+      const definiteOriginals=new Set();
+      for(const [path,entry] of entries){
+        if(reused.has(path)||upgradingPaths.has(path)||entry.pool!==this)continue;
+        const projected=selectAnimationRegions(entry,animations.get(path),index=>!this.failedAnimationPages.has(index));
+        for(const region of projected)if(originalPages.has(region[4]))definiteOriginals.add(region[4]);
+      }
+      const initialTasks=[
+        ...[...animationPages.keys()].map(index=>({index,hdPage:animationPages.get(index),optional:true})),
+        ...[...definiteOriginals].map(index=>({index,hdPage:null,optional:false})),
+      ];
+      const total=Math.max(1,initialTasks.length+upgrades.length);
       let completed=0;
       onProgress({completed,total});
-      const load=async(pages,optional=false)=>{
-        for(const index of pages)claim(index);
+      const loadTasks=async tasks=>{
+        if(!tasks.length)return;
+        for(const {index} of tasks)claim(index);
         let next=0;
         // Hold leases until every decoder settles, including cancelled requests.
         const limit=Math.max(1,Number.isInteger(concurrency)?concurrency:4);
-        const workers=await Promise.allSettled(Array.from({length:Math.min(limit,pages.length)},async()=>{
-          while(next<pages.length){
+        const workers=await Promise.allSettled(Array.from({length:Math.min(limit,tasks.length)},async()=>{
+          while(next<tasks.length){
             need(current(),'资源准备已取消');
-            const index=pages[next++];
+            const {index,hdPage,optional}=tasks[next++];
             try{
-              const bitmap=await this.page(index,animationPages.get(index));
+              const bitmap=await this.page(index,hdPage);
               if(bitmap&&onPageReady&&current())onPageReady(bitmap);
             }
             catch(error){if(!optional||!current())throw error;this.failedAnimationPages.add(index);}
@@ -170,19 +204,24 @@ export class BattleResources {
         }));
         const failure=workers.find(result=>result.status==='rejected');if(failure)throw failure.reason;
       };
-      if(animationPages.size)await load([...animationPages.keys()],true);
+      const trackedUpgrades=upgrades.map(p=>p.then(()=>{if(current())onProgress({completed:++completed,total});}));
+      await Promise.all([loadTasks(initialTasks),Promise.all(trackedUpgrades)]);
       need(current(),'资源准备已取消');
+      for(const path of upgradingPaths){
+        const entry=entries.get(path);
+        if(entry?.pool===this)for(const region of entry.regions)originalPages.add(region[4]);
+      }
       for(const [path,entry] of entries){
         if(reused.has(path)||entry.pool!==this)continue;
         const regions=selectAnimationRegions(entry,animations.get(path),index=>this.pages.has(index));
         if(regions!==entry.regions)entries.set(path,{...entry,regions,originalRegions:entry.regions});
         for(const region of regions)required.add(region[4]);
       }
-      const originals=[...required].filter(index=>originalPages.has(index));
-      const skipped=originalPages.size-originals.length;
-      if(skipped){completed+=skipped;onProgress({completed,total});}
-      await load(originals);
-      need(current(),'资源准备已取消');
+      const fallbackOriginals=[...required].filter(index=>originalPages.has(index)&&!definiteOriginals.has(index)&&!this.pages.has(index));
+      if(fallbackOriginals.length){
+        await loadTasks(fallbackOriginals.map(index=>({index,hdPage:null,optional:false})));
+        need(current(),'资源准备已取消');
+      }
       if(!completed)onProgress({completed:1,total});
       this.scopes.set(scope,required);return entries;
     }finally{

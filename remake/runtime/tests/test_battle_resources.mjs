@@ -4,6 +4,9 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {BattleResources,drawBattleImage} from '../web/core/battle/battle_resources.mjs';
 import {BattleView} from '../web/battle_view.mjs';
+import {BattleAssetPlan} from '../web/core/battle/battle_asset_plan.mjs';
+import {battleCoreHudPaths} from '../web/battle_menu_view.mjs';
+import {selectAnimationRegions} from '../web/core/resources/hd_animations.mjs';
 import {BattleSurface} from '../web/phaser/rendering/battle_surface.mjs';
 import {TextureCache} from '../web/phaser/rendering/texture_cache.mjs';
 import {ActionClock} from '../web/phaser/components/action_clock.mjs';
@@ -261,4 +264,154 @@ test('BattleSurface.prepareBitmap keeps urgent uploads sliced across frames',asy
   }finally{
     surface.destroy();clock.destroy();globalThis.document=origDoc;
   }
+});
+
+test('BattleSurface.setUploadFloor pauses lower-priority uploads during battle entry and resumes them afterwards',async()=>{
+  const uploaded=[];
+  const scene={game:{renderer:{gl:null}},textures:{
+    addImage(key,source){uploaded.push(source.name);return {key,source:[{width:source.width,height:source.height}],frames:{},setFilter(){},has:()=>false,add:()=>{},remove:()=>{}};},
+    remove(){}
+  }};
+  const surface=new BattleSurface(scene),clock=new ActionClock();
+  const entry={name:'entry',width:16,height:16},party={name:'party',width:16,height:16};
+  surface.setUploadFloor(1);
+  const pParty=surface.prepareBitmap(party,{clock,priority:'party'});
+  const pEntry=surface.prepareBitmap(entry,{clock,priority:'entry'});
+  await Promise.resolve();
+  assert.deepEqual(uploaded,['entry']);
+  clock.advance(16);await Promise.resolve();await Promise.resolve();
+  assert.deepEqual(uploaded,['entry']);
+  surface.setUploadFloor(Infinity);
+  clock.advance(16);await Promise.all([pEntry,pParty]);
+  assert.deepEqual(uploaded,['entry','party']);
+  surface.destroy();clock.destroy();
+});
+
+test('entryPreviewPages includes stage sky, ground and scenery frames rather than dropping sky via numeric arg',()=>{
+  const bitmap=name=>({name});
+  const packed=(width,height,name)=>({packed:true,width,height,regions:[[0,0,width,height,0,0,0]],pool:{clock:0,pages:new Map([[0,{bitmap:bitmap(name)}]])}});
+  const stageMeta={
+    layers:[
+      {id:'sky',source:{width:640,height:240},frames:[{path:'assets/stages/s/sky.png'}]},
+      {id:'ground',source:{width:640,height:240},frames:[{path:'assets/stages/s/ground.png'}]},
+      {id:'prop',source:{width:100,height:100},frames:[{path:'assets/stages/s/prop.png'}]},
+    ],
+    default_composition:{
+      sky:{layer_id:'sky',initial_frame:0,source_rect:[0,0,640,240]},
+      ground:{layer_id:'ground',frame:0,source_rect:[0,0,640,240]},
+      scene_objects:[{layer_id:'prop',frame:0,source_rect:[0,0,100,100]}],
+    },
+  };
+  const view=Object.create(BattleView.prototype);
+  Object.assign(view,{
+    stageMeta,roster:[],lifecycleMeta:null,assetPlan:null,
+    images:new Map([
+      ['/assets/stages/s/sky.png',packed(640,240,'sky-page')],
+      ['/assets/stages/s/ground.png',packed(640,240,'ground-page')],
+      ['/assets/stages/s/prop.png',packed(100,100,'prop-page')],
+    ]),
+  });
+  const pages=view.entryPreviewPages({lifecycle_events:[]});
+  assert.deepEqual([...pages].map(p=>p.name).sort(),['ground-page','prop-page','sky-page']);
+});
+
+test('BattleAssetPlan.opening isolates stage and frame0 poses while entryStreamBatches streams only selected entries',()=>{
+  const framePair=(role,sf)=>({source_frame:sf,main:{path:`assets/${role}/f${sf}.png`},intrinsic:{active:false,path:`assets/${role}/i${sf}.png`}});
+  const descriptors=['/assets/stage.png','/assets/001/shadow.png','/assets/battle_ui/fight_var_text/0.png',
+    ...[0,1,2,10,11,20,21,30].map(sf=>`/assets/001/f${sf}.png`)].map(path=>({path,owners:path.includes('stage')||path.includes('fight_var_text')?['shared']:['001']}));
+  const role={
+    id:'001',frame_width:100,frame_height:100,
+    shadow:{sheet:'/assets/001/shadow.png',columns:10,frame_width:10,frame_height:10},
+    actions:[
+      {index:0,first_frame:0,frame_count:3,sheet:'/a0.png'},
+      {index:1,first_frame:10,frame_count:2,sheet:'/a1.png'},
+      {index:2,first_frame:20,frame_count:2,sheet:'/a2.png'},
+      {index:3,first_frame:30,frame_count:1,sheet:'/a3.png'},
+    ],
+    idle:{action_index:0,frames:[0,1,2]},
+    idle_sequence:{segments:[{action_index:0,frames:[0,1,2]}]},
+    reaction:{action_index:3,frames:[0]},
+    response_skills:[{skill_id_raw:1,segments:[{action_index:3,frames:[0]}]}],
+  };
+  const boss={
+    id:'033',frame_width:200,frame_height:200,
+    shadow:{sheet:'/assets/033/shadow.png',columns:10,frame_width:10,frame_height:10},
+    actions:[{index:0,first_frame:0,frame_count:4,sheet:'/assets/033/action_00.png'}],
+    idle:{action_index:0,frames:[0,1,2,3]},
+    idle_sequence:{segments:[{action_index:0,frames:[0,1,2,3]}]},
+    reaction:{action_index:0,frames:[0]},
+  };
+  const lifecycleMeta={roles:[
+    {id:'001',skills:[
+      {skill_id_raw:11,chr_skill_index:11,segments:[{action_index:1,frames:[0,1]}],timeline:[{kind:'sprite',action_index:1,action_frame:0},{kind:'sprite',action_index:1,action_frame:1}]},
+      {skill_id_raw:11,chr_skill_index:12,segments:[{action_index:2,frames:[0,1]}],timeline:[{kind:'sprite',action_index:2,action_frame:0},{kind:'sprite',action_index:2,action_frame:1}]},
+    ]},
+    {id:'033',skills:[{skill_id_raw:11,chr_skill_index:4,segments:[],timeline:[]}]},
+  ]};
+  const pairs=new Map([0,1,2,10,11,20,21,30].map(sf=>[`001:${sf}`,framePair('001',sf)]));
+  const allDescriptors=[...descriptors,{path:'/assets/033/shadow.png',owners:['033']},{path:'/assets/033/action_00.png',owners:['033']}];
+  const plan=new BattleAssetPlan({meta:{roles:[role,boss],effects:[]},lifecycleMeta,descriptors:allDescriptors,pairs,actors:[{id:'001'},{id:'033'}],skills:{},inventory:[]});
+  assert.ok(plan.opening.has('/assets/stage.png'));
+  // Living actor with multi-frame sprite entries defers idle out of opening;
+  // appearance-only boss includes frame-0-filtered idle sheet in opening.
+  assert.equal(plan.opening.has('/assets/001/f0.png'),false);
+  assert.ok(plan.opening.has('/assets/001/f10.png'));
+  assert.equal(plan.opening.has('/assets/001/f11.png'),false);
+  assert.equal(plan.opening.has('/assets/001/f30.png'),false);
+  assert.equal(plan.opening.has('/assets/battle_ui/fight_var_text/0.png'),false);
+  assert.ok(plan.opening.has('/assets/033/action_00.png'));
+  assert.ok(plan.openingRegionFilters.has('/assets/033/action_00.png'));
+  const bossFilter=plan.openingRegionFilters.get('/assets/033/action_00.png');
+  assert.equal(bossFilter([0,0,200,200]),true,'frame 0 passes opening filter');
+  assert.equal(bossFilter([200,0,200,200]),false,'frame 1 is filtered out of opening');
+  assert.ok(plan.deferredReactions.has('/assets/001/f30.png'));
+  assert.ok(plan.deferredReactions.has('/assets/battle_ui/fight_var_text/0.png'));
+  assert.ok(plan.openingRegionFilters.has('/assets/001/shadow.png'));
+  const batches=plan.entryStreamBatches({lifecycle_events:[
+    {kind:'entry',actor_id:'001',source_skill_index:11},
+    {kind:'entry',actor_id:'033',source_skill_index:4},
+  ]});
+  assert.ok(batches[0].paths.has('/assets/033/action_00.png'),'appearance-only boss upgrades full idle in batch 1');
+  const streamed=new Set(batches.flatMap(b=>[...b.paths]));
+  assert.ok(streamed.has('/assets/001/f11.png'),'selected entry frame 1 is streamed');
+  assert.ok(streamed.has('/assets/001/f0.png')&&streamed.has('/assets/001/f1.png'),'deferred idle frames are streamed');
+  assert.equal(streamed.has('/assets/001/f21.png'),false,'unselected entry variant is skipped');
+});
+
+test('selectAnimationRegions only emits HD frames for active filtered cells',()=>{
+  const plan={
+    cell:(x)=>Math.floor(x/100),
+    frames:new Map([
+      [0,{regions:[[0,0,100,100,'hd0',0,0,2]],pages:new Map([['hd0',{}]])}],
+      [1,{regions:[[100,0,100,100,'hd1',0,0,2]],pages:new Map([['hd1',{}]])}],
+    ]),
+  };
+  const filtered={regions:[[0,0,100,100,0,0,0]]};
+  const regions=selectAnimationRegions(filtered,plan,()=>true);
+  assert.deepEqual(regions,[[0,0,100,100,'hd0',0,0,2]]);
+});
+
+test('battleCoreHudPaths keeps opening HUD and active wheel combo icons while deferring unused bulk assets',()=>{
+  const manifest={
+    menus:[
+      {id:'fight_stat',images:[{image:'a/stat.png'}]},
+      {id:'fight_info',images:[{image:'a/info.png'}]},
+      {id:'game002d',images:[{image:'a/wheel.png'}]},
+      {id:'fight001',images:[{image:'a/skills_list.png'}]},
+    ],
+    assets:{
+      fight_role_name:{frames:[{image:'a/r1.png'},{image:'a/r2.png'},{image:'a/r3.png'}]},
+      time_bar:{frames:[{image:'a/tb.png'}]},
+      name_ball:{frames:Array.from({length:176},(_,i)=>({image:`a/nb_${i}.png`}))},
+      hit:{frames:[{image:'a/hit0.png'},{image:'a/hit1.png'}]},
+      fight_cursor1:{frames:[{image:'a/c0.png'},{image:'a/c1.png'}]},
+    },
+  };
+  const core=new Set(battleCoreHudPaths(manifest,{partyIds:['001'],wheelSlots:[{type:1,icon:5,color:0}]}));
+  assert.ok(core.has('a/stat.png')&&core.has('a/r1.png')&&core.has('a/c0.png')&&core.has('a/nb_5.png')&&core.has('a/nb_93.png'));
+  assert.equal(core.has('a/skills_list.png'),false);
+  assert.equal(core.has('a/r2.png'),false);
+  assert.equal(core.has('a/nb_0.png'),false);
+  assert.equal(core.has('a/hit0.png'),false);
+  assert.equal(core.has('a/c1.png'),false);
 });

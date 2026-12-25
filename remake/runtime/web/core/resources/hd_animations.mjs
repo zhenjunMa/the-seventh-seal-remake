@@ -10,16 +10,22 @@ const nonnegative=n=>Number.isSafeInteger(n)&&n>=0;
 let manifest;
 const plans=new WeakMap();
 
+export function warmHdAnimationManifest(){
+  if(!hdImagesEnabled())return null;
+  manifest??=fetch(root+'manifest.json',{cache:'no-cache'})
+    .then(response=>response.ok?response.json():null)
+    .then(data=>data?.version===1&&data.scale===2?data:null)
+    .catch(()=>null);
+  return manifest;
+}
+
 export function hdAnimation(path,original){
   if(!hdImagesEnabled()||!original?.sha256||!Array.isArray(original.regions))return null;
   const key='/'+path.replace(/^\/+/, '');
   if(skipOriginalLayer.test(key)||(!mapSource.test(key)&&!battleSource.test(key)))return null;
   let plan=plans.get(original);
   if(plan)return plan.promise;
-  manifest??=fetch(root+'manifest.json',{cache:'no-cache'})
-    .then(response=>response.ok?response.json():null)
-    .then(data=>data?.version===1&&data.scale===2?data:null)
-    .catch(()=>null);
+  warmHdAnimationManifest();
   plan={value:null};
   plan.promise=manifest.then(data=>plan.value=describe(data,key,original)).catch(()=>null);
   plans.set(original,plan);
@@ -77,7 +83,8 @@ function describe(data,key,original){
 
 export function selectAnimationRegions(original,plan,usable=()=>true){
   if(!plan)return original.regions;
-  const replacements=new Map([...plan.frames].filter(([,frame])=>[...frame.pages.keys()].every(usable)));
+  const activeCells=new Set(original.regions.map(([x,y])=>plan.cell(x,y)));
+  const replacements=new Map([...plan.frames].filter(([index,frame])=>activeCells.has(index)&&[...frame.pages.keys()].every(usable)));
   if(!replacements.size)return original.regions;
   return [
     ...original.regions.filter(([x,y])=>!replacements.has(plan.cell(x,y))),

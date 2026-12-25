@@ -33,11 +33,11 @@ function imageSources(images){
   return sources;
 }
 
-const UPLOAD_PRIORITIES={urgent:0,entry:1,command:2,party:3,background:4};
+const UPLOAD_PRIORITIES={urgent:0,entry:1,command:2,enemy:3,party:4,background:5};
 function uploadPriority(priority,urgent){
   if(urgent)return 0;
   if(Number.isInteger(priority))return Math.max(0,priority);
-  return UPLOAD_PRIORITIES[priority]??4;
+  return UPLOAD_PRIORITIES[priority]??5;
 }
 function tierBudget(entry){
   if(entry.urgent||entry.priority===0){
@@ -49,6 +49,9 @@ function tierBudget(entry){
   if(entry.priority===2){
     return {perFrame:Math.max(2,entry.maxPerFrame),budgetMs:4.5};
   }
+  if(entry.priority===3){
+    return {perFrame:Math.max(1,entry.maxPerFrame),budgetMs:3.5};
+  }
   return {perFrame:Math.max(1,entry.maxPerFrame),budgetMs:3};
 }
 
@@ -59,7 +62,7 @@ export class BattleSurface {
   constructor(scene){
     this.scene=scene;this.textures=new TextureCache(scene);
     this.pools=objectPools();this.gradients=new Map();this.actors=new Map();
-    this.uploadQueue=new Map();this.uploadSeq=0;this.uploadTask=null;this.uploadClock=null;
+    this.uploadQueue=new Map();this.uploadSeq=0;this.uploadTask=null;this.uploadClock=null;this.uploadFloor=Infinity;
     this.canvas={width:640,height:480,getContext:()=>this};this.supportsNativeAppearance=true;this.beginFrame();
   }
   beginFrame({stage=false,actorOwner=null}={}){
@@ -152,6 +155,12 @@ export class BattleSurface {
   setAtlasBudgetOverride(bytes){
     this.textures.setAtlasBudgetOverride(bytes);
   }
+  setUploadFloor(floor=Infinity){
+    const next=Number.isFinite(floor)?floor:Infinity;
+    if(this.uploadFloor===next)return;
+    this.uploadFloor=next;
+    if(this.uploadQueue.size&&this.uploadClock&&!this.uploadClock.closed)this._scheduleUploadPump(this.uploadClock);
+  }
   _recomputeUploadEntry(entry){
     let priority=Infinity,urgent=false,textureBudget=0,maxPerFrame=1,urgentMaxPerFrame=3,urgentBudgetMs=6,sliceHeight=256;
     for(const waiter of entry.waiters){
@@ -194,6 +203,7 @@ export class BattleSurface {
     for(const entry of this.uploadQueue.values()){
       if(this.textures.sources.has(entry.source))return entry;
       if(!entry.urgent&&clock?.paused)continue;
+      if(!entry.urgent&&entry.priority>this.uploadFloor)continue;
       if(!best||entry.priority<best.priority||(entry.priority===best.priority&&entry.seq<best.seq))best=entry;
     }
     return best;
@@ -221,9 +231,8 @@ export class BattleSurface {
       }
       try{
         const started=performance.now();
-        // Urgent work changes queue order, never the upload granularity. A
-        // synchronous whole-page upload here reproduces the first-action hitch
-        // the sliced staging path was introduced to remove.
+        // Keep uploads sliced even during transition so large 2K textures never
+        // stall the 60fps transition animation; entry uses larger 1024px slices.
         const done=this.textures.uploadSlice(source,{sliceHeight:entry.sliceHeight});
         const elapsed=performance.now()-started;
         this.onUploadSample?.({elapsed,urgent:entry.urgent,sliced:!entry.urgent,width:source.width,height:source.height,done});
@@ -236,7 +245,7 @@ export class BattleSurface {
         this._rejectUploadEntry(entry,error);
       }
     }
-    if(this.uploadQueue.size&&clock&&!clock.closed)this._scheduleUploadPump(clock);
+    if(this.uploadQueue.size&&clock&&!clock.closed&&this._pickNextUploadEntry(clock))this._scheduleUploadPump(clock);
   }
   _scheduleUploadPump(clock){
     if(!clock||clock.closed||this.uploadTask)return;

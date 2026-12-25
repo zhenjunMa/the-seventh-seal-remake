@@ -30,19 +30,283 @@ export class BattleAssetPlan {
     for (const effect of meta.effects) if (!this.effects.has(effect.id)) this.effects.set(effect.id, effect);
     this.pairs = pairs ?? new Map(layers.flatMap(bank => bank.frames.map(pair => [`${bank.role_id}:${pair.source_frame}`, pair])));
     this.itemIds = new Set(inventory.filter(item => item.quantity > 0).map(item => String(item.id)));
-    this.base = new Set(descriptors.filter(asset => asset.owners.includes('shared')).map(asset => asset.path));
+    const activeStatusIds = new Set();
+    for (const actor of actors ?? []) {
+      for (const effect of actor.native_status_effects ?? []) {
+        if (Number.isInteger(effect?.id_raw) && effect.id_raw > 0) activeStatusIds.add(effect.id_raw);
+      }
+    }
+    const statusSkills = Object.values(skills ?? {});
+    for (const skill of statusSkills) {
+      const hex = skill?.fixed_raw_hex;
+      if (typeof hex !== 'string' || hex.length !== 0x41d * 2) continue;
+      for (const offset of [0x16c, 0x232]) {
+        const id = parseInt(hex.slice(offset * 2, offset * 2 + 2), 16);
+        if (id > 0) activeStatusIds.add(id);
+      }
+    }
+    const filterStatuses = statusSkills.length > 0;
+    this.base = new Set();
+    this.opening = new Set();
+    this.deferredReactions = new Set();
+    this.deferredStatuses = new Set();
+    for (const asset of descriptors) {
+      if (!asset.owners.includes('shared')) continue;
+      const statusMatch = asset.path.match(/^\/assets\/battle_status\/(\d{3})\//);
+      if (statusMatch) {
+        if (!filterStatuses || activeStatusIds.has(Number(statusMatch[1]))) this.deferredStatuses.add(asset.path);
+      } else if (/^\/assets\/battle_ui\/fight_(?:var_textb?|miss_text)\//.test(asset.path)) {
+        this.base.add(asset.path);
+        this.deferredReactions.add(asset.path);
+      } else {
+        this.base.add(asset.path);
+        this.opening.add(asset.path);
+      }
+    }
+    this.deferredResponses = new Set();
+    this.deferredDeaths = new Set();
+    this.entryRegionFilters = new Map();
+    this.openingRegionFilters = new Map();
+    this.openingShadowFrames = new Map();
     for (const id of new Set(this.actors.values())) {
       const role = this.roles.get(id);
       if (!role) throw new Error(`战斗资源计划缺少角色：${id}`);
-      if (role.shadow) this.base.add(role.shadow.sheet);
-      this.sequence(role, {segments: role.idle_sequence?.segments ?? [role.idle, role.reaction]}, this.base);
-      this.sequence(role, {segments: [role.reaction]}, this.base);
-      for (const skill of role.response_skills ?? []) this.sequence(role, skill, this.base);
+      const giantShadow = role.frame_width >= 1000 && role.shadow;
+      if (role.shadow) {
+        this.base.add(role.shadow.sheet);
+        this.opening.add(role.shadow.sheet);
+        this.deferredResponses.add(role.shadow.sheet);
+      }
+      const openingFrames = giantShadow ? new Set() : null;
+      const stage0Frames = new Set();
+      const recordFrames = (skill, targetSet = openingFrames) => {
+        if (!targetSet) return;
+        for (const segment of skill?.segments ?? []) {
+          const action = role.actions.find(row => row.index === segment.action_index);
+          if (!action) continue;
+          for (const frame of segment.frames ?? []) targetSet.add(action.first_frame + frame);
+        }
+      };
+      const addSourceFrame = (actionIndex, frame, targetPaths, targetFrames = null, filterSheet = false) => {
+        const action = role.actions.find(row => row.index === actionIndex);
+        if (!action) return;
+        const pair = this.pairs.get(`${role.id}:${action.first_frame + frame}`);
+        if (pair) {
+          targetPaths.add(canonical(pair.main.path));
+          if (pair.intrinsic.active) targetPaths.add(canonical(pair.intrinsic.path));
+        } else {
+          targetPaths.add(action.sheet);
+          if (filterSheet && action.frame_count > 1) {
+            const key = canonical(action.sheet);
+            let set = openingActionFrames.get(key);
+            if (!set) { set = new Set(); openingActionFrames.set(key, set); }
+            set.add(frame);
+          }
+        }
+        targetFrames?.add(action.first_frame + frame);
+      };
+      const openingActionFrames = new Map();
+      const idleSegments = role.idle_sequence?.segments ?? [role.idle, role.reaction];
+      const idleSkill = {segments: idleSegments};
+      const reactionSkill = {segments: [role.reaction]};
+      this.sequence(role, idleSkill, this.base);
+      this.sequence(role, reactionSkill, this.deferredReactions);
+      recordFrames(idleSkill);
+      for (const skill of role.response_skills ?? []) {
+        const target = skill.skill_id_raw === 12 ? this.deferredDeaths
+          : skill.skill_id_raw === 1 ? this.deferredReactions : this.deferredResponses;
+        this.sequence(role, skill, target);
+      }
       const lifecycle = lifecycleMeta?.roles.find(row => row.id === id);
+      const entrySkills = (lifecycle?.skills ?? []).filter(
+        skill => skill.source_skill?.battle_handler !== 'native-revival' && skill.skill_id_raw === 11
+      );
+      const hasKoActor = (actors ?? []).some(a => (a.resource_id ?? a.id) === id && (a.alive === false || a.hp?.current === 0));
+      let allEntriesHaveSprites = Boolean(lifecycleMeta && entrySkills.length && !hasKoActor);
       for (const skill of lifecycle?.skills ?? []) {
-        if (skill.source_skill?.battle_handler !== 'native-revival') this.sequence(role, skill, this.base);
+        if (skill.source_skill?.battle_handler === 'native-revival') continue;
+        const idRaw = skill.skill_id_raw;
+        if (idRaw === 11) {
+          this.sequence(role, skill, this.base);
+          recordFrames(skill);
+          const timeline = skill.timeline ?? [];
+          const firstSpriteIdx = timeline.findIndex(step => step.kind === 'sprite');
+          const firstCmd7Idx = timeline.findIndex(step => step.command_raw === 7);
+          const firstSprite = firstSpriteIdx >= 0 ? timeline[firstSpriteIdx] : null;
+          if (firstSprite) {
+            addSourceFrame(firstSprite.action_index, firstSprite.action_frame, this.opening, stage0Frames, true);
+            // If native appearance (cmd7) executes before the first entry sprite
+            // (e.g. role 002 Kai), _appearanceBounds falls back to role.idle frame 0.
+            if (firstCmd7Idx >= 0 && firstCmd7Idx < firstSpriteIdx) allEntriesHaveSprites = false;
+          } else if (skill.segments?.[0]?.frames?.length) {
+            addSourceFrame(skill.segments[0].action_index, skill.segments[0].frames[0], this.opening, stage0Frames, true);
+          } else {
+            allEntriesHaveSprites = false;
+          }
+        } else if (idRaw === 1) {
+          this.sequence(role, skill, this.deferredReactions);
+        } else if (idRaw === 12 || idRaw === 13 || idRaw === 14) this.sequence(role, skill, this.deferredDeaths);
+        else this.sequence(role, skill, this.deferredResponses);
+      }
+      // Include idle frame 0 in opening when the actor enters via appearance-only
+      // command7 (e.g. boss 033), runs command7 before its first sprite (e.g. 002),
+      // has no lifecycle entry, or starts KO'd.
+      if (!allEntriesHaveSprites) {
+        const firstIdleSeg = idleSegments[0];
+        if (firstIdleSeg?.frames?.length) {
+          addSourceFrame(firstIdleSeg.action_index, firstIdleSeg.frames[0], this.opening, stage0Frames, true);
+        }
+        if (role.idle?.frames?.length && (role.idle.action_index !== firstIdleSeg?.action_index || role.idle.frames[0] !== firstIdleSeg?.frames?.[0])) {
+          addSourceFrame(role.idle.action_index, role.idle.frames[0], this.opening, stage0Frames, true);
+        }
+      }
+      for (const [sheetKey, frames] of openingActionFrames) {
+        this.openingRegionFilters.set(sheetKey, this.actionRegionFilter(role, frames));
+      }
+      if (role.shadow && stage0Frames.size) {
+        this.openingShadowFrames.set(id, stage0Frames);
+        this.openingRegionFilters.set(canonical(role.shadow.sheet), this.shadowRegionFilter(role.shadow, stage0Frames));
+      }
+      if (giantShadow && openingFrames.size) {
+        this.entryRegionFilters.set(canonical(role.shadow.sheet), this.shadowRegionFilter(role.shadow, openingFrames));
       }
     }
+    for (const path of this.opening) {
+      if (!this.openingRegionFilters.has(canonical(path))) {
+        this.deferredReactions.delete(path);
+        this.deferredResponses.delete(path);
+      }
+      this.deferredDeaths.delete(path);
+    }
+    for (const path of this.deferredReactions) {
+      if (!this.openingRegionFilters.has(canonical(path))) this.deferredResponses.delete(path);
+      this.deferredDeaths.delete(path);
+    }
+    for (const path of this.deferredResponses) this.deferredDeaths.delete(path);
+  }
+
+  shadowRegionFilter(shadow, frames) {
+    const set = frames instanceof Set ? frames : new Set(frames);
+    return ([rx, ry, rw, rh]) => {
+      for (const sf of set) {
+        const fx = (sf % shadow.columns) * shadow.frame_width, fy = Math.floor(sf / shadow.columns) * shadow.frame_height;
+        if (rx < fx + shadow.frame_width && rx + rw > fx && ry < fy + shadow.frame_height && ry + rh > fy) return true;
+      }
+      return false;
+    };
+  }
+
+  actionRegionFilter(role, frames) {
+    const set = frames instanceof Set ? frames : new Set(frames);
+    const fw = role.frame_width;
+    return ([rx, , rw]) => {
+      for (const frame of set) {
+        const fx = frame * fw;
+        if (rx < fx + fw && rx + rw > fx) return true;
+      }
+      return false;
+    };
+  }
+
+  entryStreamBatches(snapshot) {
+    // Build ordered non-blocking batches for Stage 1 streaming right after
+    // Stage 0 (opening frame 0) completes. Only the actually selected entry
+    // sequence per actor is loaded:
+    //   batch 1: appearance-only actors' idle (e.g. boss 033) + early entry frames (1..8) + entry effects
+    //   batch 2: remaining entry frames (9..end) so long entries never wait behind giant idle sheets
+    //   batch 3: idle_sequence for multi-frame entry actors (e.g. party + boss 034)
+    const selectedEntries = new Map();
+    for (const event of snapshot?.lifecycle_events ?? []) {
+      if (event.kind !== 'entry') continue;
+      const roleId = this.actors.get(event.actor_id);
+      if (!roleId) continue;
+      const lcRole = this.lifecycleMeta?.roles?.find(row => row.id === roleId);
+      const skill = lcRole?.skills?.find(row => row.chr_skill_index === event.source_skill_index);
+      if (skill) selectedEntries.set(roleId, skill);
+    }
+    const batch1Paths = new Set(), batch1Frames = new Map();
+    const batch2Paths = new Set(), batch2Frames = new Map();
+    const batch3Paths = new Set(), batch3Frames = new Map();
+    const ensureFrames = (map, roleId) => {
+      let set = map.get(roleId);
+      if (!set) {
+        set = new Set(this.openingShadowFrames.get(roleId) ?? []);
+        map.set(roleId, set);
+      }
+      return set;
+    };
+    const addStep = (role, actionIndex, frame, paths, frameSet) => {
+      const action = role.actions.find(row => row.index === actionIndex);
+      if (!action) return;
+      this.body(role, actionIndex, frame, paths);
+      frameSet.add(action.first_frame + frame);
+    };
+    for (const roleId of new Set(this.actors.values())) {
+      const role = this.roles.get(roleId);
+      if (!role) continue;
+      const f1 = ensureFrames(batch1Frames, roleId);
+      const entrySkill = selectedEntries.get(roleId);
+      const entrySprites = (entrySkill?.timeline ?? []).filter(step => step.kind === 'sprite');
+      const idleSegments = role.idle_sequence?.segments ?? [role.idle];
+      if (!entrySprites.length) {
+        // Appearance-only entry (e.g. 033): enters idle immediately after cmd7.
+        for (const seg of idleSegments) {
+          for (const frame of seg.frames ?? []) addStep(role, seg.action_index, frame, batch1Paths, f1);
+        }
+        if (entrySkill) this.addEffects(entrySkill, batch1Paths);
+      } else {
+        // Multi-frame entry: early entry frames first, remaining entry frames second, idle last.
+        const split = Math.min(entrySprites.length, 9);
+        for (let i = 1; i < split; i++) {
+          addStep(role, entrySprites[i].action_index, entrySprites[i].action_frame, batch1Paths, f1);
+        }
+        this.addEffects(entrySkill, batch1Paths);
+        const f2 = new Set(f1);
+        for (let i = split; i < entrySprites.length; i++) {
+          addStep(role, entrySprites[i].action_index, entrySprites[i].action_frame, batch2Paths, f2);
+        }
+        batch2Frames.set(roleId, f2);
+        const f3 = new Set(f2);
+        for (const seg of idleSegments) {
+          for (const frame of seg.frames ?? []) addStep(role, seg.action_index, frame, batch3Paths, f3);
+        }
+        batch3Frames.set(roleId, f3);
+      }
+    }
+    const emitted = new Set();
+    const lastShadowCount = new Map(
+      [...this.openingShadowFrames].map(([id, set]) => [id, set.size])
+    );
+    const buildBatch = (label, paths, framesByRole) => {
+      const filtered = new Set();
+      for (const p of paths) {
+        const key = canonical(p);
+        if ((!this.opening.has(p) || this.openingRegionFilters.has(key)) && !emitted.has(key)) {
+          filtered.add(p);
+          emitted.add(key);
+        }
+      }
+      const regionFilters = new Map();
+      for (const [roleId, frames] of framesByRole) {
+        const role = this.roles.get(roleId);
+        if (!role?.shadow || !frames.size) continue;
+        if ((lastShadowCount.get(roleId) ?? 0) === frames.size) continue;
+        lastShadowCount.set(roleId, frames.size);
+        filtered.add(role.shadow.sheet);
+        regionFilters.set(canonical(role.shadow.sheet), this.shadowRegionFilter(role.shadow, frames));
+      }
+      return filtered.size ? {label, paths: filtered, regionFilters} : null;
+    };
+    const batches = [];
+    for (const [label, paths, frames] of [
+      ['battle-entry-stream-1', batch1Paths, batch1Frames],
+      ['battle-entry-stream-2', batch2Paths, batch2Frames],
+      ['battle-entry-stream-3', batch3Paths, batch3Frames],
+    ]) {
+      const batch = buildBatch(label, paths, frames);
+      if (batch) batches.push(batch);
+    }
+    return batches;
   }
 
   body(role, actionIndex, frame, paths) {

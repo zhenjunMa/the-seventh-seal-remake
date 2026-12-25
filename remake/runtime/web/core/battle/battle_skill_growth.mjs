@@ -6,27 +6,33 @@ import {correctPartySkill,isStoryGrantedPartySkill} from '../party/party_skill_c
 const copy=structuredClone,need=(ok,message)=>{if(!ok)throw new Error(message);};
 const int=(n,label,min=-2147483648,max=2147483647)=>{need(Number.isInteger(n)&&n>=min&&n<=max,`${label}无效`);return n;};
 const add=(a,b)=>(a+b)|0;
+const HEX_BYTE=Array.from({length:256},(_,i)=>i.toString(16).padStart(2,'0'));
+const hexToBytes=raw=>{
+  const len=raw.length>>1,out=new Uint8Array(len);
+  for(let i=0;i<len;i++)out[i]=parseInt(raw.slice(i*2,i*2+2),16);
+  return out;
+};
 const decodedSkills=new WeakMap();
-const validateFixedRecord=skill=>need(/^(?:[0-9a-f]{2}){1053}$/i.test(skill?.fixed_raw_hex),'技巧成长原记录无效');
+const validateFixedRecord=skill=>need(typeof skill?.fixed_raw_hex==='string'&&skill.fixed_raw_hex.length===2106&&/^(?:[0-9a-f]{2}){1053}$/i.test(skill.fixed_raw_hex),'技巧成长原记录无效');
 const rememberBytes=(skill,b)=>{decodedSkills.set(skill,{raw:skill.fixed_raw_hex,bytes:b.slice()});return skill;};
 const bytes=skill=>{
   let cached=decodedSkills.get(skill);
   if(!cached||cached.raw!==skill?.fixed_raw_hex){
     validateFixedRecord(skill);
-    cached={raw:skill.fixed_raw_hex,bytes:Uint8Array.from(skill.fixed_raw_hex.match(/../g),n=>parseInt(n,16))};decodedSkills.set(skill,cached);
+    cached={raw:skill.fixed_raw_hex,bytes:hexToBytes(skill.fixed_raw_hex)};decodedSkills.set(skill,cached);
   }
   // Growth callers edit their working bytes. Never expose the cached source.
   return cached.bytes.slice();
 };
-const hex=b=>Array.from(b,n=>n.toString(16).padStart(2,'0')).join('');
+const hex=b=>{let out='';for(let i=0;i<b.length;i++)out+=HEX_BYTE[b[i]];return out;};
 const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
 const signed=n=>n&128?n-256:n;
 export const SKILL_GROWTH_EVIDENCE=Object.freeze({practice:'ev_671ce5d0595f5d8a6af3720a3dbdadeb33e2cfa1a168b28595b81f6d8861a1f2',upgrade:'ev_a6e1c1739d3f04a4b1f5c8a312d5bfe35ffa6fdc7e23c1ac84c688e9ba84a92b',prerequisite:'ev_7859d6c93ab161979a62219e691309ea9ceb9da1b3e76de18c7c50b30bc54f7a',settle:'ev_b513b24728bf72e5a50ea92ea4ad9463fd8ff6aee9939be0f3521468441c55e0'});
 
-function refresh(skill,b){const v=view(b),out={...copy(skill),fixed_raw_hex:hex(b),learned_raw:b[0x23],skill_level_raw:b[0x2d],skill_experience_raw:v.getInt32(0x2fb,true),mp_delta_raw:v.getInt32(0x14f,true)};out.mp_cost=Math.max(0,-out.mp_delta_raw);return rememberBytes(out,b);}
-/** Native 50C000: flat first, then percent of the updated signed DWORD. */
-export function upgradeNativeSkill(skill){
-  const b=bytes(skill),v=view(b),get=n=>v.getInt32(n,true),put=(n,value)=>v.setInt32(n,value,true);b[0x23]=1;
+const cloneSkillBase=skill=>Object.isFrozen(skill)?{...skill}:copy(skill);
+function refresh(skill,b){const v=view(b),out={...cloneSkillBase(skill),fixed_raw_hex:hex(b),learned_raw:b[0x23],skill_level_raw:b[0x2d],skill_experience_raw:v.getInt32(0x2fb,true),mp_delta_raw:v.getInt32(0x14f,true)};out.mp_cost=Math.max(0,-out.mp_delta_raw);return rememberBytes(out,b);}
+function upgradeNativeSkillBytes(b){
+  const v=view(b),get=n=>v.getInt32(n,true),put=(n,value)=>v.setInt32(n,value,true);b[0x23]=1;
   if(b[0x2d]<7){
     b[0x2d]++;
     for(let pair=0;pair<8;pair++)for(let side=0;side<2;side++){
@@ -38,22 +44,34 @@ export function upgradeNativeSkill(skill){
     for(let i=0;i<10;i++)put(0x105+i*4,add(get(0x105+i*4),signed(b[0x355+i])));
     b[0x12d]=(b[0x12d]+b[0x35f])&255;
   }
+}
+/** Native 50C000: flat first, then percent of the updated signed DWORD. */
+export function upgradeNativeSkill(skill){
+  const b=bytes(skill);
+  upgradeNativeSkillBytes(b);
   return refresh(skill,b);
 }
 
 /** Compile after numeric configuration source/baseline validation. */
 export function applySavedSkillProgress(skill,role){
-  const index=skill.original_skill_index??skill.index,b=bytes(skill),record=role?.skill_progress?.version===2?role.skill_progress.records.find(row=>row.index===index):null;
-  const marker=record||role?.skill_progress?.learned_indices.includes(index)?{index,level:record?.level??b[0x2d],experience:record?.experience??view(b).getInt32(0x2fb,true),learned:Boolean(b[0x23]||role?.skill_progress?.learned_indices.includes(index))}:null;
-  if(marker&&JSON.stringify(skill.skill_progress_applied)===JSON.stringify(marker))return rememberBytes(copy(skill),b);
-  let out=rememberBytes(copy(skill),b);
+  const index=skill.original_skill_index??skill.index,b=bytes(skill),progress=role?.skill_progress;
+  const record=progress?.version===2?progress.records.find(row=>row.index===index):null;
+  const learnedInSave=Boolean(progress?.learned_indices.includes(index));
+  const marker=record||learnedInSave?{index,level:record?.level??b[0x2d],experience:record?.experience??view(b).getInt32(0x2fb,true),learned:Boolean(b[0x23]||learnedInSave)}:null;
+  const applied=skill.skill_progress_applied;
+  if(marker&&applied&&applied.index===marker.index&&applied.level===marker.level&&applied.experience===marker.experience&&applied.learned===marker.learned){
+    return rememberBytes(cloneSkillBase(skill),b);
+  }
+  if(!record&&!learnedInSave)return rememberBytes(cloneSkillBase(skill),b);
   if(record){
     const initial=b[0x2d],base=Math.max(1,initial);need(record.level>=initial&&record.level<=7,'保存技巧等级低于原记录');
-    for(let level=base;level<record.level;level++)out=upgradeNativeSkill(out);
-    const compiled=bytes(out),v=view(compiled);compiled[0x2d]=record.level;v.setInt32(0x2fb,record.experience,true);v.setInt32(0x2ff,0,true);out=refresh(out,compiled);
+    for(let level=base;level<record.level;level++)upgradeNativeSkillBytes(b);
+    const v=view(b);b[0x2d]=record.level;v.setInt32(0x2fb,record.experience,true);v.setInt32(0x2ff,0,true);
   }
-  if(role?.skill_progress?.learned_indices.includes(index)){const raw=bytes(out);raw[0x23]=1;out=refresh(out,raw);}
-  if(marker)out.skill_progress_applied=marker;return out;
+  if(learnedInSave)b[0x23]=1;
+  const out=refresh(skill,b);
+  if(marker)out.skill_progress_applied=marker;
+  return out;
 }
 
 /** Keep only fixed records needed for progression, not complete action tables. */

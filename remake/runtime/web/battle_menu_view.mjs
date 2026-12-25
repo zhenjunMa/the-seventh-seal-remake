@@ -35,6 +35,54 @@ export function battleHudPaths(manifest){
   for(const asset of Object.values(manifest.assets))for(const f of asset.frames){paths.add(f.image);if(f.indexed_image)paths.add(f.indexed_image);if(f.inverse_mask_image)paths.add(f.inverse_mask_image);}
   return [...paths];
 }
+const CORE_HUD_MENUS=new Set(['fight_stat','fight_info','game002d']);
+const CORE_HUD_FULL_ASSETS=new Set(['time_bar','time_glass','other_ball','magic_ball1','fight_board_mask','fight_board_disable','fight_mark']);
+export function battleCoreHudPaths(manifest,{partyIds=null,wheelSlots=null}={}){
+  const paths=new Set();
+  const addFrame=f=>{
+    if(!f)return;
+    paths.add(f.image);
+    if(f.indexed_image)paths.add(f.indexed_image);
+    if(f.inverse_mask_image)paths.add(f.inverse_mask_image);
+  };
+  for(const menu of manifest.menus){
+    if(CORE_HUD_MENUS.has(menu.id))for(const image of menu.images)paths.add(image.image);
+  }
+  for(const id of CORE_HUD_FULL_ASSETS){
+    const asset=manifest.assets[id];
+    if(asset)for(const f of asset.frames)addFrame(f);
+  }
+  const roleNames=manifest.assets.fight_role_name;
+  if(roleNames){
+    if(partyIds?.length){
+      for(const id of partyIds){const idx=Number(id)-1;if(roleNames.frames[idx])addFrame(roleNames.frames[idx]);}
+    }else for(const f of roleNames.frames)addFrame(f);
+  }
+  // Include frame 0 of battle cursors & highlight so actors/wheel are ready
+  // the instant entry completes; remaining animation frames stream in deferred.
+  for(const id of ['fight_cursor1','fight_cursor2','board_bright']){
+    const asset=manifest.assets[id];
+    if(asset?.frames?.[0])addFrame(asset.frames[0]);
+  }
+  // Only include the specific name_ball / magic_ball1_num icons bound on the
+  // party's current command wheels (avoids 176+42 upfront HD static fetches).
+  if(wheelSlots?.length){
+    const nameBall=manifest.assets.name_ball,numAsset=manifest.assets.magic_ball1_num;
+    for(const slot of wheelSlots){
+      if(!slot)continue;
+      const icon=slot.icon,units=slot.color;
+      if(slot.type===1&&nameBall&&Number.isInteger(icon)){
+        addFrame(nameBall.frames[icon]);
+        addFrame(nameBall.frames[icon+88]);
+      }
+      if(numAsset&&units>0&&Number.isInteger(icon)){
+        const numIdx=Math.min(41,(slot.type===1?Math.floor(icon/11):icon)*7+units-1);
+        addFrame(numAsset.frames[numIdx]);
+      }
+    }
+  }
+  return [...paths];
+}
 // Stable transparent controls over the original source pixels. No world writes.
 export class BattleMenuView{
   constructor({root,manifest,battle,getSettings,getBindings=null,getCursorHeight,playCue,onReturn,onStage=()=>{},textRenderer=null,gpu=false,memory=null,autoReturnOnDefeat=false,resultManifest=null,onResultEvent=()=>{},now=()=>performance.now(),deferResult=false,prepareResources=work=>work(),onResourcesPrepared=()=>{},prefetchCommand=()=>{},onResourceError=()=>{}}){
@@ -98,10 +146,23 @@ export class BattleMenuView{
     if(node.style.height!==ht)node.style.height=ht;
   }
   fit(){const box=this.root.getBoundingClientRect(),v=battleViewport(box.width,box.height);Object.assign(this.frame.style,{left:v.x+'px',top:v.y+'px',transform:`scale(${v.scale})`});}
-  async prepare({onProgress=()=>{},prefetchedResources}={}){
-    this.images=await this.resourceScope.preparePaths(battleHudPaths(this.manifest),{...prefetchedResources,onProgress:p=>onProgress({...p,stage:'hud'})});
+  async prepare({onProgress=()=>{},prefetchedResources,coreOnly=false,partyIds=null,wheelSlots=null}={}){
+    const paths=coreOnly?battleCoreHudPaths(this.manifest,{partyIds,wheelSlots}):battleHudPaths(this.manifest);
+    this.coreHudPaths=new Set(paths);
+    this.images=await this.resourceScope.preparePaths(paths,{...prefetchedResources,concurrency:8,onProgress:p=>onProgress({...p,stage:'hud'})});
     await this.onResourcesPrepared(this.images);
     if(!this.deferResult)await this.resultView?.prepare({onProgress:p=>onProgress({...p,stage:'result'})});
+  }
+  async prepareDeferred({prefetchedResources,signal}={}){
+    if(this.disposed||signal?.aborted)return;
+    const loaded=this.coreHudPaths??new Set();
+    const remaining=battleHudPaths(this.manifest).filter(p=>!loaded.has(p));
+    if(!remaining.length)return;
+    this.deferredScope??=battleResources.createScope('battle-hud-deferred');
+    const images=await this.deferredScope.preparePaths(remaining,{...prefetchedResources,concurrency:4,isCurrent:()=>!this.disposed&&!signal?.aborted});
+    if(this.disposed||signal?.aborted)return;
+    for(const [path,image] of images)this.images.set(path,image);
+    void this.onResourcesPrepared(images,{priority:'background',maxPerFrame:1});
   }
   cue(name){this.playCue?.(name,`battle-menu:${this.epoch}:${++this.cueSequence}`);}
   setInfo(message){this.message=message;this.info.textContent=message;}
@@ -532,5 +593,5 @@ export class BattleMenuView{
       if(entry.quantity!==undefined)this.text(entry.quantity,x+140,rowY,{fontSize:11,align:'right'});
     });
   }
-  dispose(){this.resourceScope.release();this.disposed=true;this.epoch++;this.draft=null;this.resultView?.dispose();this.resizeObserver.disconnect();this.root.replaceChildren();this.images.clear();this.textCache.clear();this.ballCache.clear();}
+  dispose(){this.resourceScope.release();this.deferredScope?.release();this.disposed=true;this.epoch++;this.draft=null;this.resultView?.dispose();this.resizeObserver.disconnect();this.root.replaceChildren();this.images.clear();this.textCache.clear();this.ballCache.clear();}
 }
