@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《第七封印》重制版 · 物品掉落攻略</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --card: #ffffff;
+      --text: #1f2328;
+      --muted: #59636e;
+      --border: #e2e0da;
+      --green: #1b7f46;
+      --green-bg: #eafaf1;
+      --amber: #9c5700;
+      --amber-bg: #fff9db;
+      --blue: #1c5db5;
+      --blue-bg: #eef5ff;
+      --purple: #6b21a8;
+      --purple-bg: #f5ecff;
+      --red: #c92a2a;
+      --red-bg: #fff5f5;
+      --red-border: #ffc9c9;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14.5px;
+      line-height: 1.65;
+    }
+
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 28px 18px 48px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.3;
+    }
+
+    .sub {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    .print-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .print-btn:hover { background: #f0eee9; }
+
+    .box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    .box.tip {
+      background: var(--blue-bg);
+      border-color: #c5dcfa;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 16.5px;
+    }
+
+    .box.tip h2 { color: var(--blue); }
+
+    ul {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    li { margin-bottom: 5px; }
+    li:last-child { margin-bottom: 0; }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #faf9f6;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .region-row td {
+      background: #f5f3ee;
+      font-weight: 700;
+      color: #2b2d30;
+      padding-top: 10px;
+      padding-bottom: 10px;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      margin-right: 4px;
+      margin-bottom: 2px;
+    }
+
+    .t-must { background: var(--green-bg); color: var(--green); }
+    .t-rate { background: var(--amber-bg); color: var(--amber); }
+    .t-boss { background: var(--purple-bg); color: var(--purple); }
+
+    .muted { color: var(--muted); font-size: 12.5px; }
+
+    .note {
+      margin: 10px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    @media print {
+      body { background: #fff; font-size: 12px; }
+      .wrap { padding: 0; max-width: 100%; }
+      .print-btn { display: none; }
+      .box { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>《第七封印》重制版 · 物品掉落攻略</h1>
+        <p class="sub">按重制版实际战斗结算规则整理，已过滤所有不会实际掉落的占位条目。</p>
+      </div>
+      <button class="print-btn" onclick="window.print()">打印 / 存为 PDF</button>
+    </header>
+
+    <!-- 掉落机制 -->
+    <section class="box tip">
+      <h2>掉落规则（3 句话看懂）</h2>
+      <ul>
+        <li><strong>标「必掉」的物品</strong>（如高纯度晶矿、复活之石、BOSS 装备/水晶）击杀后 <strong>100% 掉落</strong>。</li>
+        <li><strong>标「概率」的物品</strong>（如低纯度晶矿 20%、封印之石/魔力之石 10%）会受<strong>连击数加成</strong>：每 5 连击增加 5% 掉率（30 连击 +30%，40 连击 +35%），刷材料时多打连击出货很快。</li>
+        <li><strong>注意</strong>：<code>火之源 / 风之源 / 月之源 / 金乌之心 / 贤者之石 / 石莲之籽</code> 等道具虽然在怪物数据里可见，但结算掉率为 -1，<strong>战斗永远不会掉落</strong>，请走宝箱或剧情获取。</li>
+      </ul>
+    </section>
+
+    <!-- 一、常用材料反查 -->
+    <section class="box">
+      <h2>一、常用材料反查（想刷什么，直接看去哪）</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>想刷的物品</th>
+              <th>推荐地图与怪物</th>
+              <th>掉率</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>低纯度红 / 绿 / 紫 / 黄晶矿</strong></td>
+              <td>红：翠碧湖（雷兽）｜绿/紫/黄：白木森林（角鹰 / 雪泥怪 / 森林狩猎者）</td>
+              <td><span class="tag t-rate">20%</span></td>
+            </tr>
+            <tr>
+              <td><strong>低纯度白 / 黑晶矿</strong></td>
+              <td>地下研究所（鲁卡神信徒掉白、磨牙象掉黑）</td>
+              <td><span class="tag t-rate">20%</span></td>
+            </tr>
+            <tr>
+              <td><strong>高纯度红 / 紫 / 白 / 黑晶矿</strong></td>
+              <td>神殿阶梯（禁咒师掉红+紫、自我傀儡掉白+黑）；翠碧湖（刽齿蛟掉紫）</td>
+              <td><span class="tag t-must">必掉</span></td>
+            </tr>
+            <tr>
+              <td><strong>高纯度绿 / 黄晶矿</strong></td>
+              <td>绿：妖精森林（爆毒巨蜂）｜黄：圣山外环道（鎌虫）</td>
+              <td><span class="tag t-must">必掉</span></td>
+            </tr>
+            <tr>
+              <td><strong>黄 / 绿 / 黑晶完矿</strong></td>
+              <td>黄：圣山外环道（奥克斯蜥蜴）｜绿：圣山外环道（莫理斯猎鵰）｜黑：后期七大迷宫（血蝠）</td>
+              <td><span class="tag t-must">必掉</span></td>
+            </tr>
+            <tr>
+              <td><strong>封印之石 / 魔力之石</strong></td>
+              <td>封印之石全野外均掉；两者一起刷推荐<strong>翠碧湖（刽齿蛟）</strong>、<strong>妖精森林</strong>、<strong>神殿阶梯</strong></td>
+              <td><span class="tag t-rate">10%</span></td>
+            </tr>
+            <tr>
+              <td><strong>白银 / 赤金之精 / 铂母</strong></td>
+              <td>白银：神殿阶梯（血腥之刃）｜赤金之精 & 铂母：后期七大迷宫（森林狩猎者）</td>
+              <td><span class="tag t-must">必掉</span></td>
+            </tr>
+            <tr>
+              <td><strong>复活之石 / 生命之石 / 金乌鸟羽</strong></td>
+              <td>后期七大迷宫（森林狩猎者掉复活之石；鲁卡神信徒掉生命之石 / 金乌鸟羽）</td>
+              <td><span class="tag t-must">必掉</span></td>
+            </tr>
+            <tr>
+              <td><strong>逆天丹 / 复苏之水 / 六芒星之眼</strong></td>
+              <td>后期七大迷宫（鲁卡神信徒掉逆天丹 / 复苏之水；死灵甲胄掉六芒星之眼）</td>
+              <td><span class="tag t-rate">10%</span></td>
+            </tr>
+            <tr>
+              <td><strong>蛟骨 / 蛟筋 / 乌蚕之丝 / 七色鸟羽</strong></td>
+              <td>翠碧湖（刽齿蛟掉蛟骨+蛟筋）；圣山外环道（莫理斯猎鵰掉乌蚕之丝+七色鸟羽）</td>
+              <td><span class="tag t-must">必掉</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 二、按地图区域查怪物掉落 -->
+    <section class="box">
+      <h2>二、按地图区域查怪物掉落</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 140px;">怪物</th>
+              <th>必掉物品（100%）</th>
+              <th>概率掉落（连击可提率）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="region-row"><td colspan="3">白木森林 / 里白木森林 / 封印之森 / 幻影之森</td></tr>
+            <tr><td>角鹰</td><td>—</td><td>低纯度绿晶矿 (20%)、封印之石 (10%)、角化石 (5%)</td></tr>
+            <tr><td>雪泥怪</td><td>—</td><td>低纯度紫晶矿 (20%)、封印之石 (10%)</td></tr>
+            <tr><td>森林狩猎者</td><td>—</td><td>低纯度黄晶矿 (20%)、封印之石 (10%)、硃砂水银 (5%)</td></tr>
+
+            <tr class="region-row"><td colspan="3">翠碧湖（湖岸 / 湖上 / 对岸，湖岸亦出白木森林怪）</td></tr>
+            <tr><td>雷兽</td><td>—</td><td>低纯度红晶矿 (20%)、封印之石 (10%)、引雷砂 (5%)</td></tr>
+            <tr><td>刽齿蛟</td><td><span class="tag t-must">高纯度紫晶矿</span><span class="tag t-must">蛟骨</span><span class="tag t-must">蛟筋</span></td><td>封印之石 (10%)、魔力之石 (10%)</td></tr>
+
+            <tr class="region-row"><td colspan="3">妖精森林 / 森林封印处</td></tr>
+            <tr><td>食魂藤</td><td>—</td><td>封印之石 (10%)</td></tr>
+            <tr><td>翼蝠魔兽</td><td><span class="tag t-must">高纯度黑晶矿</span></td><td>琉璃玲 (30%)、封印之石 (10%)、魔力之石 (10%)</td></tr>
+            <tr><td>爆毒巨蜂</td><td><span class="tag t-must">高纯度绿晶矿</span></td><td>太阳花 (30%)、封印之石 (10%)、魔力之石 (10%)</td></tr>
+
+            <tr class="region-row"><td colspan="3">神殿阶梯</td></tr>
+            <tr><td>禁咒师</td><td><span class="tag t-must">高纯度红晶矿</span><span class="tag t-must">高纯度紫晶矿</span></td><td>封印之石 (10%)、魔力之石 (10%)</td></tr>
+            <tr><td>自我傀儡</td><td><span class="tag t-must">高纯度白晶矿</span><span class="tag t-must">高纯度黑晶矿</span></td><td>封印之石 (10%)、魔力之石 (10%)</td></tr>
+            <tr><td>血腥之刃</td><td><span class="tag t-must">白银</span></td><td>封印之石 (10%)、魔力之石 (10%)</td></tr>
+
+            <tr class="region-row"><td colspan="3">圣山外环道</td></tr>
+            <tr><td>鎌虫</td><td><span class="tag t-must">高纯度黄晶矿</span></td><td>封印之石 (10%)</td></tr>
+            <tr><td>奥克斯蜥蜴</td><td><span class="tag t-must">黄晶完矿</span></td><td>封印之石 (10%)</td></tr>
+            <tr><td>莫理斯猎鵰</td><td><span class="tag t-must">绿晶完矿</span><span class="tag t-must">乌蚕之丝</span><span class="tag t-must">七色鸟羽</span></td><td>封印之石 (10%)、魔力之石 (10%)</td></tr>
+
+            <tr class="region-row"><td colspan="3">后期七大迷宫共用怪池（封印遗迹 / 沉寂之梦 / 回旋之风 / 审判之光 / 迷恋之渊 / 绝灭之地 / 炼狱之路）</td></tr>
+            <tr><td>自我傀儡</td><td><span class="tag t-must">高纯度白晶矿</span><span class="tag t-must">高纯度黑晶矿</span></td><td>封印之石 (10%)、魔力之石 (10%)</td></tr>
+            <tr><td>森林狩猎者（双型）</td><td><span class="tag t-must">赤金之精</span><span class="tag t-must">复活之石</span> / <span class="tag t-must">铂母</span></td><td>封印之石 (10%)、蜃石 (20%)</td></tr>
+            <tr><td>奥克斯蜥蜴（双型）</td><td><span class="tag t-must">黄晶完矿</span></td><td>火蜥之血 (30%)、封印之石 (10%)</td></tr>
+            <tr><td>磨牙象（双型）</td><td><span class="tag t-must">乌蚕之丝</span><span class="tag t-must">妖精水晶</span> / <span class="tag t-must">青瑛珞碎片</span></td><td>—</td></tr>
+            <tr><td>鲁卡神信徒（双型）</td><td><span class="tag t-must">七色鸟羽</span><span class="tag t-must">金乌鸟羽</span> / <span class="tag t-must">生命之石</span><span class="tag t-must">妖精水晶</span></td><td>逆天丹 (10%) / 复苏之水 (10%)</td></tr>
+            <tr><td>死灵甲胄</td><td><span class="tag t-must">青瑛珞碎片</span><span class="tag t-must">雷纹石</span></td><td>六芒星之眼 (10%)</td></tr>
+            <tr><td>血蝠</td><td><span class="tag t-must">黑晶完矿</span></td><td>气虚酒 (30%)</td></tr>
+
+            <tr class="region-row"><td colspan="3">地下研究所（第1–49层，非踩雷遇敌）</td></tr>
+            <tr><td>磨牙象（前/后段）</td><td><span class="tag t-must">高纯度红晶矿</span> / <span class="tag t-must">青瑛珞碎片</span></td><td>低纯度黑晶矿 (20%)、封印之石 (10%)、魔力之石 (10%)</td></tr>
+            <tr><td>鲁卡神信徒（前/后段）</td><td><span class="tag t-must">七色鸟羽</span><span class="tag t-must">金乌鸟羽</span>（后段）</td><td>低纯度白晶矿 (20%)、回复药 (30%)、逆天丹 (10%)、封印/魔力之石 (10%)</td></tr>
+            <tr><td>苦闷颜（1–40层）</td><td><span class="tag t-must">高纯度绿晶矿</span></td><td>夜光贝 (30%)、封印之石 (10%)、魔力之石 (10%)</td></tr>
+            <tr><td>奥克斯蜥蜴（31–49层）</td><td><span class="tag t-must">黄晶完矿</span></td><td>火蜥之血 (30%)、封印之石 (10%)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">注：后期七大迷宫中同一外观的怪物分不同编号变体，上表以「/」区分不同变体的掉落组合。</p>
+    </section>
+
+    <!-- 三、BOSS / 剧情战掉落 -->
+    <section class="box">
+      <h2>三、BOSS 与剧情 / 遗迹精英战必掉装备与水晶</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 170px;">BOSS / 精英</th>
+              <th>必掉物品（100%）</th>
+              <th>附带概率掉落</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="region-row"><td colspan="3">主线 / 隐藏大 BOSS</td></tr>
+            <tr><td><strong>沙帝斯 typeA</strong>（各场）</td><td><span class="tag t-boss">法蒂玛护手</span> / <span class="tag t-boss">唐瑞菲战矛</span> + <span class="tag t-boss">风水晶</span>；<span class="tag t-boss">多蓝帕尼尔腕轮</span> + <span class="tag t-boss">琉璃珠</span>；<span class="tag t-boss">提西亚护镜</span> + <span class="tag t-boss">紫晶珠</span></td><td>—</td></tr>
+            <tr><td><strong>沙帝斯</strong>（终战）</td><td><span class="tag t-boss">风琉璃结</span><span class="tag t-boss">无量水晶</span><span class="tag t-boss">狂风徽章</span></td><td>—</td></tr>
+            <tr><td><strong>圣山神兽·贝鲁吉斯</strong></td><td><span class="tag t-boss">蓝天镯</span><span class="tag t-boss">战神护盾</span><span class="tag t-boss">力量之源</span><span class="tag t-boss">梦想之翼</span><span class="tag t-boss">化晶石</span></td><td>—</td></tr>
+            <tr><td><strong>魔神·凯格拉尔</strong></td><td><span class="tag t-boss">月神镜</span><span class="tag t-boss">聚能水晶</span></td><td>—</td></tr>
+            <tr><td><strong>神之甲胄</strong></td><td><span class="tag t-boss">火神之冠</span><span class="tag t-boss">风精羽</span><span class="tag t-boss">吉托秘典</span><span class="tag t-boss">魔王契典</span><span class="tag t-boss">聚能水晶</span></td><td>—</td></tr>
+            <tr><td><strong>艾诺唯</strong></td><td><span class="tag t-boss">费妮丝雅之泪</span><span class="tag t-boss">呼荷之心</span><span class="tag t-boss">吉托秘典</span><span class="tag t-boss">魔王契典</span></td><td>—</td></tr>
+
+            <tr class="region-row"><td colspan="3">六魔使 & 六元素</td></tr>
+            <tr><td><strong>地 / 水 / 火魔使</strong></td><td>地：<span class="tag t-boss">大地的承诺</span>｜水：<span class="tag t-boss">琉璃珠</span>｜火：<span class="tag t-boss">火神印</span></td><td>封印之石 (10%)、火魔使另掉魔力之石 (10%)</td></tr>
+            <tr><td><strong>风 / 日 / 月魔使</strong></td><td>风：<span class="tag t-boss">舍利水晶</span>｜日：<span class="tag t-boss">勇者之戒</span>｜月：<span class="tag t-boss">灿烂之星</span></td><td>封印之石 (10%)、月魔使另掉魔力之石 (10%)</td></tr>
+            <tr><td><strong>地 / 水 / 火 / 风 / 日 / 月元素</strong></td><td>分别必掉对应属性：<span class="tag t-boss">地水晶</span><span class="tag t-boss">蓝水晶</span><span class="tag t-boss">火水晶</span><span class="tag t-boss">风水晶</span><span class="tag t-boss">日水晶</span><span class="tag t-boss">月水晶</span></td><td>—</td></tr>
+
+            <tr class="region-row"><td colspan="3">遗迹 / 剧情精英怪</td></tr>
+            <tr><td><strong>炼狱甲胄</strong></td><td><span class="tag t-must">妖精水晶</span></td><td>—</td></tr>
+            <tr><td><strong>冰冻刽齿蛟 / 风雷兽 / 迷魂魔兽 / 遗迹狩猎者</strong></td><td><span class="tag t-must">阿卡菲斯特金</span></td><td>迷魂魔兽掉魔力之石 (10%)；遗迹狩猎者掉硃砂水银 (5%)</td></tr>
+            <tr><td><strong>混乱傀儡 / 精英爆毒巨蜂</strong></td><td><span class="tag t-must">阿卡菲斯特</span><span class="tag t-must">妖精水晶</span>（爆毒巨蜂另掉 <span class="tag t-must">阿卡菲斯特金</span>）</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
