@@ -5,10 +5,12 @@ cutouts of the map background used for Y-sorted character occlusion. Upscaling
 those small transparent cutouts independently introduces dark premultiplied
 edge fringes and blurry texture mismatches against the 2x HD background.
 
-This tool identifies verified background-cutout objects across all maps,
+This tool identifies verified background-cutout objects across all maps and
 rebuilds their 2x RGB directly from the map's 2x HD background with a clean
-2x silhouette mask and 4px RGB gutter, updates ``assets/hd/manifest.json``
-atomically, and prunes newly unreferenced ``assets/hd/dedup/*.webp`` files.
+2x silhouette mask and 4px RGB gutter. It supports both HD layouts:
+- Released WebP HD packs (``assets/hd/dedup/*.webp`` + ``manifest.json`` update
+  and unreferenced dedup pruning).
+- Native PNG HD assets (``assets/hd/maps/.../*.png`` updated in place).
 """
 
 import argparse
@@ -79,15 +81,29 @@ class CatalogReader:
         return out
 
 
-def load_hd_background(bg_entry):
-    """Assemble a map's 2x HD background from map_tiles or single dedup file."""
+def local_image(key):
+    path = Path(key.removeprefix('/assets/'))
+    if not key.startswith('/assets/') or '..' in path.parts or path.suffix != '.png':
+        return None
+    return path
+
+
+def is_released_entry(entry):
+    file_ref = entry.get('file')
+    return isinstance(file_ref, str) and bool(RELEASED_HD_FILE_RE.fullmatch(file_ref))
+
+
+def load_hd_background(bg_key, bg_entry):
+    """Assemble a map's 2x HD background from map_tiles, dedup WebP, or native PNG."""
     scale = bg_entry['scale']
     width, height = bg_entry['width'] * scale, bg_entry['height'] * scale
     if 'tiles' in bg_entry:
         tiles = bg_entry['tiles']
         tile_size = tiles['size']
-        ext = tiles.get('ext', 'webp')
         folder = HD_DIR / 'map_tiles' / f"{tiles['sourceSha256']}-{tile_size}"
+        ext = tiles.get('ext')
+        if not ext:
+            ext = 'png' if (folder / '0-0.png').is_file() else 'webp'
         out = Image.new('RGB', (width, height), (0, 0, 0))
         for y in range(0, bg_entry['height'], tile_size):
             for x in range(0, bg_entry['width'], tile_size):
@@ -95,10 +111,16 @@ def load_hd_background(bg_entry):
                 with Image.open(tile_path) as opened:
                     out.paste(opened.convert('RGB'), (x * scale, y * scale))
         return np.asarray(out, dtype=np.uint8)
-    file_ref = bg_entry.get('file')
-    if not isinstance(file_ref, str) or not RELEASED_HD_FILE_RE.fullmatch(file_ref):
+    if is_released_entry(bg_entry):
+        bg_path = HD_DIR / bg_entry['file']
+    elif bg_entry.get('file') is None:
+        rel = local_image(bg_key)
+        bg_path = HD_DIR / rel if rel is not None else None
+    else:
         return None
-    with Image.open(HD_DIR / file_ref) as opened:
+    if bg_path is None or not bg_path.is_file():
+        return None
+    with Image.open(bg_path) as opened:
         image = opened.convert('RGB')
     if image.size != (width, height):
         return None
@@ -182,8 +204,8 @@ def dilate_mask(mask, radius):
     return out
 
 
-def build_cutout_webp(orig_image, bg_hd_rgb, draw_x, draw_y, scale=2, gutter=4):
-    """Crop RGB from 2x HD background, apply smooth 2x alpha and RGB gutter, encode WebP."""
+def build_cutout_image(orig_image, bg_hd_rgb, draw_x, draw_y, scale=2, gutter=4):
+    """Crop RGB from 2x HD background and apply smooth 2x alpha and RGB gutter."""
     fw, fh = orig_image.size
     w2, h2 = fw * scale, fh * scale
     bg_h, bg_w = bg_hd_rgb.shape[:2]
@@ -205,13 +227,26 @@ def build_cutout_webp(orig_image, bg_hd_rgb, draw_x, draw_y, scale=2, gutter=4):
         out[ty0:ty1, tx0:tx1, :3] = bg_hd_rgb[sy0:sy1, sx0:sx1, :3]
     out[~keep_rgb, :3] = 0
     out[..., 3] = alpha_2x
+    return Image.fromarray(out, 'RGBA')
 
+
+def build_cutout_webp(orig_image, bg_hd_rgb, draw_x, draw_y, scale=2, gutter=4):
+    """Crop RGB from 2x HD background, apply smooth 2x alpha and RGB gutter, encode WebP."""
+    image = build_cutout_image(orig_image, bg_hd_rgb, draw_x, draw_y, scale=scale, gutter=gutter)
     buf = BytesIO()
-    Image.fromarray(out, 'RGBA').save(
+    image.save(
         buf, 'WEBP', lossless=False, quality=90, alpha_quality=100, exact=True, method=4
     )
     data = buf.getvalue()
     return data, sha256(data).hexdigest()
+
+
+def build_cutout_png(orig_image, bg_hd_rgb, draw_x, draw_y, scale=2, gutter=4):
+    """Crop RGB from 2x HD background, apply smooth 2x alpha and RGB gutter, encode PNG."""
+    image = build_cutout_image(orig_image, bg_hd_rgb, draw_x, draw_y, scale=scale, gutter=gutter)
+    buf = BytesIO()
+    image.save(buf, 'PNG')
+    return buf.getvalue()
 
 
 def collect_map_groups(catalog, hd_images, only_maps=None):
@@ -250,8 +285,14 @@ def collect_map_groups(catalog, hd_images, only_maps=None):
             entry = hd_images.get(key)
             if not entry or entry.get('scale') != 2 or 'rect' in entry:
                 continue
-            file_ref = entry.get('file')
-            if not isinstance(file_ref, str) or not RELEASED_HD_FILE_RE.fullmatch(file_ref):
+            if is_released_entry(entry):
+                mode = 'released'
+            elif entry.get('file') is None:
+                rel = local_image(key)
+                if rel is None or not (HD_DIR / rel).is_file():
+                    continue
+                mode = 'native'
+            else:
                 continue
             match = OBJECT_KEY_RE.match(key)
             if not match or int(match.group(2)) != 0 or len(stems[match.group(1)]) > 1:
@@ -260,7 +301,7 @@ def collect_map_groups(catalog, hd_images, only_maps=None):
             if len(placements[key]) != 1:
                 skipped['multiplace'] += 1
                 continue
-            groups[bg_key].append((key, obj['draw_x'], obj['draw_y'], entry))
+            groups[bg_key].append((key, obj['draw_x'], obj['draw_y'], entry, mode))
     return groups, skipped
 
 
@@ -272,7 +313,7 @@ def process_map(bg_key, items, reader, bg_entry, dry_run):
 
     qualified = []
     counts = defaultdict(int)
-    for key, draw_x, draw_y, entry in items:
+    for key, draw_x, draw_y, entry, mode in items:
         orig_img = reader.load(key)
         if orig_img is None:
             counts['missing_orig_obj'] += 1
@@ -281,12 +322,12 @@ def process_map(bg_key, items, reader, bg_entry, dry_run):
         kind, _ = classify_cutout(orig_arr, bg_orig_arr, draw_x, draw_y)
         counts[kind] += 1
         if kind in ('exact', 'shifted'):
-            qualified.append((key, draw_x, draw_y, orig_img, entry))
+            qualified.append((key, draw_x, draw_y, orig_img, entry, mode))
 
     if not qualified:
         return [], counts, 0, 0
 
-    bg_hd_rgb = load_hd_background(bg_entry)
+    bg_hd_rgb = load_hd_background(bg_key, bg_entry)
     if bg_hd_rgb is None:
         counts['missing_hd_bg'] += len(qualified)
         return [], counts, 0, 0
@@ -294,16 +335,26 @@ def process_map(bg_key, items, reader, bg_entry, dry_run):
     updates = []
     old_bytes = 0
     new_bytes = 0
-    for key, draw_x, draw_y, orig_img, entry in qualified:
-        old_path = HD_DIR / entry['file']
-        if old_path.is_file():
-            old_bytes += old_path.stat().st_size
-        data, digest = build_cutout_webp(orig_img, bg_hd_rgb, draw_x, draw_y, scale=2, gutter=4)
-        new_bytes += len(data)
-        new_ref = f'dedup/{digest}.webp'
-        if not dry_run:
-            write_dedup_bytes(HD_DIR / new_ref, data)
-        updates.append((key, new_ref))
+    for key, draw_x, draw_y, orig_img, entry, mode in qualified:
+        if mode == 'released':
+            old_path = HD_DIR / entry['file']
+            if old_path.is_file():
+                old_bytes += old_path.stat().st_size
+            data, digest = build_cutout_webp(orig_img, bg_hd_rgb, draw_x, draw_y, scale=2, gutter=4)
+            new_bytes += len(data)
+            new_ref = f'dedup/{digest}.webp'
+            if not dry_run:
+                write_dedup_bytes(HD_DIR / new_ref, data)
+            updates.append((key, new_ref))
+        else:
+            target_path = HD_DIR / local_image(key)
+            if target_path.is_file():
+                old_bytes += target_path.stat().st_size
+            data = build_cutout_png(orig_img, bg_hd_rgb, draw_x, draw_y, scale=2, gutter=4)
+            new_bytes += len(data)
+            if not dry_run:
+                write_bytes(target_path, data)
+            updates.append((key, None))
     return updates, counts, old_bytes, new_bytes
 
 
@@ -353,8 +404,14 @@ def main():
         print('dry-run 模式，未修改任何文件。')
         return
 
+    released_updates = [(key, new_ref) for key, new_ref in all_updates if new_ref is not None]
+    native_count = len(all_updates) - len(released_updates)
+    if not released_updates:
+        print(f'原生 PNG 模式：已原地更新 {native_count} 份文件，manifest.json 无需修改。')
+        return
+
     changed = 0
-    for key, new_ref in all_updates:
+    for key, new_ref in released_updates:
         if hd_images[key].get('file') != new_ref:
             hd_images[key]['file'] = new_ref
             changed += 1
@@ -368,12 +425,13 @@ def main():
     pruned = 0
     pruned_bytes = 0
     dedup_dir = HD_DIR / 'dedup'
-    for path in dedup_dir.glob('*.webp'):
-        rel = f'dedup/{path.name}'
-        if rel not in referenced:
-            pruned_bytes += path.stat().st_size
-            path.unlink()
-            pruned += 1
+    if dedup_dir.is_dir():
+        for path in dedup_dir.glob('*.webp'):
+            rel = f'dedup/{path.name}'
+            if rel not in referenced:
+                pruned_bytes += path.stat().st_size
+                path.unlink()
+                pruned += 1
 
     print(f'清单更新：{changed} 条记录；清理无引用旧 dedup 文件：{pruned} 份（释放 {pruned_bytes / 1048576:.2f} MB）')
 
