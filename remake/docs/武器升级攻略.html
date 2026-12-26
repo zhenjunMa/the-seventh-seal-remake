@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《第七封印》重制版 · 武器升级攻略</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --card: #ffffff;
+      --text: #1f2328;
+      --muted: #59636e;
+      --border: #e2e0da;
+      --red: #c92a2a;
+      --red-bg: #fff5f5;
+      --red-border: #ffc9c9;
+      --amber: #9c5700;
+      --amber-bg: #fff9db;
+      --blue: #1c5db5;
+      --blue-bg: #eef5ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14.5px;
+      line-height: 1.65;
+    }
+
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 28px 18px 48px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.3;
+    }
+
+    .sub {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    .print-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .print-btn:hover { background: #f0eee9; }
+
+    .box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    .box.danger {
+      background: var(--red-bg);
+      border-color: var(--red-border);
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 16.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .box.danger h2 { color: var(--red); }
+
+    ul, ol {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    li { margin-bottom: 6px; }
+    li:last-child { margin-bottom: 0; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .mini-card {
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid var(--red-border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+    }
+
+    .mini-card h3 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      color: var(--red);
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #faf9f6;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .tag {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .t-red { background: #ffe3e3; color: var(--red); }
+    .t-amber { background: var(--amber-bg); color: var(--amber); }
+    .t-blue { background: var(--blue-bg); color: var(--blue); }
+
+    code {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12.5px;
+      background: #f1f0ec;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .note {
+      margin: 10px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    @media print {
+      body { background: #fff; font-size: 12px; }
+      .wrap { padding: 0; max-width: 100%; }
+      .print-btn { display: none; }
+      .box { break-inside: avoid; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>《第七封印》重制版 · 武器升级攻略</h1>
+        <p class="sub">赛拉飞尔出场即为满级武器；其余 5 名队员均可先升 2 级、再升 3 级，全游戏资源刚好够用。</p>
+      </div>
+      <button class="print-btn" onclick="window.print()">打印 / 存为 PDF</button>
+    </header>
+
+    <!-- 1. 最核心的红宝石防坑 -->
+    <section class="box danger">
+      <h2>一、最重要：红宝石全游戏只有 4 颗，千万别乱花！</h2>
+      <p style="margin: 0 0 8px;">
+        红宝石不可买、不可合成、怪物不掉落。<strong>4 颗刚好够 5 人全员 2+3 级</strong>，多花 1 颗就会缺材料：
+      </p>
+      <div class="two-col">
+        <div class="mini-card">
+          <h3>4 颗红宝石的唯一用法</h3>
+          <ol>
+            <li><strong>凯 2 级</strong>「闪击拳套」：直接用 1 颗</li>
+            <li><strong>朱特 2 级</strong>「炽炎斗斧」：直接用 1 颗</li>
+            <li><strong>朱特 3 级</strong>「破火战斧」：合「火山水晶」用 1 颗</li>
+            <li><strong>英格妮 2 级</strong>「击炎战斗剑」：合「火山水晶 → 烈焰水晶」用 1 颗</li>
+          </ol>
+        </div>
+        <div class="mini-card">
+          <h3>3 样绝对不要用红宝石合成的东西</h3>
+          <ul>
+            <li><strong>嗔火珠</strong>（娃蒂 2 级）：直接去<strong>地下研究所第41层</strong>开宝箱拿（正常流程也无法解锁配方）。</li>
+            <li><strong>茶晶水晶</strong>（工会升神钻级交差）：别找席格合成！去<strong>地下研究所第43层</strong>开宝箱直接拿。</li>
+            <li><strong>三昧火晶</strong>（凯 3 级）：别合成！赌场输兑换码 <code>225698</code> 直接拿。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 五人武器配方总表 -->
+    <section class="box">
+      <h2>二、五名队员 2 级 / 3 级武器材料总表</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>角色</th>
+              <th>2 级武器 & 材料</th>
+              <th>3 级武器 & 材料（均在飘城藏书阁升「神锤级」解锁）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>英格妮</strong></td>
+              <td>
+                <strong>击炎战斗剑</strong><br />
+                <span class="tag t-red">烈焰水晶</span>（红宝石→火山水晶→烈焰水晶）、赤金之精、阿卡菲斯特金、阿卡菲斯特
+              </td>
+              <td>
+                <strong>裂焰核日剑</strong><br />
+                <span class="tag t-blue">炽阳水晶</span>、霞光、合金Ｃ、阿卡菲斯特、<span class="tag t-amber">火神印</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>凯</strong></td>
+              <td>
+                <strong>闪击拳套</strong><br />
+                <span class="tag t-red">红宝石</span>、雷纹石、引雷砂、乌蚕之丝
+              </td>
+              <td>
+                <strong>炬焰拳套</strong><br />
+                <span class="tag t-blue">三昧火晶</span>、炎鸟之羽、合金Ａ、七色鸟羽、<span class="tag t-amber">火神印</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>娃蒂</strong></td>
+              <td>
+                <strong>睛焰臂环</strong><br />
+                <span class="tag t-amber">嗔火珠</span>、红晶完矿、阿卡菲斯特金、阿卡菲斯特
+              </td>
+              <td>
+                <strong>守日臂环</strong><br />
+                <span class="tag t-amber">火水晶</span>（需火之源×1）、<span class="tag t-amber">火之源</span>、合金Ｂ、阿卡菲斯特、<span class="tag t-amber">火神印</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>佛兰珂</strong></td>
+              <td>
+                <strong>紫水晶魔杖</strong><br />
+                <span class="tag t-blue">紫龙晶</span>、高纯度紫晶矿、铬丝白金、阿卡菲斯特
+              </td>
+              <td>
+                <strong>紫水晶法杖</strong><br />
+                <span class="tag t-blue">紫晶珠</span>、紫晶完矿 ×2、合金Ｅ、<span class="tag t-amber">风神印</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>朱特</strong></td>
+              <td>
+                <strong>炽炎斗斧</strong><br />
+                <span class="tag t-red">红宝石</span>、蛟筋、蛟骨、乌蚕之丝
+              </td>
+              <td>
+                <strong>破火战斧</strong><br />
+                <span class="tag t-red">火山水晶</span>（红宝石合成）、蛟筋、蛟骨、角化石、<span class="tag t-amber">火神印</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">
+        2 级配方解锁点：英格妮（炎城锻材店/锻造合成工会）、凯（炎城锻材店）、娃蒂（空塔登舟处）、佛兰珂（佛兰珂房间）、朱特（朱特住处/锻造合成工会）。
+      </p>
+    </section>
+
+    <!-- 3. 限量关键道具位置 -->
+    <section class="box">
+      <h2>三、限量材料 & 关键道具获取位置</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>物品（总需求）</th>
+              <th>获取方式</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>红宝石</strong>（4 颗）</td>
+              <td>白木森林 <code>M70020</code> / <code>M70050</code>、里白木森林 <code>M70073</code> 三个<strong>火之键</strong>宝箱 + 烈南住处 <code>M17028</code> 赠送 1 颗。</td>
+            </tr>
+            <tr>
+              <td><strong>火神印</strong>（4 个）</td>
+              <td>妖精森林 <code>ELF-FOREST-I</code>（日之键）、翠碧湖 <code>M71010</code>（月之键）、地下研究所第29层 <code>M71078-3-29</code>、地下研究所第48层 <code>M71076-5-48</code> 宝箱。</td>
+            </tr>
+            <tr>
+              <td><strong>风神印</strong>（1 个）</td>
+              <td>翠碧湖 <code>M71020</code> 宝箱（需月之键）。</td>
+            </tr>
+            <tr>
+              <td><strong>火之源</strong>（2 个）</td>
+              <td>妖精森林 <code>ELF-FOREST-C</code> 老魔导士飘剧情 ×1 + 妖精王树屋 <code>M19041</code> 宝箱 ×1（1 个直接用，1 个合火水晶）。</td>
+            </tr>
+            <tr>
+              <td><strong>嗔火珠 / 茶晶水晶</strong></td>
+              <td>分别在<strong>地下研究所第41层</strong> <code>M71078-5-41</code>、<strong>第43层</strong> <code>M71078-5-43</code> 宝箱直接拿（顺路第9层有紫龙晶，第18层/第49层有合金Ｅ）。</td>
+            </tr>
+            <tr>
+              <td><strong>三昧火晶 / 炽阳水晶 / 紫晶珠</strong></td>
+              <td>
+                赌场兑换码：三昧火晶 <code>225698</code>、炽阳水晶 <code>651111</code>（沉寂之梦日之键宝箱也有）、紫晶珠 <code>661124</code>（妖精森林/里白木宝箱也有）。
+              </td>
+            </tr>
+            <tr>
+              <td><strong>三把魔法钥匙</strong></td>
+              <td>火之键（斜阳高炉町 <code>M01050</code> 剧情）、日之键（飘城法王城 <code>M03030</code> 剧情）、月之键（妖精森林老魔导士飘剧情 / 封印之间宝箱）。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. 合成工会等级解锁 -->
+    <section class="box">
+      <h2>四、合成工会等级与水晶解锁（飘城藏书阁 · 阿雷斯长老）</h2>
+      <ul>
+        <li><strong>巨锤级</strong>（交「苔藓水晶」晋升）：解锁 <strong>火山水晶</strong>（朱特 3 级 & 英格妮 2 级前置）。</li>
+        <li><strong>神钻级</strong>（交「茶晶水晶」晋升）：解锁 <strong>烈焰水晶</strong>（英格妮 2 级）、<strong>紫龙晶</strong>（佛兰珂 2 级，也可白木森林/地下第9层直接拿）。<span class="tag t-red">茶晶水晶请拿地下第43层宝箱</span></li>
+        <li><strong>神锤级</strong>（调查遗迹并击败死灵铠甲晋升）：解锁 <strong>火水晶</strong>（娃蒂 3 级）、三昧火晶（别合成，用兑换码 <code>225698</code>），以及<strong>全部 5 把 3 级武器配方</strong>。</li>
+      </ul>
+    </section>
+
+    <!-- 5. 其他材料一句话 -->
+    <section class="box">
+      <h2>五、其余常规材料去哪拿（都能无限买或刷）</h2>
+      <ul>
+        <li><strong>基础金属与精炼之水</strong>：炎城锻材店 / 飘城武器店无限买，在炎城合成工房解锁金属和合金 A/B/C/E 配方后按需合成。</li>
+        <li><strong>高阶锻材</strong>（阿卡菲斯特、阿卡菲斯特金、雷纹石、霞光、妖精水晶、七色鸟羽、乌蚕之丝、蛟骨、蛟筋、引雷砂、角化石）：<strong>炎城隐藏锻材店</strong> <code>M01041</code> 全都能买。</li>
+        <li><strong>炎鸟之羽 / 萝莉的诱惑</strong>：炎城焰坛连回道、飘城大广场（齐克留）、力城杂货店无限买。</li>
+        <li><strong>红/紫晶矿、封印之石、魔力之石</strong>：野外小怪无限刷（白木森林雪泥怪掉低紫、翠碧湖雷兽掉低红/刽齿蛟掉高紫、神殿阶梯禁咒师掉高红高紫；封印之石与魔力之石多张野外图小怪均掉）。</li>
+      </ul>
+    </section>
+  </div>
+</body>
+</html>
